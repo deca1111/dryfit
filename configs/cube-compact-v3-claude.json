@@ -187,7 +187,7 @@
         -1.5707963267948966,
         0
       ],
-      "id": "shape254"
+      "id": "shape287"
     },
     {
       "type": "box",
@@ -209,7 +209,7 @@
         0,
         0
       ],
-      "id": "shape255"
+      "id": "shape288"
     },
     {
       "type": "cylinder",
@@ -231,7 +231,7 @@
         0,
         0
       ],
-      "id": "shape256"
+      "id": "shape289"
     },
     {
       "type": "box",
@@ -253,7 +253,7 @@
         0,
         0
       ],
-      "id": "shape257"
+      "id": "shape290"
     },
     {
       "type": "box",
@@ -275,7 +275,51 @@
         0,
         0
       ],
-      "id": "shape258"
+      "id": "shape291"
+    },
+    {
+      "type": "cylinder",
+      "color": 13219583,
+      "opacity": 0.7,
+      "name": "Plot du capteur (vis M2)",
+      "dims": {
+        "x": 3.6,
+        "y": 1.95,
+        "z": 3.6
+      },
+      "p": [
+        46.5,
+        7.9,
+        -11.6
+      ],
+      "r": [
+        0,
+        0,
+        1.5707963267948966
+      ],
+      "id": "shape292"
+    },
+    {
+      "type": "cylinder",
+      "color": 13219583,
+      "opacity": 0.7,
+      "name": "Plot du capteur (vis M2)",
+      "dims": {
+        "x": 3.6,
+        "y": 1.95,
+        "z": 3.6
+      },
+      "p": [
+        46.5,
+        19.1,
+        -11.6
+      ],
+      "r": [
+        0,
+        0,
+        1.5707963267948966
+      ],
+      "id": "shape293"
     },
     {
       "type": "cylinder",
@@ -297,7 +341,7 @@
         0,
         0
       ],
-      "id": "shape259"
+      "id": "shape294"
     },
     {
       "type": "cylinder",
@@ -319,7 +363,7 @@
         0,
         0
       ],
-      "id": "shape260"
+      "id": "shape295"
     },
     {
       "type": "cylinder",
@@ -341,7 +385,7 @@
         0,
         0
       ],
-      "id": "shape261"
+      "id": "shape296"
     },
     {
       "type": "cylinder",
@@ -363,7 +407,7 @@
         0,
         0
       ],
-      "id": "shape262"
+      "id": "shape297"
     },
     {
       "type": "box",
@@ -385,29 +429,7 @@
         0,
         0
       ],
-      "id": "shape263"
-    },
-    {
-      "type": "box",
-      "color": 13219583,
-      "opacity": 0.55,
-      "name": "Support capteur (fente)",
-      "dims": {
-        "x": 5,
-        "y": 3,
-        "z": 14
-      },
-      "p": [
-        42,
-        2.5,
-        -8
-      ],
-      "r": [
-        0,
-        0,
-        0
-      ],
-      "id": "shape264"
+      "id": "shape298"
     },
     {
       "type": "box",
@@ -429,7 +451,7 @@
         0,
         0
       ],
-      "id": "shape265"
+      "id": "shape299"
     },
     {
       "type": "box",
@@ -451,7 +473,7 @@
         0,
         0
       ],
-      "id": "shape266"
+      "id": "shape300"
     },
     {
       "type": "cylinder",
@@ -473,7 +495,7 @@
         0,
         0
       ],
-      "id": "shape267"
+      "id": "shape301"
     },
     {
       "type": "box",
@@ -482,20 +504,20 @@
       "name": "Aérations capteur (fentes)",
       "dims": {
         "x": 3.1,
-        "y": 12,
-        "z": 16
+        "y": 6,
+        "z": 14
       },
       "p": [
         47.75,
-        5.5,
-        -8
+        10.5,
+        -9
       ],
       "r": [
         0,
         0,
         0
       ],
-      "id": "shape268"
+      "id": "shape302"
     }
   ]
 }
