@@ -1,0 +1,3 @@
+# shared live state written by serve.py
+.live.json
+__pycache__/
