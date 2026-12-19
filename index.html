@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>inkstation · simulateur du montage</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="scene"></div>
+
+  <header class="brand"><b>ink</b>station <span>simulateur du montage</span></header>
+
+  <aside id="sim" class="panel">
+    <div class="clock">
+      <div id="clk-time" class="mono">08:00:00</div>
+      <div id="clk-date">samedi 19 décembre</div>
+    </div>
+    <div id="speeds" class="speeds"></div>
+
+    <div class="status"><span id="st-dot" class="dot"></span><span id="st-label">—</span><span id="st-current" class="mono"></span></div>
+    <div id="st-next" class="muted"></div>
+
+    <div class="epd">
+      <div id="epd-holder"></div>
+      <div class="cap">Écran e-paper · 296 × 128 px</div>
+    </div>
+
+    <div class="grid2">
+      <div><label>Au capteur (réel)</label><b id="v-sensor" class="mono">—</b></div>
+      <div><label>TP4056</label><b id="v-tp" class="mono">—</b></div>
+    </div>
+
+    <h3>Batterie</h3>
+    <div class="battery"><div class="gauge"><div id="bat-fill"></div></div><span id="bat-pct" class="mono"></span></div>
+    <div class="grid2">
+      <div><label>Tension</label><b id="v-volt" class="mono">—</b></div>
+      <div><label>Barres à l’écran</label><b id="v-bars" class="bars"></b></div>
+      <div><label>Conso moyenne</label><b id="v-avg" class="mono">—</b></div>
+      <div><label id="v-auto-label">Autonomie estimée</label><b id="v-auto" class="mono">—</b></div>
+    </div>
+
+    <h3>Commandes</h3>
+    <label class="toggle"><input type="checkbox" id="tg-power" checked><span></span>Interrupteur</label>
+    <label class="toggle"><input type="checkbox" id="tg-usb"><span></span>Câble USB-C branché</label>
+    <button id="btn-wake" class="wide">Appuyer sur le bouton de réveil</button>
+    <div class="row">
+      <span>Réveil toutes les</span>
+      <select id="sel-interval">
+        <option value="60">1 min</option>
+        <option value="300" selected>5 min</option>
+        <option value="900">15 min</option>
+        <option value="1800">30 min</option>
+        <option value="3600">1 h</option>
+      </select>
+    </div>
+    <label class="check"><input type="checkbox" id="chk-change"> Rafraîchir l’écran seulement si ça change</label>
+    <div class="mug">
+      <div class="row"><span>Tasse</span><span id="mug-val" class="muted"></span></div>
+      <input type="range" id="rng-mug" min="-5" max="95" value="85">
+    </div>
+  </aside>
+
+  <aside id="info" class="panel">
+    <button id="info-toggle" title="Afficher / masquer l’aide">ⓘ <span>Aide</span></button>
+    <div id="info-body">
+    <h2>Bienvenue sur l’établi</h2>
+    <p class="sub">Toutes les pièces d’inkstation, à leur vraie taille, posées sur un tapis de découpe.</p>
+    <ul class="howto">
+      <li><b>Clic</b> sur une pièce ou un fil : sa fiche</li>
+      <li><b>Glisser</b> une pièce : la déplacer (les fils suivent)</li>
+      <li><b>Glisser dans le vide</b> : tourner la vue · <b>molette</b> : zoom · <b>clic droit</b> : décaler</li>
+      <li><b>R</b> : pivoter la pièce choisie · <b>Espace</b> : pause</li>
+    </ul>
+    <h3>Les fils</h3>
+    <ul class="legend">
+      <li><i class="lg ribbon"></i>Nappe de l’écran (JST → Dupont)</li>
+      <li><i class="lg dupont"></i>Fils Dupont F-F vers le capteur</li>
+      <li><i class="lg solder"></i>Fils soudés (alimentation, bouton)</li>
+      <li><i class="lg spark"></i>Étincelles : le courant qui circule</li>
+    </ul>
+    <h3>À essayer</h3>
+    <ul class="howto">
+      <li>Approche la tasse du capteur, puis passe-la à l’eau glacée.</li>
+      <li>Branche l’USB-C et colle le TP4056 au capteur.</li>
+      <li>Passe en « 1 j/s » et regarde la batterie se vider.</li>
+      <li>Coche « seulement si ça change » : l’autonomie bondit.</li>
+    </ul>
+    </div>
+  </aside>
+
+  <section id="log" class="panel">
+    <h3>Journal</h3>
+    <ol id="log-list"></ol>
+  </section>
+
+  <nav id="toolbar">
+    <button data-act="view3d">Vue 3D</button>
+    <button data-act="top">Vue de dessus</button>
+    <button data-act="xray">Rayons X</button>
+    <button data-act="labels" class="on">Étiquettes</button>
+    <button data-act="reset">Réinitialiser</button>
+  </nav>
+
+  <div id="toast">Glisse les pièces, clique pour les infos, glisse dans le vide pour tourner la vue.</div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
