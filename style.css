@@ -24,7 +24,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #16181c; col
 .panel .sub { margin: 0 0 10px; color: var(--muted); }
 
 .brand { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); font-size: 15px; letter-spacing: 0.02em;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; pointer-events: none; }
+  background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 5px 6px 5px 16px;
+  display: flex; align-items: center; gap: 12px; }
+#modes { display: flex; gap: 2px; background: rgba(255,255,255,.05); border-radius: 999px; padding: 2px; }
+#modes button { border-radius: 999px; border: 0; padding: 4px 12px; font-size: 12px; background: none; }
+#modes button.on { background: var(--accent); }
 .brand b { color: var(--accent); }
 .brand span { color: var(--muted); margin-left: 8px; font-size: 12px; }
 
@@ -76,6 +80,21 @@ select { background: #24262b; color: var(--text); border: 1px solid var(--line);
 .check { display: flex; gap: 8px; align-items: center; margin: 6px 0; cursor: pointer; }
 .mug input[type="range"] { width: 100%; accent-color: var(--accent); }
 
+/* ---------- design mode ---------- */
+#design-content { display: none; }
+body.design #design-content { display: block; }
+body.design #sim-content { display: none; }
+#design-content input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0 0 6px; }
+#design-content select { max-width: 160px; }
+.presets button { flex: 1; }
+.grid2 .full { grid-column: 1 / -1; }
+.tallest { font-size: 12px !important; color: #ffd27a !important; }
+.warnings { list-style: none; margin: 10px 0 0; padding: 0; }
+.warnings li { background: rgba(255, 59, 48, 0.14); border-left: 3px solid #ff3b30; padding: 6px 9px; border-radius: 6px; margin: 4px 0; font-size: 12px; }
+.warnings li.ok { background: rgba(76, 195, 138, 0.14); border-color: var(--ok); }
+#design-content .tip { background: rgba(255, 200, 87, 0.1); border-left: 3px solid #ffc857; padding: 8px 10px; border-radius: 6px; font-size: 12px; }
+.label.dim { background: #ffc857; color: #1b1b1b; border-color: #ffc857; font-weight: 700; pointer-events: none; }
+
 /* ---------- info panel ---------- */
 #info { top: 14px; right: 14px; width: 330px; max-height: calc(100vh - 250px); overflow-y: auto; }
 #info-toggle { position: absolute; top: 10px; right: 10px; padding: 3px 9px; font-size: 12px; }
@@ -113,6 +132,7 @@ select { background: #24262b; color: var(--text); border: 1px solid var(--line);
 #log em { color: var(--muted); }
 
 /* ---------- toolbar, labels, toast ---------- */
+#toolbar button { white-space: nowrap; }
 #toolbar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px;
   background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 6px; backdrop-filter: blur(10px); }
 .label { background: rgba(15, 17, 20, 0.8); color: #f2efe6; padding: 3px 9px; border-radius: 999px; font-size: 11px;

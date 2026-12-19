@@ -117,6 +117,9 @@ $('epd-holder').appendChild(ep.canvas);
 
 const comps = {};
 const pickRoots = [];
+const wires = [];
+let selected = null;
+let ready = false; // set once the whole scene exists
 
 function tag(obj, id) {
   obj.traverse((o) => { if (o.isMesh) o.userData.compId = id; });
@@ -146,14 +149,64 @@ function addComp(id, built, { pos = [0, 0], ry = 0, dragRoot = null, label, labe
   return c;
 }
 
-const board = P.buildBoard();
-addComp('board', board, { pos: [0, 10], label: 'Carte perforée', labelY: 2, labelZ: 30 });
-addComp('esp', board.esp, { dragRoot: 'board', label: 'ESP32-C3', labelY: 12 });
-addComp('divider', { group: board.divider, anchors: {} }, { dragRoot: 'board' });
-board.xray.traverse((o) => { if (o.isMesh) o.userData.compId = 'board'; });
+// ---------- the perfboard is rebuilt whenever its layout changes ----------
+const BOARD_KEY = 'inkstation-sim-board-v1';
+const BOARD_HOME = { x: 0, z: 10, ry: 0 };
+let layout = (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem(BOARD_KEY) || 'null');
+    if (s && s.blocks) return s;
+  } catch { /* ignore */ }
+  return P.cloneLayout(P.PROTO_LAYOUT);
+})();
+let board = null;
+let xray = false;
+const sharedMats = new Set(Object.values(P.MAT));
+function disposeTree(obj) {
+  obj.traverse((o) => {
+    if (o.isCSS2DObject) o.element.remove();
+    if (!o.isMesh) return;
+    o.geometry.dispose();
+    for (const m of [].concat(o.material)) if (!sharedMats.has(m)) { m.map?.dispose(); m.dispose(); }
+  });
+}
+function syncSensorEnds() {
+  if (!comps.sensor) return;
+  for (let k = 0; k < 4; k++) comps.sensor.anchors['p' + k].housing = layout.sensorConn !== 'solder';
+}
+function mountBoard() {
+  let prev = null;
+  if (board) {
+    const g = board.group;
+    prev = { x: g.position.x, z: g.position.z, ry: g.rotation.y, rx: g.rotation.x, y: g.position.y };
+    scene.remove(g);
+    pickRoots.splice(pickRoots.indexOf(g), 1);
+    disposeTree(g);
+  }
+  board = P.buildBoard(layout);
+  addComp('board', board, {
+    pos: prev ? [prev.x, prev.z] : [BOARD_HOME.x, BOARD_HOME.z], ry: prev ? prev.ry : 0,
+    label: 'Carte perforée', labelY: 2, labelZ: board.report.d / 2 + 5,
+  });
+  comps.board.home = BOARD_HOME;
+  if (prev) { board.group.rotation.x = prev.rx; board.group.position.y = prev.y; }
+  addComp('esp', board.esp, { dragRoot: 'board', label: 'ESP32-C3', labelY: 12 });
+  addComp('divider', { group: board.divider, anchors: {} }, { dragRoot: 'board' });
+  board.xray.traverse((o) => { if (o.isMesh) o.userData.compId = 'board'; });
+  board.setXray(xray);
+  syncSensorEnds();
+  if (!ready) return;
+  rebuildWiresFor('board');
+  if (selected && comps[selected]?.labelEl) comps[selected].labelEl.classList.add('sel');
+  updateFootprint();
+  updateDesignUi();
+}
+function saveBoard() { localStorage.setItem(BOARD_KEY, JSON.stringify(layout)); }
+mountBoard();
 
 addComp('screen', P.buildScreen(epTex), { pos: [0, -72], label: 'Écran e-paper', labelY: 22 });
 addComp('sensor', P.buildSensor(), { pos: [95, 22], ry: -Math.PI / 2, label: 'Capteur AHT20 + BMP280', labelY: 22 });
+syncSensorEnds();
 addComp('tp', P.buildCharger(), { pos: [-92, -12], label: 'Chargeur TP4056', labelY: 14 });
 addComp('battery', P.buildBattery(), { pos: [-88, 62], label: 'Accu 18650', labelY: 28 });
 addComp('switch', P.buildSwitch(), { pos: [-50, 22], label: 'Interrupteur', labelY: 30 });
@@ -172,15 +225,15 @@ const wireMat = (color) => {
 const housingGeo = new THREE.BoxGeometry(2.5, 14, 2.5);
 const housingMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.5 });
 
-const wires = [];
 function addWire(def) {
   const w = { radius: 0.6, lead: 5, style: 'arc', ...def };
   w.mesh = new THREE.Mesh(new THREE.BufferGeometry(), wireMat(w.color));
   w.mesh.castShadow = true;
   w.mesh.userData.wireId = wires.length;
   w.housings = [];
-  for (const end of ['housingA', 'housingB']) {
-    if (!w[end]) { w.housings.push(null); continue; }
+  for (let k = 0; k < 2; k++) {
+    // Dupont housings exist on every cable end that may need one; buildWire shows or hides them
+    if (w.kind !== 'ribbon' && w.kind !== 'dupont') { w.housings.push(null); continue; }
     const h = new THREE.Mesh(housingGeo, housingMat);
     h.castShadow = true;
     h.userData.wireId = wires.length;
@@ -232,7 +285,7 @@ function endPoint(ref) {
   const c = comps[ref[0]];
   const a = c.anchors[ref[1]];
   c.group.updateMatrixWorld(true);
-  return { p: a.p.clone().applyMatrix4(c.group.matrixWorld), d: a.d.clone().transformDirection(c.group.matrixWorld) };
+  return { p: a.p.clone().applyMatrix4(c.group.matrixWorld), d: a.d.clone().transformDirection(c.group.matrixWorld), housing: a.housing };
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -253,6 +306,8 @@ function buildWire(w) {
   [A, B].forEach((E, i) => {
     const h = w.housings[i];
     if (!h) return;
+    h.visible = E.housing ?? !!(i === 0 ? w.housingA : w.housingB);
+    if (!h.visible) return;
     h.position.copy(E.p).addScaledVector(E.d, 7);
     h.quaternion.setFromUnitVectors(UP, E.d);
     E.p = E.p.clone().addScaledVector(E.d, 14);
@@ -352,6 +407,7 @@ function resetLayout() {
   applyLayout(data);
   localStorage.removeItem(LAYOUT_KEY);
 }
+ready = true;
 try {
   const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null');
   if (saved) applyLayout(saved); else rebuildWiresFor(null);
@@ -365,7 +421,6 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let drag = null;
-let selected = null;
 
 function visibleChain(o) {
   for (; o; o = o.parent) if (!o.visible) return false;
@@ -384,6 +439,14 @@ function pick(e) {
   }
   return null;
 }
+function boardPoint(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(board.group.position.y + P.BOARD_T));
+  const p = raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+  return p ? board.group.worldToLocal(p) : null;
+}
 function floorPoint(e) {
   const r = renderer.domElement.getBoundingClientRect();
   pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -399,6 +462,14 @@ canvas.addEventListener('pointerdown', (e) => {
   controls.enabled = false;
   canvas.setPointerCapture(e.pointerId);
   if (hit.wireId !== undefined) { drag = { wire: hit.wireId, x: e.clientX, y: e.clientY }; return; }
+  const blockId = hit.object.userData.blockId;
+  if (mode === 'design' && blockId && flipT === 0) {
+    const lp = boardPoint(e);
+    const [hi, hj] = lp ? P.holeAt(layout, lp.x, lp.z) : layout.blocks[blockId];
+    const [bi, bj] = layout.blocks[blockId];
+    drag = { block: blockId, grab: [hi - bi, hj - bj], hit, x: e.clientX, y: e.clientY, moved: false };
+    return;
+  }
   const root = comps[comps[hit.compId].dragRoot];
   const fp = floorPoint(e) || hit.point;
   drag = {
@@ -407,6 +478,21 @@ canvas.addEventListener('pointerdown', (e) => {
   };
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (drag && drag.block) {
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+    drag.moved = true;
+    canvas.style.cursor = 'grabbing';
+    const lp = boardPoint(e);
+    if (!lp) return;
+    const [hi, hj] = P.holeAt(layout, lp.x, lp.z);
+    const ni = hi - drag.grab[0], nj = hj - drag.grab[1];
+    const cur = layout.blocks[drag.block];
+    if (ni !== cur[0] || nj !== cur[1]) {
+      layout.blocks[drag.block] = [ni, nj];
+      mountBoard();
+    }
+    return;
+  }
   if (drag && drag.root) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
     drag.moved = true;
@@ -418,11 +504,14 @@ canvas.addEventListener('pointermove', (e) => {
     g.position.z = THREE.MathUtils.clamp(fp.z + drag.off.z, -MAT_D / 2 + 10, MAT_D / 2 - 10);
     rebuildWiresFor(drag.root.id);
     updateFootprint();
+    if (mode === 'design') updateDesignUi();
     return;
   }
   if (drag) return;
   const hit = pick(e);
-  canvas.style.cursor = !hit ? 'default' : hit.compId ? 'grab' : 'pointer';
+  canvas.style.cursor = !hit ? 'default'
+    : mode === 'design' && hit.object?.userData.blockId && flipT === 0 ? 'move'
+    : hit.compId ? 'grab' : 'pointer';
   hoverWire(hit && hit.wireId !== undefined ? hit.wireId : null);
 });
 canvas.addEventListener('pointerup', (e) => {
@@ -436,7 +525,9 @@ canvas.addEventListener('pointerup', (e) => {
     return;
   }
   if (d.wire !== undefined) { selectWire(d.wire); return; }
+  if (d.block && d.moved) { saveBoard(); return; }
   if (d.moved) { saveLayout(); return; }
+  if (d.hit.object.userData.underside) { selectUnderside(d.hit.object); return; }
   const id = d.hit.compId;
   select(id);
   if (id === 'switch') toggleSwitch();
@@ -602,9 +693,24 @@ function selectWire(i) {
   if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
   const w = wires[i];
   const hex = `#${w.color.toString(16).padStart(6, '0')}`;
+  let kind = w.kind, label = w.label;
+  if (w.kind === 'ribbon' && layout.screenConn !== 'dupont') kind = layout.screenConn === 'angle' ? 'ribbonAngle' : 'ribbonSolder';
+  if (w.kind === 'dupont' && layout.sensorConn !== 'dupont') kind = layout.sensorConn === 'angle' ? 'dupontAngle' : 'solder';
+  if (kind === 'solder') label = label.replace('Dupont F-F', 'Fil soudé');
   $('info-body').innerHTML = `
-    <h2><span class="swatch" style="background:${hex}"></span>${w.label}</h2>
-    <p class="sub">${WIRE_KIND[w.kind]}</p>
+    <h2><span class="swatch" style="background:${hex}"></span>${label}</h2>
+    <p class="sub">${WIRE_KIND[kind]}</p>
+    <p class="back">Clique dans le vide pour revenir à l’aide.</p>`;
+}
+function selectUnderside(o) {
+  select(null);
+  if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
+  const hex = `#${P.NET_COLOR[o.userData.net].toString(16).padStart(6, '0')}`;
+  $('info-body').innerHTML = `
+    <h2><span class="swatch" style="background:${hex}"></span>${o.userData.underside}</h2>
+    <p class="sub">${o.userData.bare
+      ? 'Fil nu étamé, sous la carte : court et en ligne droite, il ne croise aucune autre pastille.'
+      : 'Petit fil isolé, sous la carte : il peut passer par-dessus les autres sans court-circuit.'}</p>
     <p class="back">Clique dans le vide pour revenir à l’aide.</p>`;
 }
 $('info').addEventListener('click', (e) => {
@@ -629,7 +735,7 @@ let camAnim = null;
 function goView(v) {
   camAnim = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), v };
 }
-let xray = false, labels = true;
+let labels = true;
 $('toolbar').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -639,9 +745,17 @@ $('toolbar').addEventListener('click', (e) => {
   if (a === 'xray') {
     xray = !xray;
     b.classList.toggle('on', xray);
-    board.xray.visible = xray;
-    board.boardMats.forEach((m) => { m.transparent = xray; m.opacity = xray ? 0.22 : 1; m.depthWrite = !xray; m.needsUpdate = true; });
-    if (xray) log('Rayons X : fils nus = rails (3,3 V orange, masse grise), fils isolés = signaux', '');
+    board.setXray(xray);
+    if (xray) log('Rayons X : les fils du dessous apparaissent par-dessus tout. Clique sur un fil pour savoir ce qu’il relie.', '');
+  }
+  if (a === 'flip') {
+    flipTarget = flipTarget ? 0 : 1;
+    b.classList.toggle('on', !!flipTarget);
+    const bp = board.group.position;
+    if (flipTarget) {
+      goView({ pos: new THREE.Vector3(bp.x + 10, 190, bp.z + 150), target: new THREE.Vector3(bp.x, 35, bp.z) });
+      log('Carte retournée : on voit les soudures. Attention, vu de dessous tout est inversé comme dans un miroir (l’avant passe derrière).', '');
+    } else goView(VIEW_3D);
   }
   if (a === 'labels') {
     labels = !labels;
@@ -727,6 +841,107 @@ function updateUi(now) {
 }
 
 // =====================================================================
+// Design mode: board size, mounting options, measurements
+// =====================================================================
+let mode = 'proto';
+let flipT = 0, flipTarget = 0;
+const dimBox = new THREE.Box3();
+const dimHelper = new THREE.Box3Helper(dimBox, 0xffc857);
+dimHelper.visible = false;
+scene.add(dimHelper);
+const dimEl = document.createElement('div');
+dimEl.className = 'label dim';
+const dimLabel = new CSS2DObject(dimEl);
+dimLabel.visible = false;
+scene.add(dimLabel);
+
+function setMode(m) {
+  mode = m;
+  document.body.classList.toggle('design', m === 'design');
+  document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+  if (m === 'design') log('Mode conception : glisse les blocs sur la carte (ils s’aimantent aux trous) et change sa taille dans le panneau de gauche.', '');
+  updateDesignUi();
+}
+$('modes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
+
+function boardEndHousings() {
+  const out = { screen: [], sensor: [] };
+  for (const w of wires) {
+    [w.from, w.to].forEach((ref, i) => {
+      const h = w.housings[i];
+      if (ref && ref[0] === 'board' && h && h.visible) (w.kind === 'ribbon' ? out.screen : out.sensor).push(h);
+    });
+  }
+  return out;
+}
+const topOf = (o) => new THREE.Box3().setFromObject(o).max.y;
+const mm = (x) => fr(x, 0);
+const CONN_NAME = { dupont: 'les fiches Dupont', angle: 'les fiches coudées' };
+
+function updateDesignUi() {
+  if (!board) return;
+  const l = layout, r = board.report;
+  $('rng-cols').value = l.cols;
+  $('rng-rows').value = l.rows;
+  $('v-cols').textContent = `${l.cols} trous · ${mm(r.w)} mm`;
+  $('v-rows').textContent = `${l.rows} trous · ${mm(r.d)} mm`;
+  $('sel-esp').value = l.espMount;
+  $('sel-screen').value = l.screenConn;
+  $('sel-sensor').value = l.sensorConn;
+  $('warnings').innerHTML = r.warnings.length
+    ? r.warnings.map((w) => `<li>${w}</li>`).join('')
+    : '<li class="ok">Tout tient sur la carte, sans chevauchement.</li>';
+  $('v-under').textContent = `~${fr(r.wireLen / 10, 0)} cm de fil`;
+
+  const show = mode === 'design' && flipT === 0;
+  dimHelper.visible = dimLabel.visible = show;
+  if (flipT > 0) { $('v-box').textContent = 'carte retournée'; $('v-tallest').textContent = ''; return; }
+
+  board.group.updateMatrixWorld(true);
+  dimBox.setFromObject(board.group);
+  const hs = boardEndHousings();
+  [...hs.screen, ...hs.sensor].forEach((h) => dimBox.expandByObject(h));
+  const size = dimBox.getSize(new THREE.Vector3());
+  const tallest = [
+    ['l’ESP32-C3', topOf(board.esp.group)],
+    [`${CONN_NAME[l.screenConn]} de l’écran`, hs.screen.length ? Math.max(...hs.screen.map(topOf)) : 0],
+    [`${CONN_NAME[l.sensorConn]} du capteur`, hs.sensor.length ? Math.max(...hs.sensor.map(topOf)) : 0],
+    ['le condensateur', topOf(board.divider)],
+  ].sort((a, b) => b[1] - a[1])[0];
+  const dims = `${mm(size.x)} × ${mm(size.z)} × ${mm(dimBox.max.y)} mm`;
+  $('v-box').textContent = dims;
+  $('v-tallest').textContent = `Le plus haut : ${tallest[0]} (${mm(tallest[1])} mm au-dessus du tapis, entretoises de ${P.BOARD_LIFT} mm comprises)`;
+  dimEl.textContent = dims;
+  dimLabel.position.set(dimBox.max.x, dimBox.max.y + 3, dimBox.max.z);
+
+  const all = new THREE.Box3();
+  for (const id of ['board', 'screen', 'sensor', 'tp', 'battery', 'switch', 'button']) all.expandByObject(comps[id].group);
+  const as = all.getSize(new THREE.Vector3());
+  $('v-total').textContent = `${mm(as.x)} × ${mm(as.z)} mm`;
+}
+
+function changeLayout(fn) {
+  fn(layout);
+  mountBoard();
+  saveBoard();
+}
+$('rng-cols').addEventListener('input', (e) => changeLayout((l) => (l.cols = Number(e.target.value))));
+$('rng-rows').addEventListener('input', (e) => changeLayout((l) => (l.rows = Number(e.target.value))));
+$('sel-esp').addEventListener('change', (e) => changeLayout((l) => (l.espMount = e.target.value)));
+$('sel-screen').addEventListener('change', (e) => changeLayout((l) => (l.screenConn = e.target.value)));
+$('sel-sensor').addEventListener('change', (e) => changeLayout((l) => (l.sensorConn = e.target.value)));
+$('btn-proto').addEventListener('click', () => {
+  layout = P.cloneLayout(P.PROTO_LAYOUT);
+  changeLayout(() => {});
+  log('Disposition « prototype » : grande carte, ESP amovible, fiches Dupont partout.', '');
+});
+$('btn-compact').addEventListener('click', () => {
+  layout = P.cloneLayout(P.COMPACT_LAYOUT);
+  changeLayout(() => {});
+  log('Proposition compacte : ESP soudé, barrette coudée pour l’écran, capteur soudé. Compare la hauteur !', 'ok');
+});
+
+// =====================================================================
 // Main loop
 // =====================================================================
 const clock = new THREE.Clock();
@@ -769,6 +984,15 @@ function frame(now) {
     sparkMat.opacity = 0.35 + Math.min(0.65, Math.log10(1 + load + station.chargeI) * 0.3);
   }
 
+  if (flipT !== flipTarget) {
+    flipT = flipTarget > flipT ? Math.min(flipTarget, flipT + dt / 0.9) : Math.max(flipTarget, flipT - dt / 0.9);
+    const e = flipT < 0.5 ? 4 * flipT ** 3 : 1 - Math.pow(-2 * flipT + 2, 3) / 2;
+    board.group.rotation.x = Math.PI * e;
+    board.group.position.y = P.BOARD_LIFT + 40 * e;
+    rebuildWiresFor('board');
+    updateFootprint();
+    updateDesignUi();
+  }
   usbCable.mesh.visible = usbPlug.visible = station.usb;
   mug.update(dt, time);
 
@@ -787,6 +1011,7 @@ function frame(now) {
 }
 
 station.wake('boot');
+updateDesignUi();
 requestAnimationFrame(frame);
 setTimeout(() => $('toast').classList.add('hide'), 9000);
 window.__sim = { station, comps, wires, CAPACITY }; // handy for poking around in the console

@@ -108,4 +108,7 @@ export const WIRE_KIND = {
   dupont: 'Fil Dupont femelle-femelle : se branche sur une broche mâle 2,54 mm, sans soudure.',
   solder: 'Fil souple soudé aux deux bouts : solide, il ne se débranche pas tout seul.',
   usb: 'Câble USB-C : alimente le TP4056, qui recharge l’accu.',
+  ribbonAngle: 'Nappe de l’écran : JST côté écran, Dupont femelle côté carte sur une barrette coudée à 90° (les fiches restent à plat).',
+  ribbonSolder: 'Nappe de l’écran : JST côté écran, fils soudés directement dans la carte (le plus bas, mais plus démontable).',
+  dupontAngle: 'Fil Dupont femelle-femelle, branché sur une barrette coudée à 90° : les fiches restent à plat au bord de la carte.',
 };

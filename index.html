@@ -17,9 +17,12 @@
 <body>
   <div id="scene"></div>
 
-  <header class="brand"><b>ink</b>station <span>simulateur du montage</span></header>
+  <header class="brand"><span class="name"><b>ink</b>station</span>
+    <nav id="modes"><button data-mode="proto" class="on">Prototypage</button><button data-mode="design">Conception</button></nav>
+  </header>
 
   <aside id="sim" class="panel">
+    <div id="sim-content">
     <div class="clock">
       <div id="clk-time" class="mono">08:00:00</div>
       <div id="clk-date">samedi 19 décembre</div>
@@ -67,6 +70,39 @@
       <div class="row"><span>Tasse</span><span id="mug-val" class="muted"></span></div>
       <input type="range" id="rng-mug" min="-5" max="95" value="85">
     </div>
+    </div>
+
+    <div id="design-content">
+      <h2>Mode conception</h2>
+      <p class="sub">Réduis la carte, déplace les blocs dessus (ils s’aimantent aux trous) et choisis comment tout se branche, pour estimer l’encombrement avant de dessiner le boîtier.</p>
+
+      <h3>Carte perforée</h3>
+      <div class="row"><span>Largeur</span><span id="v-cols" class="muted mono"></span></div>
+      <input type="range" id="rng-cols" min="10" max="30">
+      <div class="row"><span>Profondeur</span><span id="v-rows" class="muted mono"></span></div>
+      <input type="range" id="rng-rows" min="6" max="20">
+
+      <h3>Montage</h3>
+      <div class="row"><span>ESP32-C3</span>
+        <select id="sel-esp"><option value="socket">sur barrettes femelles</option><option value="solder">soudé directement</option></select></div>
+      <div class="row"><span>Câble de l’écran</span>
+        <select id="sel-screen"><option value="dupont">Dupont droit</option><option value="angle">barrette coudée 90°</option><option value="solder">fils soudés</option></select></div>
+      <div class="row"><span>Câble du capteur</span>
+        <select id="sel-sensor"><option value="dupont">Dupont droit</option><option value="angle">barrette coudée 90°</option><option value="solder">fils soudés</option></select></div>
+
+      <h3>Dispositions toutes faites</h3>
+      <div class="row presets"><button id="btn-proto">Prototype</button><button id="btn-compact">Proposition compacte</button></div>
+
+      <h3>Mesures</h3>
+      <div class="grid2">
+        <div class="full"><label>Carte et connecteurs (L × l × h)</label><b id="v-box" class="mono">—</b></div>
+        <div class="full"><label id="v-tallest" class="tallest"></label></div>
+        <div><label>Câblage sous la carte</label><b id="v-under" class="mono">—</b></div>
+        <div><label>Tout le montage, vu de dessus</label><b id="v-total" class="mono">—</b></div>
+      </div>
+      <ul id="warnings" class="warnings"></ul>
+      <p class="tip">💡 « Retourner » (en bas) montre les soudures. Les fils du dessous sont recalculés à chaque déplacement de bloc.</p>
+    </div>
   </aside>
 
   <aside id="info" class="panel">
@@ -104,8 +140,9 @@
 
   <nav id="toolbar">
     <button data-act="view3d">Vue 3D</button>
-    <button data-act="top">Vue de dessus</button>
+    <button data-act="top">Dessus</button>
     <button data-act="xray">Rayons X</button>
+    <button data-act="flip">Retourner</button>
     <button data-act="labels" class="on">Étiquettes</button>
     <button data-act="reset">Réinitialiser</button>
   </nav>
