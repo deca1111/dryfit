@@ -14,5 +14,13 @@
   {
     "file": "pupitre-v1-claude.json",
     "name": "Pupitre v1 (Claude)"
+  },
+  {
+    "file": "v1.json",
+    "name": "V1"
+  },
+  {
+    "file": "cube-biseaute-v2-claude.json",
+    "name": "Cube biseauté v2 (Claude)"
   }
 ]
