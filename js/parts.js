@@ -72,7 +72,7 @@ export function textPlane(lines, w, h, { size = 1.6, color = '#ffffff', weight =
   tex.anisotropy = 8;
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
-    new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.7, depthWrite: false })
+    new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   );
   m.rotation.x = -Math.PI / 2;
   return m;
@@ -465,7 +465,7 @@ export function buildBoard(l) {
   lab('2×1 MΩ + 100 nF', b.divider[0] + 3.5, b.divider[1] + 3.3, 8, 1.2);
 
   // red overlay on blocks that stick out or overlap
-  const badMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.45, depthWrite: false });
+  const badMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   for (const id of report.bad) {
     const { w: bw, h: bh } = BLOCKS[id];
     const [i, j] = b[id];

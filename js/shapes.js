@@ -17,14 +17,23 @@ export function dimsText(def, scale) {
 
 export function buildShape(def) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    color: def.color, transparent: true, opacity: def.opacity, depthWrite: false, side: THREE.DoubleSide, roughness: 0.4,
-  });
+  // Inside faces first, then outside faces: a single double-sided mesh draws its
+  // triangles in a fixed order, so the back faces would pop in front while orbiting.
+  // polygonOffset keeps faces that lie flat on the mat (or on a part) from z-fighting.
+  const matOpts = {
+    color: def.color, transparent: true, opacity: def.opacity, depthWrite: false, roughness: 0.4,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+  };
+  const mat = new THREE.MeshStandardMaterial({ ...matOpts, side: THREE.FrontSide });
+  const backMat = new THREE.MeshStandardMaterial({ ...matOpts, side: THREE.BackSide });
   const edgeMat = new THREE.LineBasicMaterial({ color: def.color });
+  const back = new THREE.Mesh(new THREE.BufferGeometry(), backMat);
+  back.renderOrder = 1;
   const body = new THREE.Mesh(new THREE.BufferGeometry(), mat);
   body.renderOrder = 2;
   const edges = new THREE.LineSegments(new THREE.BufferGeometry(), edgeMat);
-  g.add(body, edges);
+  edges.renderOrder = 3;
+  g.add(back, body, edges);
   const el = document.createElement('div');
   el.className = 'label shape-dim';
   const lbl = new CSS2DObject(el);
@@ -38,11 +47,16 @@ export function buildShape(def) {
     geo.translate(0, y / 2, 0);
     body.geometry.dispose();
     body.geometry = geo;
+    back.geometry = geo;
     edges.geometry.dispose();
-    edges.geometry = new THREE.EdgesGeometry(geo, 25);
-    mat.color.set(def.color);
+    // edges a hair larger than the faces so they never coincide with the mat or a part
+    const eg = new THREE.EdgesGeometry(geo, 25);
+    eg.translate(0, -y / 2, 0);
+    eg.scale(1 + 0.6 / x, 1 + 0.6 / y, 1 + 0.6 / z);
+    eg.translate(0, y / 2, 0);
+    edges.geometry = eg;
+    for (const m of [mat, backMat]) { m.color.set(def.color); m.opacity = def.opacity; }
     edgeMat.color.set(def.color);
-    mat.opacity = def.opacity;
     el.style.borderColor = `#${def.color.toString(16).padStart(6, '0')}`;
     live();
   }
