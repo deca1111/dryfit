@@ -33,12 +33,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #16181c; col
 .brand span { color: var(--muted); margin-left: 8px; font-size: 12px; }
 
 /* ---------- simulation panel ---------- */
-#sim { top: 14px; left: 14px; width: 310px; max-height: calc(100vh - 28px); overflow-y: auto; }
+#sim { top: 14px; left: 14px; width: 310px; max-height: calc(100vh - 124px); overflow-y: auto; padding: 6px 14px 10px; }
+#sim details { border-bottom: 1px solid var(--line); padding: 2px 0 8px; }
+#sim details:last-child { border-bottom: 0; }
+#sim summary { list-style: none; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px;
+  padding: 8px 0 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+#sim summary::-webkit-details-marker { display: none; }
+#sim summary::before { content: ""; width: 0; height: 0; border-left: 5px solid currentColor; border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent; transition: transform 0.15s; }
+#sim details[open] > summary::before { transform: rotate(90deg); }
+#sim summary:hover { color: var(--text); }
+#sim details:not([open]) { padding-bottom: 2px; }
+#sim h4 { margin: 10px 0 2px; font-size: 11px; color: var(--muted); font-weight: 600; }
+
+/* ---------- time bar (bottom left, both modes) ---------- */
+#timebar { left: 14px; bottom: 14px; width: 310px; padding: 9px 12px; }
 .clock { display: flex; align-items: baseline; gap: 10px; }
-#clk-time { font-size: 24px; font-weight: 700; }
-#clk-date { color: var(--muted); }
-.speeds { display: flex; gap: 4px; margin: 8px 0 10px; }
-.speeds button { flex: 1; padding: 5px 0; }
+#clk-time { font-size: 20px; font-weight: 700; }
+#clk-date { color: var(--muted); font-size: 12px; }
+.speeds { display: flex; gap: 4px; margin-top: 6px; }
+.speeds button { flex: 1 1 auto; min-width: 0; padding: 4px 3px; font-size: 12px; white-space: nowrap; }
 button { background: rgba(255, 255, 255, 0.06); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
   padding: 6px 10px; font: inherit; cursor: pointer; transition: background 0.15s; }
 button:hover { background: rgba(255, 255, 255, 0.12); }
@@ -85,7 +99,20 @@ select { background: #24262b; color: var(--text); border: 1px solid var(--line);
 body.design #design-content { display: block; }
 body.design #sim-content { display: none; }
 body.design #log { display: none; }
-body.design #toolbar, body.design #gizmo-bar, body.design #toast { left: var(--cx, 50%); }
+body.design #gizmo-bar { left: var(--cx, 50%); }
+#toolbar, #toast { left: var(--bx, 50%) !important; }
+input.text { flex: 1; min-width: 0; background: #24262b; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: inherit; }
+.cfg-group { margin-top: 8px; font-size: 11px; }
+.cfg-list { list-style: none; margin: 3px 0 0; padding: 0; }
+.cfg-list li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 7px; font-size: 12px; cursor: pointer; }
+.cfg-list li:hover { background: rgba(255,255,255,.07); }
+.cfg-list li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg-list li small { color: var(--muted); font-size: 10px; }
+.cfg-list li button { padding: 0 7px; line-height: 18px; }
+.cfg-list li.empty { color: var(--muted); cursor: default; }
+.cfg-list li.empty:hover { background: none; }
+button:disabled { opacity: 0.4; cursor: default; }
+button:disabled:hover { background: rgba(255, 255, 255, 0.06); }
 #design-content input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0 0 6px; }
 #design-content select { max-width: 160px; }
 .presets button { flex: 1; }
@@ -98,15 +125,20 @@ body.design #toolbar, body.design #gizmo-bar, body.design #toast { left: var(--c
 .label.dim { background: #ffc857; color: #1b1b1b; border-color: #ffc857; font-weight: 700; pointer-events: none; }
 
 /* ---------- gizmo bar, mini time, volumes ---------- */
-#gizmo-bar { position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%); display: none; gap: 4px; align-items: center;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 5px; backdrop-filter: blur(10px); }
+#gizmo-bar { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); display: none; gap: 2px; align-items: center;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 4px; backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0,0,0,.35); }
 #gizmo-bar.show { display: flex; }
-#gizmo-bar button { white-space: nowrap; font-size: 12px; padding: 5px 9px; }
-#gizmo-bar button:disabled { opacity: 0.35; cursor: default; }
-#gizmo-bar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
+#gizmo-bar #g-name { font-size: 12px; font-weight: 600; padding: 0 8px 0 6px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gizmo-bar button { position: relative; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; }
+#gizmo-bar button:hover { background: rgba(255,255,255,.1); }
+#gizmo-bar button.on { background: var(--accent); }
+#gizmo-bar button svg { width: 18px; height: 18px; }
+#gizmo-bar button kbd { position: absolute; right: 1px; bottom: 0; margin: 0; padding: 0 2px; font-size: 8px; line-height: 10px; background: none; color: var(--muted); }
+#gizmo-bar button.on kbd { color: rgba(255,255,255,.8); }
+#gizmo-bar button:disabled { opacity: 0.3; }
+#gizmo-bar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
 kbd { font-family: var(--mono); font-size: 10px; background: rgba(255,255,255,.12); border-radius: 4px; padding: 0 4px; margin-left: 3px; }
-.minitime { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.minitime button { width: 34px; padding: 4px 0; }
 .shape-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .shape-list li { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 7px; cursor: pointer; font-size: 12px; }
 .shape-list li:hover, .shape-list li.sel { background: rgba(255,255,255,.07); }
@@ -168,14 +200,16 @@ kbd { font-family: var(--mono); font-size: 10px; background: rgba(255,255,255,.1
   border: 1px solid rgba(255, 255, 255, 0.14); pointer-events: auto; cursor: pointer; white-space: nowrap; user-select: none; }
 .label:hover { border-color: var(--accent); }
 .label.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
-#toast { position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%); background: var(--bg); border: 1px solid var(--line);
+#toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); background: var(--bg); border: 1px solid var(--line);
   border-radius: 999px; padding: 7px 16px; transition: opacity 0.8s; pointer-events: none; }
 #toast.hide { opacity: 0; }
 
 @media (max-width: 1280px) {
   #info { width: 290px; }
   #log { width: 290px; height: 150px; }
-  #sim { width: 285px; padding: 12px 14px; }
-  #clk-time { font-size: 20px; }
-  .speeds button { font-size: 12px; padding: 4px 0; }
+  #sim, #timebar { width: 285px; }
+  #clk-time { font-size: 18px; }
+  .speeds button { font-size: 11px; }
+  #toolbar { gap: 3px; padding: 4px; }
+  #toolbar button { font-size: 12px; padding: 5px 7px; }
 }

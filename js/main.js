@@ -122,6 +122,9 @@ const pickRoots = [];
 const wires = [];
 let selected = null;
 let showWires = true;
+// undo / redo: snapshots of the whole configuration (see "Configurations" below)
+const hist = { list: [], idx: -1, timer: 0, restoring: false };
+let mode = 'proto';
 let ready = false; // set once the whole scene exists
 
 function tag(obj, id) {
@@ -168,7 +171,7 @@ const sharedMats = new Set(Object.values(P.MAT));
 function disposeTree(obj) {
   obj.traverse((o) => {
     if (o.isCSS2DObject) o.element.remove();
-    if (!o.isMesh) return;
+    if (!o.isMesh && !o.isLine) return;
     o.geometry.dispose();
     for (const m of [].concat(o.material)) if (!sharedMats.has(m)) { m.map?.dispose(); m.dispose(); }
   });
@@ -205,7 +208,7 @@ function mountBoard() {
   updateFootprint();
   updateDesignUi();
 }
-function saveBoard() { localStorage.setItem(BOARD_KEY, JSON.stringify(layout)); }
+function saveBoard() { localStorage.setItem(BOARD_KEY, JSON.stringify(layout)); recordHistory(); }
 mountBoard();
 
 addComp('screen', P.buildScreen(epTex), { pos: [0, -72], label: 'Écran e-paper', labelY: 22 });
@@ -389,6 +392,10 @@ function updateFootprint() {
 
 const LAYOUT_KEY = 'inkstation-sim-layout-v1';
 function saveLayout() {
+  localStorage.setItem(LAYOUT_KEY, JSON.stringify(layoutData()));
+  recordHistory();
+}
+function layoutData() {
   const data = {};
   for (const c of Object.values(comps)) if (c.dragRoot === c.id && !c.shape) {
     const g = c.group;
@@ -398,7 +405,7 @@ function saveLayout() {
       r: [flipped ? 0 : g.rotation.x, g.rotation.y, g.rotation.z],
     };
   }
-  localStorage.setItem(LAYOUT_KEY, JSON.stringify(data));
+  return data;
 }
 function applyLayout(data) {
   for (const [id, v] of Object.entries(data)) {
@@ -420,7 +427,7 @@ function resetLayout() {
   const data = {};
   for (const c of Object.values(comps)) if (c.dragRoot === c.id && !c.shape) data[c.id] = c.home;
   applyLayout(data);
-  localStorage.removeItem(LAYOUT_KEY);
+  saveLayout();
 }
 ready = true;
 try {
@@ -824,6 +831,12 @@ $('toolbar').addEventListener('click', (e) => {
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   const k = e.key.toLowerCase();
+  if (e.ctrlKey || e.metaKey) {
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+    if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+    if (k === 's') { e.preventDefault(); saveNamedConfig(); }
+    return;
+  }
   if (mode === 'design') {
     if (k === 't') setGizmo('translate');
     if (k === 'r') setGizmo('rotate');
@@ -842,6 +855,10 @@ function frameView() {
   const right = innerWidth >= 1280 ? innerWidth - 344 : innerWidth; // stable, even when the info panel opens
   const dx = (left + right) / 2 - innerWidth / 2;
   document.documentElement.style.setProperty('--cx', `${(left + right) / 2}px`);
+  // bottom bars sit between the time bar and the journal (hidden in design mode)
+  const bl = $('timebar').getBoundingClientRect().right;
+  const br = mode === 'design' ? innerWidth : $('log').getBoundingClientRect().left;
+  document.documentElement.style.setProperty('--bx', `${(bl + br) / 2}px`);
   camera.setViewOffset(innerWidth, innerHeight, -dx, 0, innerWidth, innerHeight);
   camera.updateProjectionMatrix();
 }
@@ -877,8 +894,6 @@ function updateUi(now) {
   lastUi = now;
   const s = station;
   const d = new Date(s.t * 1000);
-  $('mini-clock').textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  $('mini-pause').textContent = speed === 0 ? '▶' : '⏸';
   $('clk-time').textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
   $('clk-date').textContent = d.toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' });
   const ph = s.phase();
@@ -909,7 +924,7 @@ function updateUi(now) {
 // =====================================================================
 // Design mode: board size, mounting options, measurements
 // =====================================================================
-let mode = 'proto';
+
 let flipT = 0, flipTarget = 0;
 const dimBox = new THREE.Box3();
 const dimHelper = new THREE.Box3Helper(dimBox, 0xffc857);
@@ -938,6 +953,7 @@ function setMode(m) {
   attachGizmo();
   updateFootprint();
   updateDesignUi();
+  frameView();
 }
 $('modes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
 
@@ -1024,6 +1040,7 @@ function attachGizmo() {
   if (mode !== 'design' || !c || flipT > 0) { tc.detach(); $('gizmo-bar').classList.remove('show'); return; }
   const root = comps[c.dragRoot];
   tc.attach(root.group);
+  $('g-name').textContent = root.shape ? root.shape.name : (root.labelEl?.textContent || root.id);
   if (tc.mode === 'scale' && !root.shape) setGizmo('translate');
   $('g-scale').disabled = !root.shape;
   $('gizmo-bar').classList.add('show');
@@ -1038,8 +1055,12 @@ function setGizmo(m) {
 }
 function toggleSpace() {
   tc.setSpace(tc.space === 'world' ? 'local' : 'world');
-  $('g-space').innerHTML = `${tc.space === 'world' ? 'Monde' : 'Pièce'} <kbd>L</kbd>`;
-  $('g-space').classList.toggle('on', tc.space === 'local');
+  const local = tc.space === 'local';
+  $('g-space').innerHTML = $(local ? 'ico-local' : 'ico-world').innerHTML + '<kbd>L</kbd>';
+  $('g-space').title = local
+    ? 'Axes de la pièce : les flèches suivent son orientation (L pour revenir aux axes du monde)'
+    : 'Axes du monde (L pour passer aux axes de la pièce)';
+  $('g-space').classList.toggle('on', local);
 }
 let snapOn = true;
 function toggleSnap() {
@@ -1062,6 +1083,7 @@ $('gizmo-bar').addEventListener('click', (e) => {
   if (['translate', 'rotate', 'scale'].includes(g)) setGizmo(g);
   if (g === 'space') toggleSpace();
   if (g === 'snap') toggleSnap();
+  if (g === 'close') { select(null); return; }
   if (!root) return;
   if (g === 'floor') {
     root.group.updateMatrixWorld(true);
@@ -1077,7 +1099,6 @@ $('gizmo-bar').addEventListener('click', (e) => {
 });
 
 // ---------- mini time bar, show / hide ----------
-$('mini-pause').addEventListener('click', () => setSpeed(speed === 0 ? speedBeforeDesign || 60 : 0));
 function setShowWires(v) {
   showWires = v;
   $('chk-wires').checked = v;
@@ -1101,12 +1122,15 @@ function addShape(def) {
   if (def.r) built.group.rotation.set(def.r[0], def.r[1], def.r[2]);
   return c;
 }
-function saveShapes() {
-  const arr = Object.values(comps).filter((c) => c.shape).map((c) => ({
+function shapesData() {
+  return Object.values(comps).filter((c) => c.shape).map((c) => ({
     ...c.shape, p: c.group.position.toArray(), r: [c.group.rotation.x, c.group.rotation.y, c.group.rotation.z],
   }));
-  localStorage.setItem(SHAPES_KEY, JSON.stringify(arr));
+}
+function saveShapes() {
+  localStorage.setItem(SHAPES_KEY, JSON.stringify(shapesData()));
   renderShapeList();
+  recordHistory();
 }
 function removeShape(id) {
   const c = comps[id];
@@ -1225,6 +1249,163 @@ try {
   for (const def of JSON.parse(localStorage.getItem(SHAPES_KEY) || '[]')) addShape(def);
 } catch { /* ignore */ }
 renderShapeList();
+
+// =====================================================================
+// Configurations: save / load / export / import, undo / redo
+// =====================================================================
+const CONFIGS_KEY = 'inkstation-sim-configs-v1';
+function getConfig(name = $('cfg-name').value.trim() || 'Sans nom') {
+  return {
+    format: 'inkstation-sim', version: 1, name, savedAt: new Date().toISOString().slice(0, 10),
+    board: P.cloneLayout(layout), layout: layoutData(), shapes: shapesData(),
+  };
+}
+function applyConfig(cfg, { fromHistory = false } = {}) {
+  if (!cfg || cfg.format !== 'inkstation-sim' || !cfg.board?.blocks) throw new Error('fichier non reconnu');
+  hist.restoring = true;
+  try {
+    select(null);
+    flipT = flipTarget = 0;
+    document.querySelector('#toolbar [data-act="flip"]').classList.remove('on');
+    layout = P.cloneLayout(cfg.board);
+    mountBoard();
+    for (const c of Object.values(comps)) if (c.shape) removeShape(c.id);
+    shapeSeq = 0;
+    for (const def of cfg.shapes || []) addShape(structuredClone(def));
+    applyLayout(cfg.layout || {});
+    saveBoard();
+    saveLayout();
+    saveShapes();
+    if (!fromHistory && cfg.name) $('cfg-name').value = cfg.name;
+    updateDesignUi();
+  } finally {
+    hist.restoring = false;
+  }
+  if (!fromHistory) recordHistory(true);
+}
+
+// ---- history: one snapshot after each change; rapid changes (typing a size) are merged ----
+function snapshot() { const c = getConfig(''); delete c.savedAt; delete c.name; return JSON.stringify(c); }
+function recordHistory(now = false) {
+  if (hist.restoring || !ready) return;
+  clearTimeout(hist.timer);
+  hist.timer = 0;
+  const push = () => {
+    hist.timer = 0;
+    const snap = snapshot();
+    if (snap === hist.list[hist.idx]) return;
+    hist.list.length = hist.idx + 1;
+    hist.list.push(snap);
+    if (hist.list.length > 100) hist.list.shift();
+    hist.idx = hist.list.length - 1;
+    updateHistoryUi();
+  };
+  if (now) push(); else hist.timer = setTimeout(push, 300);
+}
+function flushHistory() { if (hist.timer) recordHistory(true); }
+function undo() {
+  flushHistory();
+  if (hist.idx <= 0) { log('Rien à annuler.', ''); return; }
+  hist.idx--;
+  applyConfig(JSON.parse(hist.list[hist.idx]), { fromHistory: true });
+  updateHistoryUi();
+}
+function redo() {
+  flushHistory();
+  if (hist.idx >= hist.list.length - 1) return;
+  hist.idx++;
+  applyConfig(JSON.parse(hist.list[hist.idx]), { fromHistory: true });
+  updateHistoryUi();
+}
+function updateHistoryUi() {
+  $('cfg-undo').disabled = hist.idx <= 0;
+  $('cfg-redo').disabled = hist.idx >= hist.list.length - 1;
+}
+$('cfg-undo').addEventListener('click', undo);
+$('cfg-redo').addEventListener('click', redo);
+
+// ---- named configs kept in this browser ----
+function localConfigs() {
+  try { return JSON.parse(localStorage.getItem(CONFIGS_KEY) || '[]'); } catch { return []; }
+}
+function saveNamedConfig() {
+  const name = $('cfg-name').value.trim() || `Config du ${new Date().toLocaleDateString('fr-CA')}`;
+  $('cfg-name').value = name;
+  const list = localConfigs().filter((c) => c.name !== name);
+  list.unshift(getConfig(name));
+  localStorage.setItem(CONFIGS_KEY, JSON.stringify(list));
+  renderConfigLists();
+  log(`Config « ${name} » enregistrée dans ce navigateur. Pense à « Exporter » pour en garder un fichier.`, 'ok');
+}
+$('cfg-save').addEventListener('click', saveNamedConfig);
+function loadConfig(cfg, from) {
+  try {
+    applyConfig(cfg);
+    log(`Config « ${cfg.name || 'sans nom'} » chargée (${from}). Ctrl+Z pour revenir en arrière.`, 'ok');
+  } catch (err) {
+    log(`Impossible de charger cette config : ${err.message}.`, 'warn');
+  }
+}
+
+// ---- files ----
+$('cfg-export').addEventListener('click', () => {
+  const cfg = getConfig();
+  const slug = cfg.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'config';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' }));
+  a.download = `inkstation-${slug}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  log(`Fichier ${a.download} téléchargé. Range-le dans sim/configs pour le retrouver dans la liste du projet.`, 'ok');
+});
+$('cfg-import').addEventListener('click', () => $('cfg-file').click());
+$('cfg-file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try { loadConfig(JSON.parse(await f.text()), f.name); } catch { log(`${f.name} n’est pas un fichier JSON valide.`, 'warn'); }
+});
+
+// ---- lists ----
+let projectConfigs = [];
+const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+function renderConfigLists() {
+  const loc = localConfigs();
+  $('cfg-local').innerHTML = loc.length
+    ? loc.map((c, i) => `<li data-local="${i}" title="Charger"><span>${esc(c.name)}</span><small>${esc(c.savedAt || '')}</small><button data-dellocal="${i}" title="Supprimer">×</button></li>`).join('')
+    : '<li class="empty">Rien d’enregistré pour l’instant.</li>';
+  $('cfg-project').innerHTML = projectConfigs.length
+    ? projectConfigs.map((c, i) => `<li data-project="${i}" title="Charger ${esc(c.file)}"><span>${esc(c.name)}</span><small>${esc(c.file)}</small></li>`).join('')
+    : '<li class="empty">Aucun fichier listé dans configs/index.json.</li>';
+}
+$('cfg-local').addEventListener('click', (e) => {
+  const del = e.target.closest('[data-dellocal]')?.dataset.dellocal;
+  const list = localConfigs();
+  if (del !== undefined) {
+    const [gone] = list.splice(Number(del), 1);
+    localStorage.setItem(CONFIGS_KEY, JSON.stringify(list));
+    renderConfigLists();
+    log(`Config « ${gone.name} » supprimée du navigateur.`, '');
+    return;
+  }
+  const i = e.target.closest('[data-local]')?.dataset.local;
+  if (i !== undefined) loadConfig(list[Number(i)], 'navigateur');
+});
+$('cfg-project').addEventListener('click', async (e) => {
+  const i = e.target.closest('[data-project]')?.dataset.project;
+  if (i === undefined) return;
+  const entry = projectConfigs[Number(i)];
+  try {
+    const r = await fetch(`configs/${entry.file}`, { cache: 'no-store' });
+    loadConfig(await r.json(), entry.file);
+  } catch { log(`Impossible de lire configs/${entry.file}.`, 'warn'); }
+});
+fetch('configs/index.json', { cache: 'no-store' })
+  .then((r) => r.json()).then((l) => { projectConfigs = l; renderConfigLists(); })
+  .catch(() => renderConfigLists());
+renderConfigLists();
+recordHistory(true);
+updateHistoryUi();
 
 // =====================================================================
 // Main loop
