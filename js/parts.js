@@ -522,7 +522,7 @@ export function buildEsp() {
 export function buildScreen(epTexture) {
   const g = new THREE.Group();
   const H0 = 6;
-  const W = 89.5, D = 38;
+  const W = 92, D = 40; // measured on the real WeAct module
   g.add(rbox(W, 1.2, D, 0.8, MAT.pcbBlack, 0, H0 + 0.6, 0));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const x = sx * (W / 2 - 3.2), z = sz * (D / 2 - 3.2);
@@ -540,10 +540,10 @@ export function buildScreen(epTexture) {
   active.position.set(-3.5, H0 + 2.21, 0);
   active.receiveShadow = true;
   g.add(active);
-  g.add(box(3.5, 0.25, 15, MAT.kapton, 38.6, H0 + 1.35, 0)); // flex tail of the panel
-  const t = textPlane(['WeAct', '2.9″ EPD'], 6.5, 9, { size: 1.3, color: '#cfcfcf' });
+  g.add(box(3.5, 0.25, 15, MAT.kapton, 39.6, H0 + 1.35, 0)); // flex tail of the panel
+  const t = textPlane(['WeAct', '2.9″ EPD'], 6.5, 4.6, { size: 1.1, color: '#cfcfcf' }); // stays on the PCB
   t.rotation.z = Math.PI / 2;
-  t.position.set(42.3, H0 + 1.22, 0);
+  t.position.set(43.6, H0 + 1.22, 0);
   g.add(t);
   // locking ribbon connector under the PCB, facing the motherboard (+Z)
   const cz = D / 2 - 4.5;
