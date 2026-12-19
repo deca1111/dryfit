@@ -1006,6 +1006,7 @@ function updateDesignUi() {
   $('v-tallest').textContent = `Le plus haut : ${tallest[0]} (${mm(tallest[1])} mm au-dessus du tapis, entretoises de ${P.BOARD_LIFT} mm comprises)`;
   dimEl.textContent = dims;
   dimLabel.position.set(dimBox.max.x, dimBox.max.y + 3, dimBox.max.z);
+  dimBox.expandByScalar(0.4); // drawn just outside the parts, so its lines don't flicker against the board edges
 
   const all = new THREE.Box3();
   for (const id of ['board', 'screen', 'sensor', 'tp', 'battery', 'switch', 'button']) all.expandByObject(comps[id].group);
@@ -1328,9 +1329,20 @@ $('cfg-redo').addEventListener('click', redo);
 function localConfigs() {
   try { return JSON.parse(localStorage.getItem(CONFIGS_KEY) || '[]'); } catch { return []; }
 }
-function saveNamedConfig() {
+async function saveNamedConfig() {
   const name = $('cfg-name').value.trim() || `Config du ${new Date().toLocaleDateString('fr-CA')}`;
   $('cfg-name').value = name;
+  if (dir.handle) {
+    try {
+      if (!(await dirPermission(true))) throw new Error('accès au dossier refusé');
+      const file = await writeToDir(getConfig(name));
+      log(`Config « ${name} » enregistrée dans ${dir.handle.name}/${file}.`, 'ok');
+      renderFolderList();
+      return;
+    } catch (err) {
+      log(`Écriture dans le dossier impossible (${err.message}) : la config est gardée dans le navigateur.`, 'warn');
+    }
+  }
   const list = localConfigs().filter((c) => c.name !== name);
   list.unshift(getConfig(name));
   localStorage.setItem(CONFIGS_KEY, JSON.stringify(list));
@@ -1350,7 +1362,7 @@ function loadConfig(cfg, from) {
 // ---- files ----
 $('cfg-export').addEventListener('click', () => {
   const cfg = getConfig();
-  const slug = cfg.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'config';
+  const slug = slugify(cfg.name);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' }));
   a.download = `inkstation-${slug}.json`;
@@ -1365,6 +1377,117 @@ $('cfg-file').addEventListener('change', async (e) => {
   if (!f) return;
   try { loadConfig(JSON.parse(await f.text()), f.name); } catch { log(`${f.name} n’est pas un fichier JSON valide.`, 'warn'); }
 });
+
+// ---- a folder on disk (File System Access API: Chrome / Edge, on localhost) ----
+// The folder handle is kept in IndexedDB so the choice survives a reload; the browser
+// asks again for write permission on the first save after a reload.
+function slugify(t) {
+  return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'config';
+}
+const dir = { handle: null, granted: false, files: [] };
+function idb(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('inkstation-sim', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('kv');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('kv', mode);
+      const req = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+async function dirPermission(ask) {
+  if (!dir.handle) return false;
+  const opts = { mode: 'readwrite' };
+  let state = dir.handle.queryPermission ? await dir.handle.queryPermission(opts) : 'granted';
+  if (state === 'prompt' && ask) state = await dir.handle.requestPermission(opts);
+  dir.granted = state === 'granted';
+  return dir.granted;
+}
+async function readJson(name) {
+  const fh = await dir.handle.getFileHandle(name);
+  return JSON.parse(await (await fh.getFile()).text());
+}
+async function writeJson(name, data) {
+  const fh = await dir.handle.getFileHandle(name, { create: true });
+  const w = await fh.createWritable();
+  await w.write(JSON.stringify(data, null, 2) + '\n');
+  await w.close();
+}
+async function writeToDir(cfg) {
+  const file = `${slugify(cfg.name)}.json`;
+  await writeJson(file, cfg);
+  // keep index.json in step, so the file also shows up in "Fichiers du projet"
+  let index = [];
+  try { index = await readJson('index.json'); } catch { /* new folder */ }
+  index = index.filter((e) => e.file !== file);
+  index.push({ file, name: cfg.name });
+  await writeJson('index.json', index);
+  return file;
+}
+async function linkDir(handle) {
+  dir.handle = handle;
+  try { await idb('readwrite', (st) => st.put(handle, 'dir')); } catch { /* not persisted, fine for this visit */ }
+  await dirPermission(false);
+  updateDirUi();
+  renderFolderList();
+}
+function updateDirUi() {
+  const h = dir.handle;
+  $('cfg-dest-text').innerHTML = h
+    ? `Enregistre dans le dossier <b>${esc(h.name)}</b>${dir.granted ? '' : ' (accès à redonner au prochain enregistrement)'}.`
+    : 'Enregistre dans ce navigateur.';
+  $('cfg-dir').textContent = h ? 'Changer…' : 'Choisir un dossier…';
+  $('cfg-dir-group').hidden = !h;
+  $('cfg-project-group').hidden = !!h;
+  if (h) $('cfg-dir-title').textContent = `Dans le dossier « ${h.name} »`;
+}
+async function renderFolderList() {
+  if (!dir.handle) return;
+  if (!dir.granted) {
+    $('cfg-folder').innerHTML = '<li data-regrant="1" title="Le navigateur redemande l’accès après un rechargement">Cliquer pour rouvrir le dossier</li>';
+    return;
+  }
+  const names = {};
+  try { for (const e of await readJson('index.json')) names[e.file] = e.name; } catch { /* no index */ }
+  const files = [];
+  for await (const [name, h] of dir.handle.entries()) {
+    if (h.kind === 'file' && name.endsWith('.json') && name !== 'index.json') files.push(name);
+  }
+  files.sort();
+  dir.files = files;
+  $('cfg-folder').innerHTML = files.length
+    ? files.map((f, i) => `<li data-folder="${i}" title="Charger ${esc(f)}"><span>${esc(names[f] || f.replace(/\.json$/, ''))}</span><small>${esc(f)}</small></li>`).join('')
+    : '<li class="empty">Dossier vide pour l’instant.</li>';
+}
+$('cfg-dir').addEventListener('click', async () => {
+  if (!('showDirectoryPicker' in window)) {
+    log('Ce navigateur ne sait pas écrire dans un dossier : utilise Chrome ou Edge, ou « Exporter ».', 'warn');
+    return;
+  }
+  try {
+    const h = await showDirectoryPicker({ id: 'inkstation-configs', mode: 'readwrite', startIn: dir.handle || 'documents' });
+    await linkDir(h);
+    log(`« Enregistrer » écrit maintenant dans le dossier ${h.name}. Choisis sim/configs pour que les fichiers aillent dans le dépôt.`, 'ok');
+  } catch (err) {
+    if (err.name !== 'AbortError') log(`Dossier non choisi : ${err.message}.`, 'warn');
+  }
+});
+$('cfg-folder').addEventListener('click', async (e) => {
+  const li = e.target.closest('li');
+  if (!li) return;
+  if (li.dataset.regrant) { if (await dirPermission(true)) { updateDirUi(); renderFolderList(); } return; }
+  const f = dir.files[Number(li.dataset.folder)];
+  if (!f) return;
+  try { loadConfig(await readJson(f), `${dir.handle.name}/${f}`); } catch { log(`Impossible de lire ${f}.`, 'warn'); }
+});
+if (!('showDirectoryPicker' in window)) {
+  $('cfg-dir').disabled = true;
+  $('cfg-dir').title = 'Ce navigateur ne permet pas d’écrire dans un dossier (Chrome ou Edge le peuvent). Utilise « Exporter ».';
+}
+idb('readonly', (st) => st.get('dir')).then((h) => { if (h) linkDir(h); }).catch(() => {});
 
 // ---- lists ----
 let projectConfigs = [];
@@ -1481,4 +1604,4 @@ station.wake('boot');
 updateDesignUi();
 requestAnimationFrame(frame);
 setTimeout(() => $('toast').classList.add('hide'), 9000);
-window.__sim = { station, comps, wires, CAPACITY }; // handy for poking around in the console
+window.__sim = { station, comps, wires, CAPACITY, linkDir }; // handy for poking around in the console

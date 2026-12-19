@@ -103,6 +103,10 @@ body.design #gizmo-bar { left: var(--cx, 50%); }
 #toolbar, #toast { left: var(--bx, 50%) !important; }
 input.text { flex: 1; min-width: 0; background: #24262b; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: inherit; }
 .cfg-group { margin-top: 8px; font-size: 11px; }
+.cfg-dest { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; margin: 2px 0 6px; }
+.cfg-dest span { line-height: 1.3; }
+.cfg-dest span b { color: var(--text); font-weight: 600; }
+.cfg-dest button { font-size: 11px; padding: 3px 8px; white-space: nowrap; }
 .cfg-list { list-style: none; margin: 3px 0 0; padding: 0; }
 .cfg-list li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 7px; font-size: 12px; cursor: pointer; }
 .cfg-list li:hover { background: rgba(255,255,255,.07); }

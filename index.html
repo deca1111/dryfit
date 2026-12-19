@@ -84,8 +84,10 @@
         <summary>Projet</summary>
         <div class="row">
           <input id="cfg-name" class="text" placeholder="Nom de la config" spellcheck="false">
-          <button id="cfg-save" title="Enregistrer dans ce navigateur (Ctrl+S)">Enregistrer</button>
+          <button id="cfg-save" title="Enregistrer (Ctrl+S)">Enregistrer</button>
         </div>
+        <div class="cfg-dest"><span id="cfg-dest-text" class="muted">Enregistre dans ce navigateur.</span>
+          <button id="cfg-dir" title="Choisir un dossier de ton disque où « Enregistrer » écrit les fichiers (Chrome, Edge)">Choisir un dossier…</button></div>
         <div class="row presets">
           <button id="cfg-undo" title="Annuler (Ctrl+Z)">↶ Annuler</button>
           <button id="cfg-redo" title="Refaire (Ctrl+Y)">↷ Refaire</button>
@@ -95,8 +97,9 @@
           <button id="cfg-import" title="Charger un fichier .json">Importer…</button>
           <input type="file" id="cfg-file" accept=".json,application/json" hidden>
         </div>
+        <div class="cfg-group" id="cfg-dir-group" hidden><span class="muted" id="cfg-dir-title">Dans le dossier</span><ul id="cfg-folder" class="cfg-list"></ul></div>
+        <div class="cfg-group" id="cfg-project-group"><span class="muted">Fichiers du projet (sim/configs)</span><ul id="cfg-project" class="cfg-list"></ul></div>
         <div class="cfg-group"><span class="muted">Dans ce navigateur</span><ul id="cfg-local" class="cfg-list"></ul></div>
-        <div class="cfg-group"><span class="muted">Fichiers du projet (sim/configs)</span><ul id="cfg-project" class="cfg-list"></ul></div>
       </details>
 
       <details open>
