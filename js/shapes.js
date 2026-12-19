@@ -3,6 +3,17 @@
 // centre of the bottom face so a shape "sits" where it is placed.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// Shape types:
+//  box       dims x (width) × y (height) × z (depth)
+//  rbox      same, with rounded edges of `radius` mm
+//  cylinder  dims.x = diameter, dims.y = height
+//  extrude   a 2D side profile (`profile`: [[x, y], …] in any unit, x to the right,
+//            y up) stretched to dims.x × dims.y and extruded over dims.z
+//            — wedges, sloped desks, anything drawn as a silhouette
+export const SHAPE_TYPES = { box: 'boîte', rbox: 'boîte arrondie', cylinder: 'cylindre', extrude: 'profil extrudé' };
+export const DESK_PROFILE = [[0, 0], [1, 0], [1, 0.35], [0, 1]]; // a sloped desk, high at the back
 
 export const SHAPE_COLORS = [0x5b9cff, 0xffc857, 0x4cc38a, 0xe2553f, 0xb07cff, 0xe8e6df];
 const fr = (x) => Math.round(x).toString();
@@ -13,6 +24,28 @@ export function shapeDims(def, scale = { x: 1, y: 1, z: 1 }) {
 export function dimsText(def, scale) {
   const d = shapeDims(def, scale);
   return def.type === 'cylinder' ? `⌀ ${fr(d.x)} × h ${fr(d.y)} mm` : `${fr(d.x)} × ${fr(d.z)} × ${fr(d.y)} mm`;
+}
+
+function profileGeometry(profile, x, y, z) {
+  const xs = profile.map((q) => q[0]), ys = profile.map((q) => q[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
+  const shape = new THREE.Shape(profile.map(([px, py]) => new THREE.Vector2(((px - x0) / w - 0.5) * x, ((py - y0) / h) * y)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: z, bevelEnabled: false });
+  geo.translate(0, 0, -z / 2);
+  return geo;
+}
+function shapeGeometry(def) {
+  const { x, y, z } = def.dims;
+  let geo;
+  if (def.type === 'cylinder') geo = new THREE.CylinderGeometry(x / 2, x / 2, y, 48);
+  else if (def.type === 'rbox') {
+    const r = Math.max(0.1, Math.min(def.radius ?? 4, x / 2 - 0.01, y / 2 - 0.01, z / 2 - 0.01));
+    geo = new RoundedBoxGeometry(x, y, z, 4, r);
+  } else if (def.type === 'extrude') return profileGeometry(def.profile || DESK_PROFILE, x, y, z);
+  else geo = new THREE.BoxGeometry(x, y, z);
+  geo.translate(0, y / 2, 0);
+  return geo;
 }
 
 export function buildShape(def) {
@@ -41,10 +74,7 @@ export function buildShape(def) {
 
   function refresh() {
     const { x, y, z } = def.dims;
-    const geo = def.type === 'cylinder'
-      ? new THREE.CylinderGeometry(x / 2, x / 2, y, 48)
-      : new THREE.BoxGeometry(x, y, z);
-    geo.translate(0, y / 2, 0);
+    const geo = shapeGeometry(def);
     body.geometry.dispose();
     body.geometry = geo;
     back.geometry = geo;
