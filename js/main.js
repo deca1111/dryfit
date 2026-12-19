@@ -172,6 +172,8 @@ let layout = (() => {
   return P.cloneLayout(P.PROTO_LAYOUT);
 })();
 let board = null;
+let screenBuilt = null;
+const applyScreenMount = () => screenBuilt?.standoffs.forEach((m) => { m.visible = layout.screenMount !== 'screws'; });
 let xray = false;
 const sharedMats = new Set(Object.values(P.MAT));
 function disposeTree(obj) {
@@ -209,6 +211,8 @@ function mountBoard() {
   board.xray.traverse((o) => { if (o.isMesh) o.userData.compId = 'board'; });
   board.setXray(xray);
   syncSensorEnds();
+  // screen mount (stored with the board settings): bench standoffs or screwed in a case
+  applyScreenMount();
   if (!ready) return;
   rebuildWiresFor('board');
   if (selected && comps[selected]?.labelEl) comps[selected].labelEl.classList.add('sel');
@@ -218,7 +222,9 @@ function mountBoard() {
 function saveBoard() { localStorage.setItem(BOARD_KEY, JSON.stringify(layout)); recordHistory(); }
 mountBoard();
 
-addComp('screen', P.buildScreen(epTex), { pos: [0, -72], label: 'Écran e-paper', labelY: 22 });
+screenBuilt = P.buildScreen(epTex);
+addComp('screen', screenBuilt, { pos: [0, -72], label: 'Écran e-paper', labelY: 22 });
+applyScreenMount();
 addComp('sensor', P.buildSensor(), { pos: [95, 22], ry: -Math.PI / 2, label: 'Capteur AHT20 + BMP280', labelY: 22 });
 syncSensorEnds();
 addComp('tp', P.buildCharger(), { pos: [-92, -12], label: 'Chargeur TP4056', labelY: 14 });
@@ -1044,7 +1050,7 @@ function updateDesignUi() {
   ].sort((a, b) => b[1] - a[1])[0];
   const dims = `${mm(size.x)} × ${mm(size.z)} × ${mm(dimBox.max.y)} mm`;
   $('v-box').textContent = dims;
-  $('v-tallest').textContent = `Le plus haut : ${tallest[0]} (${mm(tallest[1])} mm au-dessus du tapis, entretoises de ${P.BOARD_LIFT} mm comprises)`;
+  $('v-tallest').textContent = `Le plus haut : ${tallest[0]} (${mm(tallest[1])} mm au-dessus du tapis, entretoises de ${l.standoff?.len ?? P.BOARD_LIFT} mm comprises)`;
   dimEl.textContent = dims;
   dimLabel.position.set(dimBox.max.x, dimBox.max.y + 3, dimBox.max.z);
   dimBox.expandByScalar(0.4); // drawn just outside the parts, so its lines don't flicker against the board edges

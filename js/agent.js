@@ -349,12 +349,15 @@ export function installAgent(ctx) {
   }
   // ---- router: shortest free path for every cable, on a 2.5 mm grid inside the enclosure
   const CELL = 2.5;
+  const HOLE = /^(trou|fen[eê]tre|a[eé]ration)/i; // volumes that mark an opening, not matter
   function buildGrid(encl) {
     const inside = insideOf(encl);
     const box = worldBox(encl);
     const n = [0, 1, 2].map((i) => Math.max(1, Math.ceil((box.max.getComponent(i) - box.min.getComponent(i)) / CELL)));
     const free = new Uint8Array(n[0] * n[1] * n[2]);
-    const obs = roots().flatMap((c) => obbs(c, 0.9));
+    // parts and solid printed pieces (volumes without wall), but not the holes
+    const solid = roots({ shapes: true }).filter((c) => c.shape && !c.shape.wall && !HOLE.test(c.shape.name));
+    const obs = [...roots(), ...solid].flatMap((c) => obbs(c, 0.9));
     const p = new THREE.Vector3(), d = new THREE.Vector3();
     for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) {
       p.set(box.min.x + (i + 0.5) * CELL, box.min.y + (j + 0.5) * CELL, box.min.z + (k + 0.5) * CELL);
@@ -567,12 +570,12 @@ export function installAgent(ctx) {
   // read or change the perfboard: size in holes, mounts, standoffs
   function board(opts) {
     if (opts) ctx.changeLayout((l) => {
-      for (const k of ['cols', 'rows', 'espMount', 'screenConn', 'sensorConn']) if (opts[k] !== undefined) l[k] = opts[k];
+      for (const k of ['cols', 'rows', 'espMount', 'screenConn', 'sensorConn', 'screenMount']) if (opts[k] !== undefined) l[k] = opts[k];
       if (opts.standoff) l.standoff = { len: 6, side: 'under', ...(l.standoff || {}), ...opts.standoff };
     });
     const l = ctx.getLayout(), r = ctx.boardReport();
     return {
-      cols: l.cols, rows: l.rows, size: `${r1(r.w)} × ${r1(r.d)} mm`, espMount: l.espMount, screenConn: l.screenConn, sensorConn: l.sensorConn,
+      screenMount: l.screenMount || 'standoffs', cols: l.cols, rows: l.rows, size: `${r1(r.w)} × ${r1(r.d)} mm`, espMount: l.espMount, screenConn: l.screenConn, sensorConn: l.sensorConn,
       standoff: l.standoff || { len: 6, side: 'under' },
       blocks: Object.fromEntries(Object.entries(l.blocks).map(([k, v]) => [k, { at: v, size: [ctx.P.BLOCKS[k].w, ctx.P.BLOCKS[k].h] }])),
       warnings: r.warnings,
@@ -688,7 +691,7 @@ export function installAgent(ctx) {
   collisions({margin, shapes})    pièces qui rentrent les unes dans les autres (zones en rouge)
   fits(idVolume, {wall})          chaque pièce tient-elle dans le volume (paroi : celle du volume) ?
   cables({show})                  longueur de chaque câble, Dupont à acheter, place devant les fiches, trajet
-  board({cols, rows, espMount, screenConn, sensorConn, standoff:{len, side:'under'|'over'}})   la carte
+  board({cols, rows, espMount, screenConn, sensorConn, standoff:{len, side:'under'|'over'}, screenMount:'standoffs'|'screws'})
   block(id, [col, ligne])         déplacer un bloc sur la carte (esp, screen, sensor, divider, power, button)
   section('x'|'y'|'z', mm, {keep:'-'|'+'})   vue en coupe · section(null) pour arrêter
   measure([x,y,z],[x,y,z], {label}) · markBox(min, max, texte) · clearMarks()

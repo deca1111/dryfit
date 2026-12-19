@@ -22,5 +22,9 @@
   {
     "file": "cube-biseaute-v2-claude.json",
     "name": "Cube biseauté v2 (Claude)"
+  },
+  {
+    "file": "cube-compact-v3-claude.json",
+    "name": "Cube compact v3 (Claude)"
   }
 ]

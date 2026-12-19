@@ -528,9 +528,12 @@ export function buildScreen(epTexture) {
   const H0 = 6;
   const W = 92, D = 40; // measured on the real WeAct module
   g.add(rbox(W, 1.2, D, 0.8, MAT.pcbBlack, 0, H0 + 0.6, 0));
+  const standoffs = []; // only for the bench: in a case, the module is screwed by its corner holes
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const x = sx * (W / 2 - 3.2), z = sz * (D / 2 - 3.2);
-    g.add(mesh(new THREE.CylinderGeometry(1.9, 1.9, H0, 6), MAT.brass, x, H0 / 2, z));
+    const so = mesh(new THREE.CylinderGeometry(1.9, 1.9, H0, 6), MAT.brass, x, H0 / 2, z);
+    standoffs.push(so);
+    g.add(so);
     g.add(cyl(2.1, 1.0, MAT.silver, x, H0 + 1.7, z, 16));
   }
   g.add(rbox(79, 1.0, 36.6, 0.5, MAT.glass, -2.5, H0 + 1.2 + 0.5, 0));
@@ -554,7 +557,7 @@ export function buildScreen(epTexture) {
   g.add(box(11.5, 3, 4.5, MAT.beige, 0, H0 - 1.5, cz));
   const anchors = {};
   for (let k = 0; k < 8; k++) anchors['c' + k] = { ...A((k - 3.5) * 1.25, H0 - 1.6, cz + 2.25, 0, 0, 1), housing: false };
-  return { group: g, anchors };
+  return { group: g, anchors, standoffs };
 }
 
 // =====================================================================
