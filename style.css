@@ -160,6 +160,20 @@ kbd { font-family: var(--mono); font-size: 10px; background: rgba(255,255,255,.1
 .swatches button { width: 22px; height: 22px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
 .swatches button.on { border-color: #fff; }
 
+/* ---------- Claude driving the simulator (window.ink) ---------- */
+#ink-banner { position: fixed; top: 58px; right: 360px; display: none; align-items: center; gap: 8px; max-width: 420px;
+  background: rgba(30, 24, 52, 0.92); border: 1px solid #a98bff; border-radius: 12px; padding: 7px 12px; font-size: 12px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+#ink-banner.show { display: flex; }
+#ink-banner b { color: #c9b6ff; white-space: nowrap; }
+#ink-banner b::before { content: "✦ "; }
+.label.ink-mark { pointer-events: none; font-weight: 600; background: rgba(15,17,20,.88); }
+#log li.claude { color: #c9b6ff; }
+body.ink-clean #sim, body.ink-clean #info, body.ink-clean #log, body.ink-clean #timebar, body.ink-clean #toolbar,
+body.ink-clean #gizmo-bar, body.ink-clean #toast { display: none !important; }
+body.ink-clean #ink-banner { top: 14px; right: 14px; }
+@media (max-width: 1280px) { #ink-banner { right: 14px; top: 104px; } }
+
 /* ---------- info panel ---------- */
 #info { top: 14px; right: 14px; width: 330px; max-height: calc(100vh - 250px); overflow-y: auto; }
 #info-toggle { position: absolute; top: 10px; right: 10px; padding: 3px 9px; font-size: 12px; }

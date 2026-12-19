@@ -8,7 +8,8 @@ import * as P from './parts.js';
 import { Station, WAKE_S, REFRESH_S, CAPACITY } from './sim.js';
 import { createEpaper } from './epaper.js';
 import { INFO, WIRE_KIND } from './info.js';
-import { buildShape, dimsText, SHAPE_COLORS } from './shapes.js';
+import { buildShape, dimsText, SHAPE_COLORS, SHAPE_TYPES, DESK_PROFILE } from './shapes.js';
+import { installAgent } from './agent.js';
 
 const MAT_W = 400, MAT_D = 300;
 const $ = (id) => document.getElementById(id);
@@ -798,6 +799,11 @@ function goView(v) {
   camAnim = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), v };
 }
 let labels = true;
+function setLabels(on) {
+  labels = on;
+  document.querySelector('#toolbar [data-act="labels"]').classList.toggle('on', on);
+  labelRenderer.domElement.style.display = on ? '' : 'none';
+}
 $('toolbar').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -820,11 +826,7 @@ $('toolbar').addEventListener('click', (e) => {
       log('Carte retournée : on voit les soudures. Attention, vu de dessous tout est inversé comme dans un miroir (l’avant passe derrière).', '');
     } else goView(VIEW_3D);
   }
-  if (a === 'labels') {
-    labels = !labels;
-    b.classList.toggle('on', labels);
-    labelRenderer.domElement.style.display = labels ? '' : 'none';
-  }
+  if (a === 'labels') setLabels(!labels);
   if (a === 'reset') resetLayout();
 });
 
@@ -1195,11 +1197,13 @@ function shapeEditor(id) {
   const num = (key, label) =>
     `<label class="num"><span>${label}</span><input type="number" min="1" max="600" step="1" data-dim="${key}" value="${Math.round(d.dims[key])}"><em>mm</em></label>`;
   $('info-body').innerHTML = `
-    <h2><input class="title-input" data-field="name" value="${d.name}"></h2>
+    <h2><input class="title-input" data-field="name" value="${esc(d.name)}"></h2>
     <p class="sub">Un volume pour prototyper la forme de l’objet. Étire-le avec la poignée (S) ou tape ses cotes.</p>
     <div class="row"><span>Forme</span>
-      <select data-field="type"><option value="box" ${cyl ? '' : 'selected'}>boîte</option><option value="cylinder" ${cyl ? 'selected' : ''}>cylindre</option></select></div>
-    <div class="nums">${cyl ? num('x', 'Diamètre') + num('y', 'Hauteur') : num('x', 'Largeur (X)') + num('z', 'Profondeur (Z)') + num('y', 'Hauteur (Y)')}</div>
+      <select data-field="type">${Object.entries(SHAPE_TYPES).map(([k, v]) => `<option value="${k}" ${k === d.type ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="nums">${cyl ? num('x', 'Diamètre') + num('y', 'Hauteur') : num('x', 'Largeur (X)') + num('z', 'Profondeur (Z)') + num('y', 'Hauteur (Y)')}
+      ${d.type === 'rbox' ? `<label class="num"><span>Rayon des arêtes</span><input type="number" min="0" max="100" step="0.5" data-field="radius" value="${d.radius ?? 4}"><em>mm</em></label>` : ''}</div>
+    ${d.type === 'extrude' ? `<p class="sub">Silhouette de profil (${(d.profile || DESK_PROFILE).length} points) étirée à ces cotes. Claude peut en dessiner d’autres.</p>` : ''}
     <div class="row"><span>Opacité</span><input type="range" min="0.05" max="0.8" step="0.05" data-field="opacity" value="${d.opacity}"></div>
     <div class="swatches">${SHAPE_COLORS.map((col) => `<button data-color="${col}" style="background:#${col.toString(16).padStart(6, '0')}" class="${col === d.color ? 'on' : ''}"></button>`).join('')}</div>
     <div class="actions"><button data-act="dup">Dupliquer</button><button data-act="del">Supprimer (Suppr)</button></div>
@@ -1217,6 +1221,7 @@ $('info').addEventListener('input', (e) => {
     if (c.shape.type === 'cylinder' && t.dataset.dim === 'x') c.shape.dims.z = v;
   }
   if (t.dataset.field === 'opacity') c.shape.opacity = Number(t.value);
+  if (t.dataset.field === 'radius') c.shape.radius = Math.max(0, Number(t.value) || 0);
   if (t.dataset.field === 'name') c.shape.name = t.value || 'Volume';
   c.refresh();
   updateFootprint();
@@ -1227,6 +1232,7 @@ $('info').addEventListener('change', (e) => {
   if (!c || e.target.dataset.field !== 'type') return;
   c.shape.type = e.target.value;
   if (c.shape.type === 'cylinder') c.shape.dims.z = c.shape.dims.x;
+  if (c.shape.type === 'extrude' && !c.shape.profile) c.shape.profile = DESK_PROFILE;
   c.refresh();
   saveShapes();
   shapeEditor(c.id);
@@ -1604,4 +1610,10 @@ station.wake('boot');
 updateDesignUi();
 requestAnimationFrame(frame);
 setTimeout(() => $('toast').classList.add('hide'), 9000);
-window.__sim = { station, comps, wires, CAPACITY, linkDir }; // handy for poking around in the console
+window.__sim = { station, comps, wires, CAPACITY, linkDir };
+window.ink = installAgent({
+  scene, camera, controls, comps, $,
+  getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
+  select, setMode, setShowWires, log, undo, redo, setLabels, frameView,
+  setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); },
+}); // handy for poking around in the console
