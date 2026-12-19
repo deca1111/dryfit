@@ -19,7 +19,14 @@
 
   <header class="brand"><span class="name"><b>ink</b>station</span>
     <nav id="modes"><button data-mode="proto" class="on">Prototypage</button><button data-mode="design">Conception</button></nav>
+    <button id="live-pill" hidden><i></i><span>En direct</span></button>
   </header>
+  <div id="live-menu" class="panel" hidden>
+    <label class="check"><input type="checkbox" id="live-sync" checked> Synchroniser avec les autres navigateurs</label>
+    <label class="check"><input type="checkbox" id="live-follow" checked> Suivre les vues de Claude</label>
+    <div class="row"><span>Je suis</span><input id="live-who" class="text" spellcheck="false"></div>
+    <p class="muted">Tous les navigateurs ouverts sur ce serveur partagent la scène : pièces, carte, volumes, et les messages et repères de Claude.</p>
+  </div>
 
   <aside id="sim" class="panel">
     <div id="sim-content">

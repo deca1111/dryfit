@@ -234,9 +234,12 @@ export function installAgent(ctx) {
     l.position.copy(pos);
     group.add(l);
   }
-  function markGroup(kind) { const g = new THREE.Group(); g.userData.kind = kind; marks.add(g); return g; }
+  // marks are kept as plain data too, so they can be shared with the other browsers
+  let marksData = [];
+  const shareMarks = () => ctx.live.publish({ marks: marksData });
+  function markGroup(kind, data) { const g = new THREE.Group(); g.userData.kind = kind; marks.add(g); marksData.push(data); return g; }
   function markBox(box, color, text, kind = 'mark') {
-    const g = markGroup(kind);
+    const g = markGroup(kind, { t: 'box', min: box.min.toArray(), max: box.max.toArray(), color, text, kind });
     const size = box.getSize(new THREE.Vector3()).max(new THREE.Vector3(0.6, 0.6, 0.6));
     const m = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, depthTest: false }));
@@ -247,11 +250,12 @@ export function installAgent(ctx) {
     e.renderOrder = 21;
     g.add(m, e);
     if (text) tagLabel(text, color, new THREE.Vector3(m.position.x, box.max.y + 4, m.position.z), g);
+    shareMarks();
   }
   // dimension line between two points [x, y, z], labelled with its length
   function measure(a, b, { label, color = 0xffc857 } = {}) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-    const g = markGroup('measure');
+    const g = markGroup('measure', { t: 'measure', a, b, label, color });
     const mat = new THREE.LineBasicMaterial({ color, depthTest: false });
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, B]), mat);
     line.renderOrder = 21;
@@ -264,9 +268,11 @@ export function installAgent(ctx) {
     }
     const len = A.distanceTo(B);
     tagLabel(label ? `${label} · ${r1(len)} mm` : `${r1(len)} mm`, color, A.clone().lerp(B, 0.5), g);
+    shareMarks();
     return r1(len);
   }
-  function clearMarks(kind) {
+  function clearMarks(kind, { share = true } = {}) {
+    marksData = kind ? marksData.filter((d) => d.kind !== kind) : [];
     for (const g of [...marks.children]) {
       if (kind && g.userData.kind !== kind) continue;
       g.traverse((o) => {
@@ -275,6 +281,21 @@ export function installAgent(ctx) {
         o.material?.dispose();
       });
       marks.remove(g);
+    }
+    if (share) shareMarks();
+  }
+  // rebuild marks received from another browser (without sending them back)
+  function setMarks(list) {
+    const publish = ctx.live.publish;
+    ctx.live.publish = () => {};
+    try {
+      clearMarks(undefined, { share: false });
+      for (const d of list || []) {
+        if (d.t === 'box') markBox(new THREE.Box3(new THREE.Vector3(...d.min), new THREE.Vector3(...d.max)), d.color, d.text, d.kind);
+        if (d.t === 'measure') measure(d.a, d.b, { label: d.label, color: d.color });
+      }
+    } finally {
+      ctx.live.publish = publish;
     }
   }
 
@@ -293,7 +314,9 @@ export function installAgent(ctx) {
     const d = new THREE.Vector3(...(Array.isArray(dir) ? dir : DIRS[dir] || DIRS.iso)).normalize();
     const fov = (camera.fov * D2R) / 2;
     const dist = Math.max((sphere.radius * margin) / Math.sin(Math.min(fov, fov * camera.aspect)), controls.minDistance);
-    ctx.setCamera(sphere.center.clone().addScaledVector(d, dist), sphere.center);
+    const pos = sphere.center.clone().addScaledVector(d, dist);
+    ctx.setCamera(pos, sphere.center);
+    ctx.live.publish({ camera: { pos: pos.toArray(), target: sphere.center.toArray(), at: Date.now() } });
   }
   // hide the panels for clean screenshots (labels stay unless asked)
   function clean(on = true, { labels = true } = {}) {
@@ -304,20 +327,25 @@ export function installAgent(ctx) {
 
   // ---------------------------------------------------------------- banner
   let sayTimer = 0;
-  function say(text, { ms = 9000 } = {}) {
+  function showBanner(text, ms = 9000) {
     const el = $('ink-banner');
     clearTimeout(sayTimer);
     if (!text) { el.classList.remove('show'); return; }
     el.querySelector('span').textContent = text;
     el.classList.add('show');
-    ctx.log(`<b>Claude</b> · ${text}`, 'claude');
+    const safe = text.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+    ctx.log(`<b>Claude</b> · ${safe}`, 'claude');
     if (ms) sayTimer = setTimeout(() => el.classList.remove('show'), ms);
+  }
+  function say(text, { ms = 9000 } = {}) {
+    showBanner(text, ms);
+    ctx.live.publish({ banner: { text: text || '', ms, at: Date.now() } });
   }
 
   const ink = {
     state, describe: (id) => describe(root(id)), set, move, turn, drop,
     shape, remove, clearShapes, collisions, fits, measure, markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
-    clearMarks: () => clearMarks(), view, clean, say,
+    clearMarks: () => clearMarks(), view, clean, say, showBanner, setMarks,
     select: (id) => ctx.select(id), mode: (m) => ctx.setMode(m), wires: (on) => ctx.setShowWires(on),
     config: (name) => ctx.getConfig(name), load: (cfg) => ctx.applyConfig(cfg), undo: ctx.undo, redo: ctx.redo,
     three: { THREE, scene, camera, controls, comps },

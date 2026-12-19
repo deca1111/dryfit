@@ -10,6 +10,7 @@ import { createEpaper } from './epaper.js';
 import { INFO, WIRE_KIND } from './info.js';
 import { buildShape, dimsText, SHAPE_COLORS, SHAPE_TYPES, DESK_PROFILE } from './shapes.js';
 import { installAgent } from './agent.js';
+import { installLive } from './live.js';
 
 const MAT_W = 400, MAT_D = 300;
 const $ = (id) => document.getElementById(id);
@@ -125,6 +126,7 @@ let selected = null;
 let showWires = true;
 // undo / redo: snapshots of the whole configuration (see "Configurations" below)
 const hist = { list: [], idx: -1, timer: 0, restoring: false };
+const liveBus = { publish() {}, publishConfig() {} }; // filled in by live.js when serve.py is running
 let mode = 'proto';
 let ready = false; // set once the whole scene exists
 
@@ -1267,8 +1269,9 @@ function getConfig(name = $('cfg-name').value.trim() || 'Sans nom') {
     board: P.cloneLayout(layout), layout: layoutData(), shapes: shapesData(),
   };
 }
-function applyConfig(cfg, { fromHistory = false } = {}) {
+function applyConfig(cfg, { fromHistory = false, keepSelection = false } = {}) {
   if (!cfg || cfg.format !== 'inkstation-sim' || !cfg.board?.blocks) throw new Error('fichier non reconnu');
+  const keep = keepSelection ? selected : null;
   hist.restoring = true;
   try {
     select(null);
@@ -1288,6 +1291,7 @@ function applyConfig(cfg, { fromHistory = false } = {}) {
   } finally {
     hist.restoring = false;
   }
+  if (keep && comps[keep]) select(keep);
   if (!fromHistory) recordHistory(true);
 }
 
@@ -1306,6 +1310,7 @@ function recordHistory(now = false) {
     if (hist.list.length > 100) hist.list.shift();
     hist.idx = hist.list.length - 1;
     updateHistoryUi();
+    liveBus.publishConfig();
   };
   if (now) push(); else hist.timer = setTimeout(push, 300);
 }
@@ -1316,6 +1321,7 @@ function undo() {
   hist.idx--;
   applyConfig(JSON.parse(hist.list[hist.idx]), { fromHistory: true });
   updateHistoryUi();
+  liveBus.publishConfig();
 }
 function redo() {
   flushHistory();
@@ -1323,6 +1329,7 @@ function redo() {
   hist.idx++;
   applyConfig(JSON.parse(hist.list[hist.idx]), { fromHistory: true });
   updateHistoryUi();
+  liveBus.publishConfig();
 }
 function updateHistoryUi() {
   $('cfg-undo').disabled = hist.idx <= 0;
@@ -1347,6 +1354,18 @@ async function saveNamedConfig() {
       return;
     } catch (err) {
       log(`Écriture dans le dossier impossible (${err.message}) : la config est gardée dans le navigateur.`, 'warn');
+    }
+  }
+  if (serverSave) {
+    try {
+      const r = await fetch('api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: getConfig(name) }) });
+      if (!r.ok) throw new Error(r.status);
+      const { file } = await r.json();
+      log(`Config « ${name} » enregistrée dans sim/configs/${file}.`, 'ok');
+      refreshProjectConfigs();
+      return;
+    } catch (err) {
+      log(`Le serveur n’a pas pu l’écrire (${err.message}) : la config est gardée dans le navigateur.`, 'warn');
     }
   }
   const list = localConfigs().filter((c) => c.name !== name);
@@ -1391,6 +1410,7 @@ function slugify(t) {
   return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'config';
 }
 const dir = { handle: null, granted: false, files: [] };
+let serverSave = false; // serve.py can write into sim/configs
 function idb(mode, fn) {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open('inkstation-sim', 1);
@@ -1444,7 +1464,7 @@ function updateDirUi() {
   const h = dir.handle;
   $('cfg-dest-text').innerHTML = h
     ? `Enregistre dans le dossier <b>${esc(h.name)}</b>${dir.granted ? '' : ' (accès à redonner au prochain enregistrement)'}.`
-    : 'Enregistre dans ce navigateur.';
+    : serverSave ? 'Enregistre dans <b>sim/configs</b>.' : 'Enregistre dans ce navigateur.';
   $('cfg-dir').textContent = h ? 'Changer…' : 'Choisir un dossier…';
   $('cfg-dir-group').hidden = !h;
   $('cfg-project-group').hidden = !!h;
@@ -1529,9 +1549,15 @@ $('cfg-project').addEventListener('click', async (e) => {
     loadConfig(await r.json(), entry.file);
   } catch { log(`Impossible de lire configs/${entry.file}.`, 'warn'); }
 });
-fetch('configs/index.json', { cache: 'no-store' })
-  .then((r) => r.json()).then((l) => { projectConfigs = l; renderConfigLists(); })
-  .catch(() => renderConfigLists());
+function refreshProjectConfigs() {
+  fetch('configs/index.json', { cache: 'no-store' })
+    .then((r) => r.json()).then((l) => { projectConfigs = l; renderConfigLists(); })
+    .catch(() => renderConfigLists());
+}
+refreshProjectConfigs();
+fetch('api/live?since=-1', { cache: 'no-store' })
+  .then((r) => { if (r.ok) { serverSave = true; updateDirUi(); } })
+  .catch(() => {});
 renderConfigLists();
 recordHistory(true);
 updateHistoryUi();
@@ -1612,8 +1638,23 @@ requestAnimationFrame(frame);
 setTimeout(() => $('toast').classList.add('hide'), 9000);
 window.__sim = { station, comps, wires, CAPACITY, linkDir };
 window.ink = installAgent({
-  scene, camera, controls, comps, $,
+  scene, camera, controls, comps, $, live: liveBus,
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   select, setMode, setShowWires, log, undo, redo, setLabels, frameView,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); },
+});
+window.ink.live = installLive({
+  $, bus: liveBus, ink: window.ink, getConfig, log,
+  isBusy: () => !!drag || tc.dragging,
+  applyRemoteConfig(cfg) { applyConfig(cfg, { fromHistory: true, keepSelection: true }); recordHistory(true); },
+  backupLocal(name) {
+    const list = localConfigs();
+    list.unshift(getConfig(name));
+    localStorage.setItem(CONFIGS_KEY, JSON.stringify(list.slice(0, 30)));
+    renderConfigLists();
+    log(`Ta scène d’avant la synchro est gardée dans « Dans ce navigateur » : ${name}.`, '');
+  },
+  setCamera(pos, target) {
+    camAnim = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), v: { pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target) } };
+  },
 }); // handy for poking around in the console

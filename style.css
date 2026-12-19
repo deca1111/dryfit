@@ -160,6 +160,18 @@ kbd { font-family: var(--mono); font-size: 10px; background: rgba(255,255,255,.1
 .swatches button { width: 22px; height: 22px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
 .swatches button.on { border-color: #fff; }
 
+/* ---------- live sync ---------- */
+#live-pill { display: flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 11px 4px 9px; font-size: 12px; border: 0; background: rgba(255,255,255,.05); }
+#live-pill[hidden] { display: none; }
+#live-pill i { width: 8px; height: 8px; border-radius: 50%; background: #666; }
+#live-pill.on i { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: livepulse 2s infinite; }
+#live-pill.paused i { background: #ffc857; }
+#live-pill.off i { background: var(--accent); }
+@keyframes livepulse { 50% { opacity: 0.45; } }
+#live-menu { top: 58px; left: 50%; transform: translateX(-50%); width: 300px; z-index: 5; font-size: 12px; }
+#live-menu[hidden] { display: none; }
+#live-menu p { margin: 8px 0 0; font-size: 11px; }
+
 /* ---------- Claude driving the simulator (window.ink) ---------- */
 #ink-banner { position: fixed; top: 58px; right: 360px; display: none; align-items: center; gap: 8px; max-width: 420px;
   background: rgba(30, 24, 52, 0.92); border: 1px solid #a98bff; border-radius: 12px; padding: 7px 12px; font-size: 12px;

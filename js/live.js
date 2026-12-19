@@ -1,0 +1,147 @@
+// Live sync between browsers through sim/serve.py (/api/live).
+// The server keeps one shared state made of fields:
+//   config  the scene (board layout, part positions, volumes)
+//   banner  Claude's last message      marks   collision zones, dimension lines
+//   camera  the last view Claude framed (followed only if "Suivre les vues" is on)
+// Each browser publishes a field when it changes locally and applies the fields
+// changed by the others. `known` holds the last value seen or sent for each field,
+// so a browser never re-applies its own echo and two browsers never ping-pong.
+const WHO_KEY = 'inkstation-sim-who';
+const PREFS_KEY = 'inkstation-sim-live-v1';
+
+export function installLive(ctx) {
+  const { $, bus } = ctx;
+  const client = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
+  const prefs = { sync: true, follow: true, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') };
+  const known = {};
+  let version = -1, online = false, lastAuthor = null, applyingRemote = false, joined = false;
+  let who = localStorage.getItem(WHO_KEY) || 'Léo';
+  const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  const norm = (cfg) => { const c = { ...cfg }; delete c.name; delete c.savedAt; return c; };
+
+  // ---------------------------------------------------------------- publish
+  function publish(patch) {
+    if (!online || !prefs.sync || applyingRemote) return;
+    const send = {};
+    for (const [k, v] of Object.entries(patch)) {
+      const s = JSON.stringify(v);
+      if (s === known[k]) continue;
+      known[k] = s;
+      send[k] = v;
+    }
+    if (!Object.keys(send).length) return;
+    fetch('api/live', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client, author: who, patch: send }),
+    }).catch(() => setOnline(false));
+  }
+  const publishConfig = () => joined && publish({ config: norm(ctx.getConfig('')) });
+  bus.publish = (patch) => joined && publish(patch);
+  bus.publishConfig = publishConfig;
+
+  // ---------------------------------------------------------------- apply
+  let pending = null, lastLog = 0;
+  function applyConfig(cfg, author) {
+    if (ctx.isBusy()) { pending = [cfg, author]; return; } // never yank a part out of a drag
+    pending = null;
+    applyingRemote = true;
+    try {
+      ctx.applyRemoteConfig({ format: 'inkstation-sim', version: 1, ...cfg });
+      known.config = JSON.stringify(norm(ctx.getConfig(''))); // our own serialisation of it
+    } finally {
+      applyingRemote = false;
+    }
+    if (author && performance.now() - lastLog > 6000) {
+      lastLog = performance.now();
+      ctx.log(`${author} a modifié la scène (en direct).`, author === 'Claude' ? 'claude' : '');
+    }
+  }
+  setInterval(() => { if (pending && !ctx.isBusy()) applyConfig(...pending); }, 250);
+
+  function receive(data) {
+    version = data.version;
+    lastAuthor = data.author;
+    const st = data.state || {};
+    const fresh = (v) => v && Date.now() - (v.at || 0) < 20000;
+    for (const [k, v] of Object.entries(st)) {
+      const s = JSON.stringify(v);
+      if (s === known[k]) continue;
+      known[k] = s;
+      if (!prefs.sync) continue;
+      if (k === 'config') applyConfig(v, data.author);
+      if (k === 'banner' && fresh(v)) ctx.ink.showBanner(v.text, v.ms);
+      if (k === 'marks') ctx.ink.setMarks(v);
+      if (k === 'camera' && prefs.follow && fresh(v) && data.client !== client) ctx.setCamera(v.pos, v.target);
+    }
+    updatePill();
+  }
+
+  // ---------------------------------------------------------------- join & poll
+  async function join(first) {
+    const data = await (await fetch('api/live?since=-1', { cache: 'no-store' })).json();
+    setOnline(true);
+    const remote = data.state?.config;
+    const local = norm(ctx.getConfig(''));
+    if (remote && JSON.stringify(remote) !== JSON.stringify(local) && first) {
+      // someone else's scene wins, but keep ours in the browser list, just in case
+      ctx.backupLocal(`Avant synchro (${new Date().toLocaleString('fr-CA').slice(0, 16)})`);
+    }
+    joined = true;
+    if (remote) receive(data);
+    else { version = data.version; publishConfig(); }
+  }
+  let poll = null;
+  async function loop() {
+    let first = true;
+    for (;;) {
+      try {
+        if (!joined) { await join(first); first = false; }
+        poll = new AbortController();
+        const r = await fetch(`api/live?since=${version}`, { cache: 'no-store', signal: poll.signal });
+        if (!r.ok) throw new Error(r.status);
+        setOnline(true);
+        receive(await r.json());
+      } catch (err) {
+        if (err.name === 'AbortError') continue; // resumed: rejoin at once
+        setOnline(false);
+        await new Promise((res) => setTimeout(res, 2500));
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- pill & menu
+  function setOnline(v) { if (online !== v) { online = v; updatePill(); } }
+  function updatePill() {
+    const pill = $('live-pill');
+    pill.hidden = false;
+    pill.className = !online ? 'off' : prefs.sync ? 'on' : 'paused';
+    pill.querySelector('span').textContent = !online ? 'Hors ligne' : prefs.sync ? 'En direct' : 'En pause';
+    pill.title = online
+      ? `Synchronisé avec les autres navigateurs ouverts sur ce serveur${lastAuthor ? ` · dernier changement : ${lastAuthor}` : ''}`
+      : 'Serveur de synchro injoignable (lance python sim/serve.py)';
+    $('live-sync').checked = prefs.sync;
+    $('live-follow').checked = prefs.follow;
+    $('live-who').value = who;
+  }
+  $('live-pill').addEventListener('click', (e) => { e.stopPropagation(); $('live-menu').hidden = !$('live-menu').hidden; });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#live-menu')) $('live-menu').hidden = true; });
+  $('live-sync').addEventListener('change', (e) => {
+    prefs.sync = e.target.checked;
+    savePrefs();
+    if (prefs.sync) { joined = false; for (const k of Object.keys(known)) delete known[k]; poll?.abort(); } // rejoin: take the shared scene
+    updatePill();
+  });
+  $('live-follow').addEventListener('change', (e) => { prefs.follow = e.target.checked; savePrefs(); });
+  $('live-who').addEventListener('change', (e) => { who = e.target.value.trim() || 'Léo'; localStorage.setItem(WHO_KEY, who); });
+
+  // only when the page is served by serve.py (plain http.server has no /api)
+  fetch('api/live?since=-1', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then(() => { updatePill(); loop(); })
+    .catch(() => { /* static server: no live sync */ });
+
+  return {
+    get online() { return online; },
+    as(name) { who = name; localStorage.setItem(WHO_KEY, name); updatePill(); },
+  };
+}
