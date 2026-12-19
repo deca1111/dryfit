@@ -106,6 +106,7 @@ export const COMPACT_LAYOUT = {
 export const cloneLayout = (l) => JSON.parse(JSON.stringify(l));
 
 export function boardSize(l) {
+  if (l.mm) return { w: l.mm[0], d: l.mm[1] }; // a real off-the-shelf board (wider margins)
   return { w: (l.cols - 1) * PITCH + 4, d: (l.rows - 1) * PITCH + 4 };
 }
 function grid(l) {
@@ -536,7 +537,7 @@ export function buildScreen(epTexture) {
     g.add(so);
     g.add(cyl(2.1, 1.0, MAT.silver, x, H0 + 1.7, z, 16));
   }
-  g.add(rbox(79, 1.0, 36.6, 0.5, MAT.glass, -2.5, H0 + 1.2 + 0.5, 0));
+  g.add(rbox(77, 1.0, 36.6, 0.5, MAT.glass, 0.5, H0 + 1.2 + 0.5, 0)); // panel stops before the 2 × 4 pads
   const active = new THREE.Mesh(
     new THREE.PlaneGeometry(66.9, 29.1),
     new THREE.MeshStandardMaterial({
@@ -552,11 +553,17 @@ export function buildScreen(epTexture) {
   t.rotation.z = Math.PI / 2;
   t.position.set(43.6, H0 + 1.22, 0);
   g.add(t);
-  // locking ribbon connector under the PCB, facing the motherboard (+Z)
-  const cz = D / 2 - 4.5;
-  g.add(box(11.5, 3, 4.5, MAT.beige, 0, H0 - 1.5, cz));
+    // back side, at the end opposite the panel flex (as on the real module):
+  // 8-pin side-entry connector (2 mm pitch) whose wires leave flat along the
+  // back toward the middle, and the 2 × 4 through-hole pads (2.54 mm) at the very end
+  const x0 = -W / 2, white = std(0xf2efe6, { roughness: 0.6 });
+  g.add(box(5, 4.5, 18, white, x0 + 21.5, H0 - 2.25, 0)); // connector body
+  g.add(box(6, 3.6, 16.4, white, x0 + 27, H0 - 2.1, 0)); // plug, wires out toward +x
   const anchors = {};
-  for (let k = 0; k < 8; k++) anchors['c' + k] = { ...A((k - 3.5) * 1.25, H0 - 1.6, cz + 2.25, 0, 0, 1), housing: false };
+  for (let k = 0; k < 8; k++) anchors['c' + k] = { ...A(x0 + 30, H0 - 2.1, (k - 3.5) * 2, 1, 0, 0), housing: false };
+  for (let c = 0; c < 2; c++) for (let r = 0; r < 4; r++) {
+    g.add(cyl(0.85, 1.3, MAT.tin, x0 + 3.3 + c * 2.54, H0 + 0.6, (r - 1.5) * 2.54, 12));
+  }
   return { group: g, anchors, standoffs };
 }
 

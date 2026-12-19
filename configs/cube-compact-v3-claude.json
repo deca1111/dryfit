@@ -4,8 +4,8 @@
   "name": "Cube compact v3 (Claude)",
   "savedAt": "2026-12-19",
   "board": {
-    "cols": 18,
-    "rows": 11,
+    "cols": 24,
+    "rows": 10,
     "espMount": "solder",
     "screenConn": "dupont",
     "sensorConn": "solder",
@@ -18,35 +18,39 @@
         9,
         0
       ],
-      "sensor": [
-        17,
-        3
-      ],
       "divider": [
         9,
-        4
+        3
       ],
       "power": [
         9,
-        8
+        7
       ],
       "button": [
         12,
-        8
+        7
+      ],
+      "sensor": [
+        23,
+        3
       ]
     },
     "standoff": {
       "len": 4,
       "side": "under"
     },
-    "screenMount": "screws"
+    "screenMount": "screws",
+    "mm": [
+      70,
+      30
+    ]
   },
   "layout": {
     "board": {
       "p": [
-        -13.899999999999999,
+        -2.5,
         6.5,
-        7.300000000000001
+        8
       ],
       "r": [
         0,
@@ -58,7 +62,7 @@
       "p": [
         0,
         26.581415712957913,
-        3.973720558371175
+        4.973720558371175
       ],
       "r": [
         1.0471975511965976,
@@ -70,7 +74,7 @@
       "p": [
         45.5,
         13.5,
-        4.5
+        -7.5
       ],
       "r": [
         0,
@@ -81,11 +85,11 @@
     "tp": {
       "p": [
         -31.8,
-        23.199999999999996,
-        -13.5
+        16,
+        -22.3
       ],
       "r": [
-        0,
+        1.5707963267948966,
         0,
         0
       ]
@@ -93,8 +97,8 @@
     "battery": {
       "p": [
         -5.200000000000003,
-        49,
-        -11.5
+        46.5,
+        -12.5
       ],
       "r": [
         3.141592653589793,
@@ -148,28 +152,28 @@
       "wall": 2.5,
       "profile": [
         [
-          25,
+          26,
           0
         ],
         [
-          25,
+          26,
           12.162831425915826
         ],
         [
-          1.9999999999999964,
+          2.9999999999999964,
           52
         ],
         [
-          -25,
+          -26,
           52
         ],
         [
-          -25,
+          -26,
           0
         ]
       ],
       "dims": {
-        "x": 50,
+        "x": 52,
         "y": 52,
         "z": 98
       },
@@ -183,7 +187,7 @@
         -1.5707963267948966,
         0
       ],
-      "id": "shape257"
+      "id": "shape154"
     },
     {
       "type": "box",
@@ -198,64 +202,152 @@
       "p": [
         -3.5,
         30.681415712957914,
-        11.07512886940357
+        12.07512886940357
       ],
       "r": [
         1.0471975511965976,
         0,
         0
       ],
-      "id": "shape258"
+      "id": "shape155"
     },
     {
-      "type": "box",
+      "type": "cylinder",
       "color": 13219583,
-      "opacity": 0.55,
-      "name": "Berceau · étagère du TP4056",
+      "opacity": 0.7,
+      "name": "Bossage plafond (insert M3) · vis du support d’accu",
       "dims": {
-        "x": 80,
-        "y": 1.6,
-        "z": 21
+        "x": 7,
+        "y": 3,
+        "z": 7
       },
       "p": [
         -5.200000000000003,
-        27.599999999999998,
-        -11.5
+        46.5,
+        -12.5
       ],
       "r": [
         0,
         0,
         0
       ],
-      "id": "shape259"
+      "id": "shape156"
     },
     {
       "type": "box",
       "color": 13219583,
       "opacity": 0.55,
-      "name": "Berceau · joue droite",
+      "name": "Nervure anti-rotation du support",
       "dims": {
         "x": 1.6,
-        "y": 21.9,
+        "y": 7,
         "z": 21
       },
       "p": [
-        34.9,
-        27.6,
-        -11.5
+        -45.5,
+        42.5,
+        -12.5
       ],
       "r": [
         0,
         0,
         0
       ],
-      "id": "shape260"
+      "id": "shape157"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.55,
+      "name": "Nervure anti-rotation du support",
+      "dims": {
+        "x": 1.6,
+        "y": 7,
+        "z": 21
+      },
+      "p": [
+        35.099999999999994,
+        42.5,
+        -12.5
+      ],
+      "r": [
+        0,
+        0,
+        0
+      ],
+      "id": "shape158"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Rail du TP4056 (bas)",
+      "dims": {
+        "x": 27,
+        "y": 1.6,
+        "z": 3.4
+      },
+      "p": [
+        -31.8,
+        5.800000000000001,
+        -21.8
+      ],
+      "r": [
+        0,
+        0,
+        0
+      ],
+      "id": "shape159"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Rail du TP4056 (haut)",
+      "dims": {
+        "x": 27,
+        "y": 1.6,
+        "z": 3.4
+      },
+      "p": [
+        -31.8,
+        24.6,
+        -21.8
+      ],
+      "r": [
+        0,
+        0,
+        0
+      ],
+      "id": "shape160"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Butée du TP4056",
+      "dims": {
+        "x": 2,
+        "y": 12,
+        "z": 3.4
+      },
+      "p": [
+        -16.9,
+        10,
+        -21.8
+      ],
+      "r": [
+        0,
+        0,
+        0
+      ],
+      "id": "shape161"
     },
     {
       "type": "cylinder",
       "color": 13219583,
       "opacity": 0.55,
-      "name": "Bossage vis du fond",
+      "name": "Bossage d’angle du corps (insert M3) · vis du fond",
       "dims": {
         "x": 7,
         "y": 9,
@@ -264,20 +356,20 @@
       "p": [
         -43,
         2.5,
-        19
+        20
       ],
       "r": [
         0,
         0,
         0
       ],
-      "id": "shape261"
+      "id": "shape162"
     },
     {
       "type": "cylinder",
       "color": 13219583,
       "opacity": 0.55,
-      "name": "Bossage vis du fond",
+      "name": "Bossage d’angle du corps (insert M3) · vis du fond",
       "dims": {
         "x": 7,
         "y": 9,
@@ -286,42 +378,42 @@
       "p": [
         43,
         2.5,
-        19
+        20
       ],
       "r": [
         0,
         0,
         0
       ],
-      "id": "shape262"
+      "id": "shape163"
     },
     {
       "type": "cylinder",
       "color": 13219583,
       "opacity": 0.55,
-      "name": "Bossage vis du fond",
+      "name": "Bossage d’angle du corps (insert M3) · vis du fond",
       "dims": {
         "x": 7,
         "y": 9,
         "z": 7
       },
       "p": [
-        -43,
+        -10.5,
         2.5,
-        -19
+        -20
       ],
       "r": [
         0,
         0,
         0
       ],
-      "id": "shape263"
+      "id": "shape164"
     },
     {
       "type": "cylinder",
       "color": 13219583,
       "opacity": 0.55,
-      "name": "Bossage vis du fond",
+      "name": "Bossage d’angle du corps (insert M3) · vis du fond",
       "dims": {
         "x": 7,
         "y": 9,
@@ -330,14 +422,14 @@
       "p": [
         43,
         2.5,
-        -19
+        -20
       ],
       "r": [
         0,
         0,
         0
       ],
-      "id": "shape264"
+      "id": "shape165"
     },
     {
       "type": "box",
@@ -352,36 +444,36 @@
       "p": [
         42,
         2.5,
-        4.5
+        -7.5
       ],
       "r": [
         0,
         0,
         0
       ],
-      "id": "shape265"
+      "id": "shape166"
     },
     {
       "type": "box",
       "color": 16739166,
       "opacity": 0.6,
-      "name": "Trou · USB-C de charge",
+      "name": "Trou · USB-C de charge (vertical)",
       "dims": {
         "x": 3.1,
-        "y": 7,
-        "z": 12
+        "y": 12,
+        "z": 7
       },
       "p": [
         -47.75,
-        22.499999999999996,
-        -13.5
+        10,
+        -19.5
       ],
       "r": [
         0,
         0,
         0
       ],
-      "id": "shape266"
+      "id": "shape167"
     },
     {
       "type": "box",
@@ -403,7 +495,7 @@
         0,
         0
       ],
-      "id": "shape267"
+      "id": "shape168"
     },
     {
       "type": "cylinder",
@@ -425,7 +517,7 @@
         0,
         0
       ],
-      "id": "shape268"
+      "id": "shape169"
     },
     {
       "type": "box",
@@ -440,14 +532,14 @@
       "p": [
         47.75,
         5.5,
-        4.5
+        -7.5
       ],
       "r": [
         0,
         0,
         0
       ],
-      "id": "shape269"
+      "id": "shape170"
     }
   ]
 }

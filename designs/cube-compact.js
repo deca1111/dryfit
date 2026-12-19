@@ -1,16 +1,21 @@
 // Cube compact : biseau à 60°, deux sous-ensembles.
 //   CORPS (imprimé d'une pièce, ouvert en dessous) : l'écran vissé dans le
-//   biseau, l'accu et le TP4056 dans un berceau sous le dessus, l'interrupteur
+//   biseau, l'accu vissé au plafond, le TP4056 dans des rails sur le dos, l'interrupteur
 //   dans le flanc gauche, le bouton dans le dessus.
-//   FOND (plaque vissée dans 4 bossages du corps) : la carte sur ses
-//   entretoises et le capteur dans sa fente, contre les aérations du flanc droit.
-// À lancer :  await ink.run('designs/cube-compact.js', { D: 50, H: 52 })
+//   FOND (plaque vissée par dessous dans 4 bossages d'angle du corps, munis d'inserts M3) : la carte sur ses
+//   entretoises et le capteur dans sa fente, contre les aérations du bas du flanc droit.
+// À lancer :  await ink.run('designs/cube-compact.js', { D: 52, H: 52 })
 // mm ; x = largeur, y = hauteur, z+ = vers l'avant.
 const P = {
-  // 50 × 52 : en dessous de 52 mm de haut, l'écran touche les bossages et la fiche
-  // de l'écran n'a plus ses 20 mm ; en dessous de 50 de profondeur, l'accu touche le dos de l'écran
-  t: 2.5, W: 98, D: 50, H: 52, ang: 60, Ls: 46,
-  board: { cols: 18, rows: 11, espMount: 'solder', screenConn: 'dupont', sensorConn: 'solder', standoff: { len: 4, side: 'under' }, screenMount: 'screws' },
+  // 52 × 52 : en dessous de 52 mm de haut, l'écran touche les bossages et la fiche
+  // de l'écran n'a plus ses 20 mm ; en dessous de 52 de profondeur, la nappe de l'écran passe dans l'accu
+  t: 2.5, W: 98, D: 52, H: 52, ang: 60, Ls: 46,
+  // carte perforée 3 × 7 cm du commerce : 24 × 10 trous
+  board: {
+    cols: 24, rows: 10, mm: [70, 30], espMount: 'solder', screenConn: 'dupont', sensorConn: 'solder',
+    standoff: { len: 4, side: 'under' }, screenMount: 'screws',
+    blocks: { esp: [0, 2], screen: [9, 0], divider: [9, 3], power: [9, 7], button: [12, 7], sensor: [23, 3] },
+  },
   boardShift: 8.5, swY: 24, swZ: 4, btnInset: 5.5,
   ...args,
 };
@@ -35,13 +40,23 @@ ink.set('screen', { p: [0, gy - ny * 8.2, gz - nz * 8.2], r: [ang, 0, 0] });
 // fenêtre : zone d'affichage (66,9 × 29,1, décalée de 3,5 mm vers la gauche sur la carte) + 1,5 mm de marge
 ink.shape({ type: 'box', name: 'Fenêtre écran', color: HOLE, opacity: 0.5, dims: [70, t + 0.6, 32], p: [-3.5, my - ny * (t + 0.3), mz - nz * (t + 0.3)], r: [ang, 0, 0] }); // base sur la face intérieure, épaisseur vers l'extérieur
 
-// ---- corps : accu sous le dessus, ouverture vers le bas, TP4056 dans le berceau dessous
-const batTop = ceil - 0.5, batBot = batTop - 19.5, batX = left + 2 + 39.3, batZ = back + 0.5 + 10.5;
+// ---- corps : accu sous le dessus, ouverture vers le bas.
+// Le support se visse par le trou de son fond : pile retirée, on passe le
+// tournevis par le dessous (le corps est ouvert) et on visse vers le haut dans
+// un insert fileté M3 noyé dans un bossage du plafond. Deux nervures l'empêchent de tourner.
+const bossTop = 3; // hauteur du bossage sous le plafond
+const batTop = ceil - bossTop, batBot = batTop - 19.5, batX = left + 2 + 39.3, batZ = back + 0.5 + 10.5;
 ink.set('battery', { p: [batX, batTop, batZ], r: [180, 0, 0] });
-const tpY = batBot - 1.6 - 0.3 - 4.4; // TP posé sous l'étagère, composants vers le bas
-ink.set('tp', { p: [left + 14.7, tpY, back + 0.5 + 8.5], r: [0, 0, 0] });
-ink.shape({ type: 'box', name: 'Berceau · étagère du TP4056', color: PRINT, opacity: 0.55, dims: [80, 1.6, 21], p: [batX, batBot - 0.3 - 1.6, batZ] });
-ink.shape({ type: 'box', name: 'Berceau · joue droite', color: PRINT, opacity: 0.55, dims: [1.6, ceil - (batBot - 1.9), 21], p: [batX + 40.1, batBot - 1.9, batZ] });
+ink.shape({ type: 'cylinder', name: 'Bossage plafond (insert M3) · vis du support d’accu', color: PRINT, opacity: 0.7, dims: [7, bossTop, 7], p: [batX, batTop, batZ] });
+for (const dx of [-40.3, 40.3]) ink.shape({ type: 'box', name: 'Nervure anti-rotation du support', color: PRINT, opacity: 0.55, dims: [1.6, bossTop + 4, 21], p: [batX + dx, batTop - 4, batZ] });
+
+// ---- corps : TP4056 debout contre le dos, sous l'accu. Il coulisse dans deux
+// rails moulés sur la paroi du dos jusqu'à ce que son USB-C entre dans le trou du
+// flanc gauche ; une butée à droite encaisse la poussée de la prise.
+const tpY = P.tpY ?? batBot - 2.5 - 8.5, tpZ = back + 1.2; // centre du TP en hauteur, recul de la rainure
+ink.set('tp', { p: [left + 14.7, tpY, tpZ], r: [90, 0, 0] });
+for (const s of [-1, 1]) ink.shape({ type: 'box', name: `Rail du TP4056 (${s > 0 ? 'haut' : 'bas'})`, color: PRINT, opacity: 0.6, dims: [27, 1.6, 3.4], p: [left + 14.7, s > 0 ? tpY + 8.6 : tpY - 8.6 - 1.6, back + 1.7] });
+ink.shape({ type: 'box', name: 'Butée du TP4056', color: PRINT, opacity: 0.6, dims: [2, 12, 3.4], p: [left + 29.6, tpY - 6, back + 1.7] });
 
 // ---- corps : interrupteur (flanc gauche) et bouton (dessus, à droite de l'accu)
 ink.set('switch', { p: [left + 15, P.swY, P.swZ], r: [0, 0, 90] });
@@ -49,21 +64,22 @@ const topMid = Zf - D + (D - run) / 2;
 ink.set('button', { p: [right - P.btnInset, ceil - 11.6, topMid], r: [0, 0, 0] });
 
 // ---- fond : bossages de vis, carte, capteur
-for (const [x, z] of [[left + 3.5, front - 3.5], [right - 3.5, front - 3.5], [left + 3.5, back + 3.5], [right - 3.5, back + 3.5]]) {
-  ink.shape({ type: 'cylinder', name: 'Bossage vis du fond', color: PRINT, opacity: 0.55, dims: [7, 9, 7], p: [x, floor, z] });
+// (l'arrière gauche est pris par le TP4056 : ce bossage-là est décalé le long du dos)
+for (const [x, z] of [[left + 3.5, front - 3.5], [right - 3.5, front - 3.5], [left + 36, back + 3.5], [right - 3.5, back + 3.5]]) {
+  ink.shape({ type: 'cylinder', name: 'Bossage d’angle du corps (insert M3) · vis du fond', color: PRINT, opacity: 0.55, dims: [7, 9, 7], p: [x, floor, z] });
 }
 ink.board(P.board);
 const bd = ink.board();
 const [bw, bdp] = bd.size.split('×').map((v) => parseFloat(v));
 ink.set('board', { p: [left + 0.5 + P.boardShift + bw / 2, floor + bd.standoff.len, front - 0.5 - bdp / 2], r: [0, 0, 0] });
-ink.set('sensor', { p: [right - 1, floor + 3 + 8, front - 18], r: [0, 0, 90] }); // posé sur son support
-ink.shape({ type: 'box', name: 'Support capteur (fente)', color: PRINT, opacity: 0.55, dims: [5, 3, 14], p: [right - 4.5, floor, front - 18] });
+ink.set('sensor', { p: [right - 1, floor + 3 + 8, back + 16], r: [0, 0, 90] }); // posé sur son support, derrière la carte
+ink.shape({ type: 'box', name: 'Support capteur (fente)', color: PRINT, opacity: 0.55, dims: [5, 3, 14], p: [right - 4.5, floor, back + 16] });
 
 // ---- ouvertures
-ink.shape({ type: 'box', name: 'Trou · USB-C de charge', color: HOLE, opacity: 0.6, dims: [t + 0.6, 7, 12], p: [-W / 2 + t / 2, tpY + 2.8 - 3.5, back + 0.5 + 8.5] });
+ink.shape({ type: 'box', name: 'Trou · USB-C de charge (vertical)', color: HOLE, opacity: 0.6, dims: [t + 0.6, 12, 7], p: [-W / 2 + t / 2, tpY - 6, tpZ + 2.8] });
 ink.shape({ type: 'box', name: 'Trou · interrupteur', color: HOLE, opacity: 0.6, dims: [t + 0.6, 13, 8.6], p: [-W / 2 + t / 2, P.swY - 6.5, P.swZ] });
 ink.shape({ type: 'cylinder', name: 'Trou · bouton', color: HOLE, opacity: 0.6, dims: [7.5, t + 0.6, 7.5], p: [right - P.btnInset, H - t - 0.3, topMid] });
-ink.shape({ type: 'box', name: 'Aérations capteur (fentes)', color: HOLE, opacity: 0.6, dims: [t + 0.6, 12, 16], p: [W / 2 - t / 2, floor + 3, front - 18] });
+ink.shape({ type: 'box', name: 'Aérations capteur (fentes)', color: HOLE, opacity: 0.6, dims: [t + 0.6, 12, 16], p: [W / 2 - t / 2, floor + 3, back + 16] });
 
 // ---- vérifications
 const coque = ink.state().shapes.find((s) => s.name === 'Coque');

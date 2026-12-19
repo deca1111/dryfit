@@ -570,7 +570,7 @@ export function installAgent(ctx) {
   // read or change the perfboard: size in holes, mounts, standoffs
   function board(opts) {
     if (opts) ctx.changeLayout((l) => {
-      for (const k of ['cols', 'rows', 'espMount', 'screenConn', 'sensorConn', 'screenMount']) if (opts[k] !== undefined) l[k] = opts[k];
+      for (const k of ['cols', 'rows', 'espMount', 'screenConn', 'sensorConn', 'screenMount', 'mm', 'blocks']) if (opts[k] !== undefined) l[k] = structuredClone(opts[k]);
       if (opts.standoff) l.standoff = { len: 6, side: 'under', ...(l.standoff || {}), ...opts.standoff };
     });
     const l = ctx.getLayout(), r = ctx.boardReport();
