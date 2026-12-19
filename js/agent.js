@@ -607,7 +607,7 @@ export function installAgent(ctx) {
   // hide the panels for clean screenshots (labels stay unless asked)
   function clean(on = true, { labels = true } = {}) {
     document.body.classList.toggle('ink-clean', on);
-    if (comps.mug) comps.mug.group.visible = !on;
+    if (comps.mug) comps.mug.group.visible = !on && ($('chk-mug')?.checked ?? true);
     ctx.setLabels(on ? labels : true);
     ctx.frameView();
   }

@@ -128,6 +128,9 @@ let showWires = true;
 const hist = { list: [], idx: -1, timer: 0, restoring: false };
 const liveBus = { publish() {}, publishConfig() {} }; // filled in by live.js when serve.py is running
 let mode = 'proto';
+// display preferences (mode, cables, mug, labels, open panels, camera…) survive a reload
+const PREFS_KEY = 'inkstation-sim-prefs-v1';
+let prefsReady = false;
 let ready = false; // set once the whole scene exists
 
 function tag(obj, id) {
@@ -181,7 +184,8 @@ function disposeTree(obj) {
 }
 function syncSensorEnds() {
   if (!comps.sensor) return;
-  for (let k = 0; k < 4; k++) comps.sensor.anchors['p' + k].housing = layout.sensorConn !== 'solder';
+  // male pins are soldered on the sensor module: its cable end is always a Dupont plug
+  for (let k = 0; k < 4; k++) comps.sensor.anchors['p' + k].housing = true;
 }
 function mountBoard() {
   let prev = null;
@@ -738,6 +742,7 @@ $('speeds').innerHTML = SPEEDS.map(([s, l]) => `<button data-speed="${s}">${l}</
 function setSpeed(s) {
   speed = s;
   document.querySelectorAll('#speeds button').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === s));
+  savePrefs();
 }
 $('speeds').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSpeed(Number(b.dataset.speed)); });
 setSpeed(60);
@@ -833,6 +838,7 @@ function setLabels(on) {
   labels = on;
   document.querySelector('#toolbar [data-act="labels"]').classList.toggle('on', on);
   labelRenderer.domElement.style.display = on ? '' : 'none';
+  savePrefs();
 }
 $('toolbar').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -844,6 +850,7 @@ $('toolbar').addEventListener('click', (e) => {
     xray = !xray;
     b.classList.toggle('on', xray);
     board.setXray(xray);
+    savePrefs();
     if (xray) log('Rayons X : les fils du dessous apparaissent par-dessus tout. Clique sur un fil pour savoir ce qu’il relie.', '');
   }
   if (a === 'flip') {
@@ -901,6 +908,7 @@ addEventListener('resize', () => {
 });
 function setInfoCollapsed(c) {
   $('info').classList.toggle('collapsed', c);
+  savePrefs();
 }
 $('info-toggle').addEventListener('click', () => setInfoCollapsed(!$('info').classList.contains('collapsed')));
 setInfoCollapsed(innerWidth < 1280);
@@ -986,6 +994,7 @@ function setMode(m) {
   updateFootprint();
   updateDesignUi();
   frameView();
+  savePrefs();
 }
 $('modes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
 
@@ -1139,9 +1148,10 @@ function setShowWires(v) {
   $('chk-wires').checked = v;
   for (const w of wires) w.mesh.visible = v;
   rebuildWiresFor(null);
+  savePrefs();
 }
 $('chk-wires').addEventListener('change', (e) => setShowWires(e.target.checked));
-$('chk-mug').addEventListener('change', (e) => { comps.mug.group.visible = e.target.checked; });
+$('chk-mug').addEventListener('change', (e) => { comps.mug.group.visible = e.target.checked; savePrefs(); });
 
 // ---------- volumes ----------
 const SHAPES_KEY = 'inkstation-sim-shapes-v1';
@@ -1657,7 +1667,7 @@ function frame(now) {
     const e = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
     camera.position.lerpVectors(camAnim.p0, camAnim.v.pos, e);
     controls.target.lerpVectors(camAnim.q0, camAnim.v.target, e);
-    if (f >= 1) camAnim = null;
+    if (f >= 1) { camAnim = null; savePrefs(); }
   }
   controls.update();
   updateUi(now);
@@ -1668,6 +1678,36 @@ function frame(now) {
 
 station.wake('boot');
 updateDesignUi();
+
+function savePrefs() {
+  if (!prefsReady) return;
+  const open = {};
+  document.querySelectorAll('#sim details').forEach((d) => { const k = d.querySelector('summary')?.textContent.trim(); if (k) open[k] = d.open; });
+  localStorage.setItem(PREFS_KEY, JSON.stringify({
+    mode, wires: showWires, mug: $('chk-mug').checked, labels, xray,
+    info: $('info').classList.contains('collapsed'),
+    speed: mode === 'design' ? speedBeforeDesign : speed, open,
+    camera: { pos: camera.position.toArray(), target: controls.target.toArray() },
+  }));
+}
+(function restorePrefs() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); } catch { /* ignore */ }
+  if (p) {
+    if (p.open) document.querySelectorAll('#sim details').forEach((d) => { const k = d.querySelector('summary')?.textContent.trim(); if (k in p.open) d.open = p.open[k]; });
+    if (p.speed !== undefined) setSpeed(p.speed);
+    if (p.mode && p.mode !== mode) setMode(p.mode);
+    if (p.wires !== undefined) setShowWires(p.wires);
+    if (p.mug !== undefined) { $('chk-mug').checked = p.mug; comps.mug.group.visible = p.mug; }
+    if (p.labels !== undefined) setLabels(p.labels);
+    if (p.xray) { xray = true; document.querySelector('#toolbar [data-act="xray"]').classList.add('on'); board.setXray(true); }
+    if (p.info !== undefined) setInfoCollapsed(p.info);
+    if (p.camera) { camAnim = null; camera.position.fromArray(p.camera.pos); controls.target.fromArray(p.camera.target); controls.update(); }
+  }
+  prefsReady = true;
+})();
+document.querySelectorAll('#sim details').forEach((d) => d.addEventListener('toggle', savePrefs));
+controls.addEventListener('end', savePrefs);
 requestAnimationFrame(frame);
 setTimeout(() => $('toast').classList.add('hide'), 9000);
 window.__sim = { station, comps, wires, CAPACITY, linkDir };
@@ -1676,7 +1716,7 @@ window.ink = installAgent({
   wires, P, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board.report,
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   select, setMode, setShowWires, log, undo, redo, setLabels, frameView,
-  setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); },
+  setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },
 });
 window.ink.live = installLive({
   $, bus: liveBus, ink: window.ink, getConfig, log,
