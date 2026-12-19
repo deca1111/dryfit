@@ -73,8 +73,10 @@
     </div>
 
     <div id="design-content">
+      <div class="minitime"><button id="mini-pause" title="Pause / lecture (Espace)">▶</button>
+        <span id="mini-clock" class="mono">08:00</span><span class="muted">simulation</span></div>
       <h2>Mode conception</h2>
-      <p class="sub">Réduis la carte, déplace les blocs dessus (ils s’aimantent aux trous) et choisis comment tout se branche, pour estimer l’encombrement avant de dessiner le boîtier.</p>
+      <p class="sub">Clique une pièce : une poignée permet de la déplacer et de la pivoter sur les 3 axes. Sur la carte, glisse les blocs (ils s’aimantent aux trous). Ajoute des volumes pour esquisser la forme de l’objet.</p>
 
       <h3>Carte perforée</h3>
       <div class="row"><span>Largeur</span><span id="v-cols" class="muted mono"></span></div>
@@ -89,6 +91,15 @@
         <select id="sel-screen"><option value="dupont">Dupont droit</option><option value="angle">barrette coudée 90°</option><option value="solder">fils soudés</option></select></div>
       <div class="row"><span>Câble du capteur</span>
         <select id="sel-sensor"><option value="dupont">Dupont droit</option><option value="angle">barrette coudée 90°</option><option value="solder">fils soudés</option></select></div>
+
+      <h3>Affichage</h3>
+      <label class="check"><input type="checkbox" id="chk-wires" checked> Câbles</label>
+      <label class="check"><input type="checkbox" id="chk-mug" checked> Tasse</label>
+
+      <h3>Volumes (forme de l’objet)</h3>
+      <div class="row presets"><button id="btn-box">+ Boîte</button><button id="btn-cyl">+ Cylindre</button></div>
+      <button id="btn-around" class="wide">Boîte autour de tout</button>
+      <ul id="shape-list" class="shape-list"></ul>
 
       <h3>Dispositions toutes faites</h3>
       <div class="row presets"><button id="btn-proto">Prototype</button><button id="btn-compact">Proposition compacte</button></div>
@@ -132,6 +143,18 @@
     </ul>
     </div>
   </aside>
+
+  <div id="gizmo-bar">
+    <button data-g="translate" class="on" title="Déplacer sur les 3 axes">Déplacer <kbd>T</kbd></button>
+    <button data-g="rotate" title="Pivoter sur les 3 axes">Pivoter <kbd>R</kbd></button>
+    <button data-g="scale" id="g-scale" title="Étirer (volumes seulement)">Étirer <kbd>S</kbd></button>
+    <span class="sep"></span>
+    <button data-g="space" id="g-space" title="Axes du monde ou de la pièce (L)">Monde <kbd>L</kbd></button>
+    <button data-g="snap" id="g-snap" class="on" title="Aimanter : pas de 1 mm et 15°">Aimant</button>
+    <span class="sep"></span>
+    <button data-g="floor" title="Poser la pièce sur le tapis">Au sol</button>
+    <button data-g="level" title="Annuler l’inclinaison (garde l’orientation au sol)">À plat</button>
+  </div>
 
   <section id="log" class="panel">
     <h3>Journal</h3>

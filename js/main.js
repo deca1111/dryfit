@@ -1,12 +1,14 @@
 // inkstation – 3D assembly simulator: scene, wires, drag & drop, UI, loop.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as P from './parts.js';
 import { Station, WAKE_S, REFRESH_S, CAPACITY } from './sim.js';
 import { createEpaper } from './epaper.js';
 import { INFO, WIRE_KIND } from './info.js';
+import { buildShape, dimsText, SHAPE_COLORS } from './shapes.js';
 
 const MAT_W = 400, MAT_D = 300;
 const $ = (id) => document.getElementById(id);
@@ -119,14 +121,15 @@ const comps = {};
 const pickRoots = [];
 const wires = [];
 let selected = null;
+let showWires = true;
 let ready = false; // set once the whole scene exists
 
 function tag(obj, id) {
-  obj.traverse((o) => { if (o.isMesh) o.userData.compId = id; });
+  obj.traverse((o) => { if (o.isMesh || o.isLine) o.userData.compId = id; });
 }
 
 function addComp(id, built, { pos = [0, 0], ry = 0, dragRoot = null, label, labelY = 20, labelZ = 0 } = {}) {
-  const c = { id, ...built, dragRoot: dragRoot || id, home: { x: pos[0], z: pos[1], ry } };
+  const c = { id, ...built, dragRoot: dragRoot || id, home: { x: pos[0], z: pos[1], ry, y: built.group.position.y } };
   if (!dragRoot) {
     scene.add(built.group);
     built.group.position.x = pos[0];
@@ -151,7 +154,7 @@ function addComp(id, built, { pos = [0, 0], ry = 0, dragRoot = null, label, labe
 
 // ---------- the perfboard is rebuilt whenever its layout changes ----------
 const BOARD_KEY = 'inkstation-sim-board-v1';
-const BOARD_HOME = { x: 0, z: 10, ry: 0 };
+const BOARD_HOME = { x: 0, z: 10, ry: 0, y: P.BOARD_LIFT };
 let layout = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(BOARD_KEY) || 'null');
@@ -178,7 +181,7 @@ function mountBoard() {
   let prev = null;
   if (board) {
     const g = board.group;
-    prev = { x: g.position.x, z: g.position.z, ry: g.rotation.y, rx: g.rotation.x, y: g.position.y };
+    prev = { x: g.position.x, z: g.position.z, ry: g.rotation.y, rx: g.rotation.x, rz: g.rotation.z, y: g.position.y };
     scene.remove(g);
     pickRoots.splice(pickRoots.indexOf(g), 1);
     disposeTree(g);
@@ -189,7 +192,8 @@ function mountBoard() {
     label: 'Carte perforée', labelY: 2, labelZ: board.report.d / 2 + 5,
   });
   comps.board.home = BOARD_HOME;
-  if (prev) { board.group.rotation.x = prev.rx; board.group.position.y = prev.y; }
+  if (prev) { board.group.rotation.x = prev.rx; board.group.rotation.z = prev.rz; board.group.position.y = prev.y; }
+  if (ready && selected && comps[selected]?.dragRoot === 'board') attachGizmo();
   addComp('esp', board.esp, { dragRoot: 'board', label: 'ESP32-C3', labelY: 12 });
   addComp('divider', { group: board.divider, anchors: {} }, { dragRoot: 'board' });
   board.xray.traverse((o) => { if (o.isMesh) o.userData.compId = 'board'; });
@@ -306,8 +310,9 @@ function buildWire(w) {
   [A, B].forEach((E, i) => {
     const h = w.housings[i];
     if (!h) return;
-    h.visible = E.housing ?? !!(i === 0 ? w.housingA : w.housingB);
-    if (!h.visible) return;
+    h.userData.needed = E.housing ?? !!(i === 0 ? w.housingA : w.housingB);
+    h.visible = h.userData.needed && showWires;
+    if (!h.userData.needed) return;
     h.position.copy(E.p).addScaledVector(E.d, 7);
     h.quaternion.setFromUnitVectors(UP, E.d);
     E.p = E.p.clone().addScaledVector(E.d, 14);
@@ -373,7 +378,7 @@ footprint.visible = false;
 scene.add(footprint);
 
 function updateFootprint() {
-  if (!selected || !comps[selected]) { footprint.visible = false; return; }
+  if (!selected || !comps[selected] || mode === 'design') { footprint.visible = false; return; }
   const box = new THREE.Box3().setFromObject(comps[selected].group);
   const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
   footprint.scale.set(size.x + 10, size.z + 10, 1);
@@ -385,8 +390,13 @@ function updateFootprint() {
 const LAYOUT_KEY = 'inkstation-sim-layout-v1';
 function saveLayout() {
   const data = {};
-  for (const c of Object.values(comps)) if (c.dragRoot === c.id) {
-    data[c.id] = { x: c.group.position.x, z: c.group.position.z, ry: c.group.rotation.y };
+  for (const c of Object.values(comps)) if (c.dragRoot === c.id && !c.shape) {
+    const g = c.group;
+    const flipped = c.id === 'board' && flipT > 0;
+    data[c.id] = {
+      p: [g.position.x, flipped ? P.BOARD_LIFT : g.position.y, g.position.z],
+      r: [flipped ? 0 : g.rotation.x, g.rotation.y, g.rotation.z],
+    };
   }
   localStorage.setItem(LAYOUT_KEY, JSON.stringify(data));
 }
@@ -394,16 +404,21 @@ function applyLayout(data) {
   for (const [id, v] of Object.entries(data)) {
     const c = comps[id];
     if (!c) continue;
-    c.group.position.x = v.x;
-    c.group.position.z = v.z;
-    c.group.rotation.y = v.ry;
+    const g = c.group;
+    if (v.p) {
+      g.position.fromArray(v.p);
+      g.rotation.set(v.r[0], v.r[1], v.r[2]);
+    } else {
+      g.position.set(v.x, v.y ?? g.position.y, v.z);
+      g.rotation.set(0, v.ry, 0);
+    }
   }
   rebuildWiresFor(null);
   updateFootprint();
 }
 function resetLayout() {
   const data = {};
-  for (const c of Object.values(comps)) if (c.dragRoot === c.id) data[c.id] = c.home;
+  for (const c of Object.values(comps)) if (c.dragRoot === c.id && !c.shape) data[c.id] = c.home;
   applyLayout(data);
   localStorage.removeItem(LAYOUT_KEY);
 }
@@ -432,12 +447,17 @@ function pick(e) {
   raycaster.setFromCamera(pointer, camera);
   const targets = [...pickRoots, ...wires.map((w) => w.mesh), ...wires.flatMap((w) => w.housings.filter(Boolean)), usbPlug];
   const hits = raycaster.intersectObjects(targets, true).filter((h) => visibleChain(h.object));
+  let shapeHit = null;
   for (const h of hits) {
     const o = h.object;
-    if (o.userData.compId) return { compId: o.userData.compId, point: h.point, object: o };
+    if (o.userData.compId) {
+      const hit = { compId: o.userData.compId, point: h.point, object: o };
+      if (comps[o.userData.compId]?.shape) { shapeHit ??= hit; continue; }
+      return hit;
+    }
     if (o.userData.wireId !== undefined) return { wireId: o.userData.wireId, point: h.point };
   }
-  return null;
+  return shapeHit;
 }
 function boardPoint(e) {
   const r = renderer.domElement.getBoundingClientRect();
@@ -457,6 +477,7 @@ function floorPoint(e) {
 const canvas = renderer.domElement;
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
+  if (tc.object && tc.axis !== null) { controls.enabled = false; drag = { gizmo: true }; return; }
   const hit = pick(e);
   if (!hit) { drag = { empty: true, x: e.clientX, y: e.clientY }; return; }
   controls.enabled = false;
@@ -520,6 +541,7 @@ canvas.addEventListener('pointerup', (e) => {
   drag = null;
   controls.enabled = true;
   canvas.style.cursor = 'default';
+  if (d.gizmo) return;
   if (d.empty) {
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) select(null);
     return;
@@ -530,6 +552,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (d.hit.object.userData.underside) { selectUnderside(d.hit.object); return; }
   const id = d.hit.compId;
   select(id);
+  if (mode === 'design') return;
   if (id === 'switch') toggleSwitch();
   if (id === 'button') pressButton();
 });
@@ -541,6 +564,36 @@ controls.maxPolarAngle = Math.PI / 2 - 0.08;
 controls.minDistance = 60;
 controls.maxDistance = 1100;
 controls.update();
+
+// Planet-Coaster-style handle: move / rotate / stretch on 3 axes, local or world frame
+const tc = new TransformControls(camera, canvas);
+tc.size = 0.9;
+tc.setSpace('world');
+tc.setTranslationSnap(1);
+tc.setRotationSnap(THREE.MathUtils.degToRad(15));
+scene.add(tc.getHelper ? tc.getHelper() : tc);
+tc.addEventListener('dragging-changed', (e) => { controls.enabled = !e.value; });
+function gizmoRoot() { return Object.values(comps).find((c) => c.group === tc.object); }
+tc.addEventListener('objectChange', () => {
+  const root = gizmoRoot();
+  if (!root) return;
+  if (root.shape) root.live();
+  rebuildWiresFor(root.id);
+  updateFootprint();
+  updateDesignUi();
+});
+tc.addEventListener('mouseUp', () => {
+  const root = gizmoRoot();
+  if (!root) return;
+  if (root.shape) {
+    root.bake();
+    if (root.shape.type === 'cylinder') { root.shape.dims.z = root.shape.dims.x; root.refresh(); }
+    saveShapes();
+    if (selected === root.id) shapeEditor(root.id);
+  } else saveLayout();
+  updateFootprint();
+  updateDesignUi();
+});
 
 let hovered = null;
 function hoverWire(id) {
@@ -673,8 +726,10 @@ function select(id) {
   selected = id;
   if (id && comps[id]?.labelEl) comps[id].labelEl.classList.add('sel');
   updateFootprint();
+  attachGizmo();
   if (!id) { $('info-body').innerHTML = DEFAULT_INFO; return; }
   if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
+  if (comps[id]?.shape) { shapeEditor(id); return; }
   const inf = INFO[id];
   const actions = [];
   if (inf.action === 'toggle') actions.push('<button data-act="switch">Basculer l’interrupteur</button>');
@@ -751,6 +806,7 @@ $('toolbar').addEventListener('click', (e) => {
   if (a === 'flip') {
     flipTarget = flipTarget ? 0 : 1;
     b.classList.toggle('on', !!flipTarget);
+    if (flipTarget) { tc.detach(); $('gizmo-bar').classList.remove('show'); }
     const bp = board.group.position;
     if (flipTarget) {
       goView({ pos: new THREE.Vector3(bp.x + 10, 190, bp.z + 150), target: new THREE.Vector3(bp.x, 35, bp.z) });
@@ -767,7 +823,14 @@ $('toolbar').addEventListener('click', (e) => {
 
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (e.key === 'r' || e.key === 'R') rotateSelected();
+  const k = e.key.toLowerCase();
+  if (mode === 'design') {
+    if (k === 't') setGizmo('translate');
+    if (k === 'r') setGizmo('rotate');
+    if (k === 's') setGizmo('scale');
+    if (k === 'l') toggleSpace();
+    if ((e.key === 'Delete' || e.key === 'Backspace') && comps[selected]?.shape) removeShape(selected);
+  } else if (k === 'r') rotateSelected();
   if (e.key === ' ') { e.preventDefault(); setSpeed(speed === 0 ? 60 : 0); }
   if (e.key === 'Escape') select(null);
 });
@@ -778,6 +841,7 @@ function frameView() {
   const left = $('sim').getBoundingClientRect().right;
   const right = innerWidth >= 1280 ? innerWidth - 344 : innerWidth; // stable, even when the info panel opens
   const dx = (left + right) / 2 - innerWidth / 2;
+  document.documentElement.style.setProperty('--cx', `${(left + right) / 2}px`);
   camera.setViewOffset(innerWidth, innerHeight, -dx, 0, innerWidth, innerHeight);
   camera.updateProjectionMatrix();
 }
@@ -813,6 +877,8 @@ function updateUi(now) {
   lastUi = now;
   const s = station;
   const d = new Date(s.t * 1000);
+  $('mini-clock').textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  $('mini-pause').textContent = speed === 0 ? '▶' : '⏸';
   $('clk-time').textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
   $('clk-date').textContent = d.toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' });
   const ph = s.phase();
@@ -855,11 +921,22 @@ const dimLabel = new CSS2DObject(dimEl);
 dimLabel.visible = false;
 scene.add(dimLabel);
 
+let speedBeforeDesign = 60;
 function setMode(m) {
+  if (m === mode) return;
   mode = m;
   document.body.classList.toggle('design', m === 'design');
   document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
-  if (m === 'design') log('Mode conception : glisse les blocs sur la carte (ils s’aimantent aux trous) et change sa taille dans le panneau de gauche.', '');
+  if (m === 'design') {
+    speedBeforeDesign = speed || 60;
+    setSpeed(0);
+    log('Mode conception (simulation en pause) : clique une pièce pour la poignée 3D, glisse les blocs de la carte, ajoute des volumes.', '');
+  } else {
+    setSpeed(speedBeforeDesign);
+    setShowWires(true);
+  }
+  attachGizmo();
+  updateFootprint();
   updateDesignUi();
 }
 $('modes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
@@ -869,7 +946,7 @@ function boardEndHousings() {
   for (const w of wires) {
     [w.from, w.to].forEach((ref, i) => {
       const h = w.housings[i];
-      if (ref && ref[0] === 'board' && h && h.visible) (w.kind === 'ribbon' ? out.screen : out.sensor).push(h);
+      if (ref && ref[0] === 'board' && h && h.userData.needed) (w.kind === 'ribbon' ? out.screen : out.sensor).push(h);
     });
   }
   return out;
@@ -941,6 +1018,214 @@ $('btn-compact').addEventListener('click', () => {
   log('Proposition compacte : ESP soudé, barrette coudée pour l’écran, capteur soudé. Compare la hauteur !', 'ok');
 });
 
+// ---------- gizmo bar ----------
+function attachGizmo() {
+  const c = selected && comps[selected];
+  if (mode !== 'design' || !c || flipT > 0) { tc.detach(); $('gizmo-bar').classList.remove('show'); return; }
+  const root = comps[c.dragRoot];
+  tc.attach(root.group);
+  if (tc.mode === 'scale' && !root.shape) setGizmo('translate');
+  $('g-scale').disabled = !root.shape;
+  $('gizmo-bar').classList.add('show');
+}
+function setGizmo(m) {
+  const root = gizmoRoot();
+  if (m === 'scale' && !(root && root.shape)) return;
+  tc.setMode(m);
+  document.querySelectorAll('#gizmo-bar [data-g]').forEach((b) => {
+    if (['translate', 'rotate', 'scale'].includes(b.dataset.g)) b.classList.toggle('on', b.dataset.g === m);
+  });
+}
+function toggleSpace() {
+  tc.setSpace(tc.space === 'world' ? 'local' : 'world');
+  $('g-space').innerHTML = `${tc.space === 'world' ? 'Monde' : 'Pièce'} <kbd>L</kbd>`;
+  $('g-space').classList.toggle('on', tc.space === 'local');
+}
+let snapOn = true;
+function toggleSnap() {
+  snapOn = !snapOn;
+  tc.setTranslationSnap(snapOn ? 1 : null);
+  tc.setRotationSnap(snapOn ? THREE.MathUtils.degToRad(15) : null);
+  tc.setScaleSnap(snapOn ? 0.05 : null);
+  $('g-snap').classList.toggle('on', snapOn);
+}
+function afterTransform(root) {
+  rebuildWiresFor(root.id);
+  updateFootprint();
+  updateDesignUi();
+  if (root.shape) { root.live(); saveShapes(); } else saveLayout();
+}
+$('gizmo-bar').addEventListener('click', (e) => {
+  const g = e.target.closest('button')?.dataset.g;
+  const root = gizmoRoot();
+  if (!g) return;
+  if (['translate', 'rotate', 'scale'].includes(g)) setGizmo(g);
+  if (g === 'space') toggleSpace();
+  if (g === 'snap') toggleSnap();
+  if (!root) return;
+  if (g === 'floor') {
+    root.group.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(root.group);
+    root.group.position.y -= b.min.y;
+    afterTransform(root);
+  }
+  if (g === 'level') {
+    root.group.rotation.x = 0;
+    root.group.rotation.z = 0;
+    afterTransform(root);
+  }
+});
+
+// ---------- mini time bar, show / hide ----------
+$('mini-pause').addEventListener('click', () => setSpeed(speed === 0 ? speedBeforeDesign || 60 : 0));
+function setShowWires(v) {
+  showWires = v;
+  $('chk-wires').checked = v;
+  for (const w of wires) w.mesh.visible = v;
+  rebuildWiresFor(null);
+}
+$('chk-wires').addEventListener('change', (e) => setShowWires(e.target.checked));
+$('chk-mug').addEventListener('change', (e) => { comps.mug.group.visible = e.target.checked; });
+
+// ---------- volumes ----------
+const SHAPES_KEY = 'inkstation-sim-shapes-v1';
+let shapeSeq = 0;
+function addShape(def) {
+  def.id = def.id || `shape${++shapeSeq}`;
+  shapeSeq = Math.max(shapeSeq, Number(def.id.replace('shape', '')) || 0);
+  def.name = def.name || `Volume ${shapeSeq}`;
+  const built = buildShape(def);
+  const c = addComp(def.id, built);
+  c.shape = def;
+  built.group.position.fromArray(def.p || [0, 0, 0]);
+  if (def.r) built.group.rotation.set(def.r[0], def.r[1], def.r[2]);
+  return c;
+}
+function saveShapes() {
+  const arr = Object.values(comps).filter((c) => c.shape).map((c) => ({
+    ...c.shape, p: c.group.position.toArray(), r: [c.group.rotation.x, c.group.rotation.y, c.group.rotation.z],
+  }));
+  localStorage.setItem(SHAPES_KEY, JSON.stringify(arr));
+  renderShapeList();
+}
+function removeShape(id) {
+  const c = comps[id];
+  if (!c) return;
+  if (tc.object === c.group) tc.detach();
+  scene.remove(c.group);
+  pickRoots.splice(pickRoots.indexOf(c.group), 1);
+  disposeTree(c.group);
+  delete comps[id];
+  select(null);
+  saveShapes();
+}
+function newShape(type, extra = {}) {
+  const t = controls.target;
+  const c = addShape({
+    type, color: SHAPE_COLORS[shapeSeq % SHAPE_COLORS.length], opacity: 0.22,
+    dims: type === 'cylinder' ? { x: 60, y: 40, z: 60 } : { x: 100, y: 40, z: 60 },
+    p: [Math.round(t.x), 0, Math.round(t.z)], ...extra,
+  });
+  saveShapes();
+  select(c.id);
+  return c;
+}
+function boxAroundAll() {
+  const b = new THREE.Box3();
+  for (const c of Object.values(comps)) {
+    if (c.dragRoot === c.id && !c.shape && c.id !== 'mug') b.expandByObject(c.group);
+  }
+  const m = 3; // clearance on each side
+  const size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
+  newShape('box', {
+    name: 'Boîte englobante', color: 0xffc857, opacity: 0.16,
+    dims: { x: Math.ceil(size.x + 2 * m), y: Math.ceil(size.y + m), z: Math.ceil(size.z + 2 * m) },
+    p: [center.x, Math.max(0, b.min.y), center.z],
+  });
+  log(`Boîte englobante : ${dimsText(comps[selected].shape)} (3 mm de marge, hors câbles qui dépassent)`, 'ok');
+}
+$('btn-box').addEventListener('click', () => newShape('box'));
+$('btn-cyl').addEventListener('click', () => newShape('cylinder'));
+$('btn-around').addEventListener('click', boxAroundAll);
+
+function renderShapeList() {
+  const list = Object.values(comps).filter((c) => c.shape);
+  $('shape-list').innerHTML = list.length
+    ? list.map((c) => `<li data-id="${c.id}" class="${c.id === selected ? 'sel' : ''}">
+        <i style="background:#${c.shape.color.toString(16).padStart(6, '0')}"></i>
+        <span>${c.shape.name}</span><span class="muted mono">${dimsText(c.shape)}</span>
+        <button data-del="${c.id}" title="Supprimer">×</button></li>`).join('')
+    : '<li class="muted empty">Aucun volume pour l’instant.</li>';
+}
+$('shape-list').addEventListener('click', (e) => {
+  const del = e.target.closest('[data-del]')?.dataset.del;
+  if (del) { removeShape(del); return; }
+  const id = e.target.closest('li')?.dataset.id;
+  if (id) select(id);
+});
+
+function shapeEditor(id) {
+  const c = comps[id], d = c.shape;
+  const cyl = d.type === 'cylinder';
+  const num = (key, label) =>
+    `<label class="num"><span>${label}</span><input type="number" min="1" max="600" step="1" data-dim="${key}" value="${Math.round(d.dims[key])}"><em>mm</em></label>`;
+  $('info-body').innerHTML = `
+    <h2><input class="title-input" data-field="name" value="${d.name}"></h2>
+    <p class="sub">Un volume pour prototyper la forme de l’objet. Étire-le avec la poignée (S) ou tape ses cotes.</p>
+    <div class="row"><span>Forme</span>
+      <select data-field="type"><option value="box" ${cyl ? '' : 'selected'}>boîte</option><option value="cylinder" ${cyl ? 'selected' : ''}>cylindre</option></select></div>
+    <div class="nums">${cyl ? num('x', 'Diamètre') + num('y', 'Hauteur') : num('x', 'Largeur (X)') + num('z', 'Profondeur (Z)') + num('y', 'Hauteur (Y)')}</div>
+    <div class="row"><span>Opacité</span><input type="range" min="0.05" max="0.8" step="0.05" data-field="opacity" value="${d.opacity}"></div>
+    <div class="swatches">${SHAPE_COLORS.map((col) => `<button data-color="${col}" style="background:#${col.toString(16).padStart(6, '0')}" class="${col === d.color ? 'on' : ''}"></button>`).join('')}</div>
+    <div class="actions"><button data-act="dup">Dupliquer</button><button data-act="del">Supprimer (Suppr)</button></div>
+    <p class="back">Clique dans le vide pour revenir à l’aide.</p>`;
+  renderShapeList();
+}
+function selectedShape() { return selected && comps[selected]?.shape ? comps[selected] : null; }
+$('info').addEventListener('input', (e) => {
+  const c = selectedShape();
+  if (!c) return;
+  const t = e.target;
+  if (t.dataset.dim) {
+    const v = Math.max(1, Number(t.value) || 1);
+    c.shape.dims[t.dataset.dim] = v;
+    if (c.shape.type === 'cylinder' && t.dataset.dim === 'x') c.shape.dims.z = v;
+  }
+  if (t.dataset.field === 'opacity') c.shape.opacity = Number(t.value);
+  if (t.dataset.field === 'name') c.shape.name = t.value || 'Volume';
+  c.refresh();
+  updateFootprint();
+  saveShapes();
+});
+$('info').addEventListener('change', (e) => {
+  const c = selectedShape();
+  if (!c || e.target.dataset.field !== 'type') return;
+  c.shape.type = e.target.value;
+  if (c.shape.type === 'cylinder') c.shape.dims.z = c.shape.dims.x;
+  c.refresh();
+  saveShapes();
+  shapeEditor(c.id);
+});
+$('info').addEventListener('click', (e) => {
+  const c = selectedShape();
+  if (!c) return;
+  const col = e.target.closest('[data-color]')?.dataset.color;
+  if (col) { c.shape.color = Number(col); c.refresh(); saveShapes(); shapeEditor(c.id); }
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'del') removeShape(c.id);
+  if (act === 'dup') {
+    const p = c.group.position;
+    newShape(c.shape.type, {
+      dims: { ...c.shape.dims }, color: c.shape.color, opacity: c.shape.opacity, name: `${c.shape.name} (copie)`,
+      p: [p.x + 15, p.y, p.z + 15], r: [c.group.rotation.x, c.group.rotation.y, c.group.rotation.z],
+    });
+  }
+});
+try {
+  for (const def of JSON.parse(localStorage.getItem(SHAPES_KEY) || '[]')) addShape(def);
+} catch { /* ignore */ }
+renderShapeList();
+
 // =====================================================================
 // Main loop
 // =====================================================================
@@ -976,7 +1261,7 @@ function frame(now) {
     const v = mag < 0.01 ? 0 : THREE.MathUtils.clamp(Math.log10(1 + mag) * 0.22, 0.03, 0.75);
     const dir = I >= 0 ? 1 : -1;
     for (const s of sparks) {
-      s.visible = mag > 0.01 && !!w.curve;
+      s.visible = showWires && mag > 0.01 && !!w.curve;
       if (!s.visible) continue;
       s.userData.u = (s.userData.u + dir * v * dt + 1) % 1;
       w.curve.getPointAt(s.userData.u, s.position);
@@ -992,8 +1277,9 @@ function frame(now) {
     rebuildWiresFor('board');
     updateFootprint();
     updateDesignUi();
+    if (flipT === 0) attachGizmo();
   }
-  usbCable.mesh.visible = usbPlug.visible = station.usb;
+  usbCable.mesh.visible = usbPlug.visible = station.usb && showWires;
   mug.update(dt, time);
 
   if (camAnim) {
