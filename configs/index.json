@@ -10,5 +10,9 @@
   {
     "file": "pupitre-coque-claude.json",
     "name": "Pupitre + coque de profil (proposition Claude)"
+  },
+  {
+    "file": "pupitre-v1-claude.json",
+    "name": "Pupitre v1 (Claude)"
   }
 ]
