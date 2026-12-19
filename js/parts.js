@@ -177,7 +177,7 @@ export function validate(l) {
     const { w, h, name } = BLOCKS[id];
     if (i < 0 || j < 0 || i + w > l.cols || j + h > l.rows) {
       bad.add(id);
-      warnings.push(`${name} dépasse de la carte.`);
+      warnings.push(`${name} ${name.startsWith('Les ') ? 'dépassent' : 'dépasse'} de la carte.`);
     }
     for (let a = i; a < i + w; a++) for (let b = j; b < j + h; b++) {
       const k = `${a},${b}`, other = occ.get(k);
@@ -187,7 +187,7 @@ export function validate(l) {
   }
   for (const p of pairs) {
     const [a, b] = p.split('|');
-    warnings.push(`${BLOCKS[a].name} chevauche ${BLOCKS[b].name.toLowerCase()}.`);
+    warnings.push(`${BLOCKS[a].name} ${BLOCKS[a].name.startsWith('Les ') ? 'chevauchent' : 'chevauche'} ${BLOCKS[b].name.toLowerCase()}.`);
   }
   for (const [id, n, axis, type] of [['screen', 8, 'x', l.screenConn], ['sensor', 4, 'z', l.sensorConn]]) {
     if (type === 'angle' && edgeOut(l, l.blocks[id], axis).gap > 0) {
@@ -405,8 +405,12 @@ export function buildBoard(l) {
   const bottom = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
   const side = std(0x24563a, { roughness: 0.6 });
   g.add(mesh(new THREE.BoxGeometry(w, T, d), [side, side, top, bottom, side, side], 0, T / 2, 0));
+  // standoffs: under the board (default), or on the component side when the
+  // board hangs upside down from a screwed bottom plate
+  const so = { len: BOARD_LIFT, side: 'under', ...(l.standoff || {}) };
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    g.add(mesh(new THREE.CylinderGeometry(1.9, 1.9, BOARD_LIFT, 6), MAT.brass, sx * (w / 2 - 2), -BOARD_LIFT / 2, sz * (d / 2 - 2)));
+    const y = so.side === 'over' ? T + so.len / 2 : -so.len / 2;
+    g.add(mesh(new THREE.CylinderGeometry(1.9, 1.9, so.len, 6), MAT.brass, sx * (w / 2 - 2), y, sz * (d / 2 - 2)));
   }
 
   const report = validate(l);

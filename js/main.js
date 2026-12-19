@@ -299,6 +299,8 @@ function endPoint(ref) {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+// set by window.ink: returns a test "is this point inside the enclosure?" (or null)
+let wireGuard = null;
 function buildWire(w) {
   const A = endPoint(w.from);
   let B;
@@ -326,18 +328,41 @@ function buildWire(w) {
   const a1 = A.p.clone().addScaledVector(A.d, w.lead);
   const b1 = B.p.clone().addScaledVector(B.d, w.lead);
   const dist = a1.distanceTo(b1);
-  let pts;
-  if (w.style === 'floor') {
-    const q1 = a1.clone().lerp(b1, 0.3), q2 = a1.clone().lerp(b1, 0.7);
-    q1.y = q2.y = w.radius + 0.05;
-    pts = [A.p, a1, q1, q2, b1, B.p];
-  } else {
-    const top = Math.max(a1.y, b1.y) + w.lift + dist * w.sag;
-    const m1 = a1.clone().lerp(b1, 0.3), m2 = a1.clone().lerp(b1, 0.7);
-    m1.y = m2.y = top;
-    pts = [A.p, a1, m1, m2, b1, B.p];
+  // inside an enclosure, the cable must stay inside it: lower the arc (or lift
+  // a floor wire off the case floor) until every point of it is inside
+  // a path computed by the router (window.ink) wins while the ends haven't moved
+  const key = `${A.p.toArray().map(Math.round)}|${B.p.toArray().map(Math.round)}`;
+  if (w.route && w.route.key === key) {
+    w.curve = new THREE.CatmullRomCurve3([A.p, a1, ...w.route.pts, b1, B.p], false, 'centripetal');
+    w.endKey = key;
+    w.mesh.geometry.dispose();
+    w.mesh.geometry = new THREE.TubeGeometry(w.curve, 96, w.radius, 8, false);
+    return;
   }
-  w.curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  w.endKey = key;
+  w.ends = { a: A.p.clone(), a1: a1.clone(), b: B.p.clone(), b1: b1.clone() };
+  const inside = wireGuard?.();
+  const boxed = inside && inside(a1) && inside(b1);
+  const curveFor = (h) => {
+    const m1 = a1.clone().lerp(b1, 0.3), m2 = a1.clone().lerp(b1, 0.7);
+    m1.y = m2.y = h;
+    return new THREE.CatmullRomCurve3([A.p, a1, m1, m2, b1, B.p], false, 'centripetal');
+  };
+  const fitsIn = (c) => c.getPoints(40).every((p) => inside(p));
+  let h0, h1, step;
+  if (w.style === 'floor') { h0 = w.radius + 0.05; h1 = h0 + 25; step = 0.5; }
+  else { h0 = Math.max(a1.y, b1.y) + w.lift + dist * w.sag; h1 = Math.min(a1.y, b1.y); step = -1; }
+  w.curve = curveFor(h0);
+  w.boxed = !!boxed;
+  w.escapes = false;
+  if (boxed && !fitsIn(w.curve)) {
+    let ok = false;
+    for (let h = h0 + step; step > 0 ? h <= h1 : h >= h1; h += step) {
+      const c = curveFor(h);
+      if (fitsIn(c)) { w.curve = c; ok = true; break; }
+    }
+    w.escapes = !ok;
+  }
   w.mesh.geometry.dispose();
   w.mesh.geometry = new THREE.TubeGeometry(w.curve, 64, w.radius, 8, false);
 }
@@ -473,7 +498,10 @@ function boardPoint(e) {
   const r = renderer.domElement.getBoundingClientRect();
   pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(board.group.position.y + P.BOARD_T));
+  board.group.updateMatrixWorld(true);
+  const n = new THREE.Vector3(0, 1, 0).transformDirection(board.group.matrixWorld);
+  const o = new THREE.Vector3(0, P.BOARD_T, 0).applyMatrix4(board.group.matrixWorld);
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, o);
   const p = raycaster.ray.intersectPlane(plane, new THREE.Vector3());
   return p ? board.group.worldToLocal(p) : null;
 }
@@ -1016,8 +1044,10 @@ function updateDesignUi() {
   for (const id of ['board', 'screen', 'sensor', 'tp', 'battery', 'switch', 'button']) all.expandByObject(comps[id].group);
   const as = all.getSize(new THREE.Vector3());
   $('v-total').textContent = `${mm(as.x)} × ${mm(as.z)} mm`;
+  window.ink?.refreshCables?.();
 }
 
+function setWireGuard(fn) { wireGuard = fn; rebuildWiresFor(); }
 function changeLayout(fn) {
   fn(layout);
   mountBoard();
@@ -1133,6 +1163,8 @@ function shapesData() {
   }));
 }
 function saveShapes() {
+  rebuildWiresFor(); // cables are kept inside the enclosure
+  window.ink?.refreshCables?.();
   localStorage.setItem(SHAPES_KEY, JSON.stringify(shapesData()));
   renderShapeList();
   recordHistory();
@@ -1641,6 +1673,7 @@ setTimeout(() => $('toast').classList.add('hide'), 9000);
 window.__sim = { station, comps, wires, CAPACITY, linkDir };
 window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
+  wires, P, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board.report,
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   select, setMode, setShowWires, log, undo, redo, setLabels, frameView,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); },

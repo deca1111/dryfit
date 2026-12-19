@@ -177,21 +177,32 @@ export function installAgent(ctx) {
     return hits;
   }
   // Does every part fit inside a shape? Checks the corners of each mesh box.
-  function fits(shapeId, { ids, wall } = {}) {
-    const s = comps[shapeId];
-    if (!s?.shape) throw new Error(`${shapeId} n’est pas un volume`);
-    wall ??= s.shape.wall || 0;
+  // point-in-volume test for a shape (inside its walls)
+  function insideOf(s, wall = s.shape.wall || 0) {
     s.group.updateMatrixWorld(true);
     const inv = s.group.matrixWorld.clone().invert();
     const { x, y, z } = s.shape.dims;
-    const inside = (p) => {
-      const q = p.clone().applyMatrix4(inv);
+    const q = new THREE.Vector3();
+    return (p) => {
+      q.copy(p).applyMatrix4(inv);
       if (q.y < wall - 0.01 || q.y > y - wall + 0.01) return false;
       if (s.shape.type === 'cylinder') return Math.hypot(q.x, q.z) <= x / 2 - wall + 0.01;
       if (Math.abs(q.z) > z / 2 - wall + 0.01 || Math.abs(q.x) > x / 2 - wall + 0.01) return false;
       if (s.shape.type !== 'extrude') return true;
       return inProfile(s.shape, q.x, q.y, wall);
     };
+  }
+  // the enclosure = the volume with a wall (the thickest one if there are several)
+  function enclosure() {
+    const shells = roots({ shapes: true }).filter((c) => c.shape && c.shape.wall > 0);
+    return shells.sort((a, b) => b.shape.wall - a.shape.wall)[0] || null;
+  }
+  ctx.setWireGuard(() => { const s = enclosure(); return s ? insideOf(s) : null; });
+
+  function fits(shapeId, { ids, wall } = {}) {
+    const s = comps[shapeId];
+    if (!s?.shape) throw new Error(`${shapeId} n’est pas un volume`);
+    const inside = insideOf(s, wall ?? (s.shape.wall || 0));
     const res = [];
     for (const c of roots().filter((c) => !ids || ids.includes(c.id))) {
       let out = 0, total = 0;
@@ -254,9 +265,9 @@ export function installAgent(ctx) {
     shareMarks();
   }
   // dimension line between two points [x, y, z], labelled with its length
-  function measure(a, b, { label, color = 0xffc857 } = {}) {
+  function measure(a, b, { label, color = 0xffc857, kind = 'measure' } = {}) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-    const g = markGroup('measure', { t: 'measure', a, b, label, color });
+    const g = markGroup(kind, { t: 'measure', a, b, label, color, kind });
     const mat = new THREE.LineBasicMaterial({ color, depthTest: false });
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, B]), mat);
     line.renderOrder = 21;
@@ -293,11 +304,285 @@ export function installAgent(ctx) {
       clearMarks(undefined, { share: false });
       for (const d of list || []) {
         if (d.t === 'box') markBox(new THREE.Box3(new THREE.Vector3(...d.min), new THREE.Vector3(...d.max)), d.color, d.text, d.kind);
-        if (d.t === 'measure') measure(d.a, d.b, { label: d.label, color: d.color });
+        if (d.t === 'measure') measure(d.a, d.b, { label: d.label, color: d.color, kind: d.kind });
       }
     } finally {
       ctx.live.publish = publish;
     }
+  }
+
+  // ---------------------------------------------------------------- cables
+  // Every cable leaving the board: real length, the standard Dupont length to
+  // buy, the free room in front of each plug (a Dupont housing is 14 mm long
+  // and the wire needs ~6 mm more before it can bend), and whether its path
+  // goes through a part or out of the enclosure.
+  const HOUSING = 14, BEND = 6, DUPONT_CM = [10, 15, 20, 30];
+  const ray = new THREE.Raycaster();
+  function endOf(ref) {
+    const c = comps[ref[0]], a = c.anchors[ref[1]];
+    c.group.updateMatrixWorld(true);
+    return { c, p: a.p.clone().applyMatrix4(c.group.matrixWorld), d: a.d.clone().transformDirection(c.group.matrixWorld).normalize() };
+  }
+  // the meshes a plug or cable is allowed to touch: its own header on the board, or its own module
+  const ownedBy = (end, w) => (o) => {
+    if (end.c.id === 'board' || end.c.dragRoot === 'board') {
+      const blk = w.kind === 'ribbon' ? 'screen' : w.kind === 'dupont' ? 'sensor' : w.from[1] === 'btn' || w.to?.[1]?.startsWith('btn') ? 'button' : 'power';
+      return o.userData.blockId === blk;
+    }
+    for (let p = o; p; p = p.parent) if (p === end.c.group) return true;
+    return false;
+  };
+  function clearance(end, w, inside) {
+    const targets = roots();
+    ray.set(end.p, end.d);
+    ray.near = 0.2;
+    ray.far = 60;
+    const mine = ownedBy(end, w);
+    const hit = ray.intersectObjects(targets.map((c) => c.group), true)
+      .find((h) => h.object.isMesh && isShown(h.object) && !mine(h.object) && !h.object.userData.underside);
+    let free = hit ? hit.distance : 60, what = hit ? nameOf(comps[hit.object.userData.compId] || {}) : '';
+    if (inside) {
+      const q = new THREE.Vector3();
+      for (let t = 0.5; t < free; t += 0.5) if (!inside(q.copy(end.p).addScaledVector(end.d, t))) { free = t; what = 'la coque'; break; }
+    }
+    return { free: r1(free), what };
+  }
+  // ---- router: shortest free path for every cable, on a 2.5 mm grid inside the enclosure
+  const CELL = 2.5;
+  function buildGrid(encl) {
+    const inside = insideOf(encl);
+    const box = worldBox(encl);
+    const n = [0, 1, 2].map((i) => Math.max(1, Math.ceil((box.max.getComponent(i) - box.min.getComponent(i)) / CELL)));
+    const free = new Uint8Array(n[0] * n[1] * n[2]);
+    const obs = roots().flatMap((c) => obbs(c, 0.9));
+    const p = new THREE.Vector3(), d = new THREE.Vector3();
+    for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) {
+      p.set(box.min.x + (i + 0.5) * CELL, box.min.y + (j + 0.5) * CELL, box.min.z + (k + 0.5) * CELL);
+      if (!inside(p)) continue;
+      let blocked = false;
+      for (const b of obs) {
+        if (!b.aabb.containsPoint(p)) continue;
+        d.subVectors(p, b.center);
+        if (b.axes.every((a, ai) => Math.abs(d.dot(a)) <= b.half[ai])) { blocked = true; break; }
+      }
+      if (!blocked) free[(i * n[1] + j) * n[2] + k] = 1;
+    }
+    const idx = (v) => [0, 1, 2].map((a) => Math.floor((v.getComponent(a) - box.min.getComponent(a)) / CELL));
+    const at = (i, j, k) => (i >= 0 && j >= 0 && k >= 0 && i < n[0] && j < n[1] && k < n[2] ? free[(i * n[1] + j) * n[2] + k] : 0);
+    const center = (i, j, k) => new THREE.Vector3(box.min.x + (i + 0.5) * CELL, box.min.y + (j + 0.5) * CELL, box.min.z + (k + 0.5) * CELL);
+    return { n, free, idx, at, center };
+  }
+  // nearest free cell to a point (within ~7 mm)
+  function nearestFree(G, v) {
+    const [i0, j0, k0] = G.idx(v);
+    let best = null, bd = Infinity;
+    for (let r = 0; r <= 3 && !best; r++) for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) for (let k = k0 - r; k <= k0 + r; k++) {
+      if (!G.at(i, j, k)) continue;
+      const d = G.center(i, j, k).distanceToSquared(v);
+      if (d < bd) { bd = d; best = [i, j, k]; }
+    }
+    return best;
+  }
+  function astar(G, s, g) {
+    const [nx, ny, nz] = G.n, id = (i, j, k) => (i * ny + j) * nz + k;
+    const start = id(...s), goal = id(...g);
+    const cost = new Float32Array(nx * ny * nz).fill(Infinity), from = new Int32Array(nx * ny * nz).fill(-1);
+    const h = (c) => { const k = c % nz, j = ((c - k) / nz) % ny, i = (c - k - j * nz) / (nz * ny); return Math.hypot(i - g[0], j - g[1], k - g[2]); };
+    const heap = [[h(start), start]];
+    cost[start] = 0;
+    const push = (e) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    while (heap.length) {
+      const [, c] = pop();
+      if (c === goal) break;
+      const k = c % nz, j = ((c - k) / nz) % ny, i = (c - k - j * nz) / (nz * ny);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (let dk = -1; dk <= 1; dk++) {
+        if (!di && !dj && !dk) continue;
+        if (!G.at(i + di, j + dj, k + dk)) continue;
+        const nc = id(i + di, j + dj, k + dk), nd = cost[c] + Math.hypot(di, dj, dk);
+        if (nd < cost[nc]) { cost[nc] = nd; from[nc] = c; push([nd + h(nc), nc]); }
+      }
+    }
+    if (from[goal] < 0 && start !== goal) return null;
+    const path = [];
+    for (let c = goal; c >= 0; c = from[c]) {
+      const k = c % nz, j = ((c - k) / nz) % ny, i = (c - k - j * nz) / (nz * ny);
+      path.unshift(G.center(i, j, k));
+      if (c === start) break;
+    }
+    return path;
+  }
+  // straighten the grid path: keep a point only when the next one can't be seen
+  function pull(G, pts) {
+    const clear = (a, b) => {
+      const n = Math.ceil(a.distanceTo(b) / 1);
+      for (let s = 1; s < n; s++) { const p = a.clone().lerp(b, s / n); if (!G.at(...G.idx(p))) return false; }
+      return true;
+    };
+    const out = [pts[0]];
+    let i = 0;
+    while (i < pts.length - 1) {
+      let j = pts.length - 1;
+      while (j > i + 1 && !clear(pts[i], pts[j])) j--;
+      out.push(pts[j]);
+      i = j;
+    }
+    return out;
+  }
+  let routeTimer = 0;
+  function route() {
+    const encl = enclosure();
+    const ws = ctx.wires.filter((w) => w.kind !== 'usb' && w.ends);
+    if (!encl) { ws.forEach((w) => { w.route = null; w.blocked = false; }); return 0; }
+    const G = buildGrid(encl);
+    let n = 0;
+    for (const w of ws) {
+      const s = nearestFree(G, w.ends.a1), g = nearestFree(G, w.ends.b1);
+      const path = s && g ? astar(G, s, g) : null;
+      w.blocked = !path;
+      if (!path) { w.route = null; continue; }
+      const pts = pull(G, path);
+      // a cable lies on its route; drop the grid points too close to its ends
+      const inner = pts.filter((p) => p.distanceTo(w.ends.a1) > 2 && p.distanceTo(w.ends.b1) > 2);
+      w.route = { key: w.endKey, pts: inner };
+      n++;
+    }
+    ctx.rebuildWiresFor();
+    return n;
+  }
+
+  function cableGroups() {
+    const groups = new Map();
+    for (const w of ctx.wires) {
+      if (w.kind === 'usb' || !w.curve) continue;
+      const key = w.kind === 'ribbon' ? 'screen' : w.kind === 'dupont' ? 'sensor' : w.label;
+      if (!groups.has(key)) {
+        const name = w.kind === 'ribbon' ? 'Écran · 8 fils' : w.kind === 'dupont' ? 'Capteur · 4 fils' : w.label.split('·').pop().trim();
+        groups.set(key, { key, name, wires: [] });
+      }
+      groups.get(key).wires.push(w);
+    }
+    return [...groups.values()];
+  }
+  function cables({ show = false } = {}) {
+    const encl = enclosure();
+    const inside = encl ? insideOf(encl) : null;
+    const parts = roots().map((c) => ({ c, boxes: obbs(c, -0.3) }));
+    const inBox = (b, p) => {
+      const d = new THREE.Vector3().subVectors(p, b.center);
+      return b.axes.every((a, i) => Math.abs(d.dot(a)) <= b.half[i]);
+    };
+    const out = [], marksTodo = [];
+    for (const g of cableGroups()) {
+      let len = 0, plugs = 0, through = new Map(), escapes = false;
+      const endsInfo = [];
+      g.wires.forEach((w, wi) => {
+        const ends = [endOf(w.from), endOf(w.to)];
+        const nh = w.housings.filter((h) => h?.userData.needed).length;
+        plugs = Math.max(plugs, nh);
+        len = Math.max(len, w.curve.getLength() + nh * HOUSING);
+        if (w.escapes || w.blocked) escapes = true;
+        // free room in front of each end (same for all wires of a group: check the outer ones)
+        if (wi === 0 || wi === g.wires.length - 1) {
+          ends.forEach((e, i) => {
+            const plug = !!w.housings[i]?.userData.needed;
+            const need = plug ? HOUSING + BEND : 3;
+            const c = clearance(e, w, inside);
+            const prev = endsInfo[i];
+            if (!prev || c.free < prev.free) endsInfo[i] = { side: nameOf(e.c.dragRoot === 'board' ? comps.board : e.c), plug, need, ...c, p: e.p, d: e.d };
+          });
+        }
+        // path: samples away from the plugs, against the other parts
+        const pts = w.curve.getSpacedPoints(60);
+        const A = pts[0], B = pts[pts.length - 1];
+        const mineA = ownedBy(ends[0], w), mineB = ownedBy(ends[1], w);
+        for (const p of pts) {
+          if (p.distanceTo(A) < 5 || p.distanceTo(B) < 5) continue;
+          for (const { c, boxes } of parts) for (const b of boxes) {
+            if (mineA(b.mesh) || mineB(b.mesh) || b.mesh.userData.underside) continue;
+            if (!inBox(b, p)) continue;
+            const k = c.id;
+            if (!through.has(k)) through.set(k, { name: nameOf(c), box: new THREE.Box3() });
+            through.get(k).box.expandByPoint(p);
+          }
+        }
+      });
+      const kind = g.wires[0].kind;
+      const r = { cable: g.name, longueur: `${r1(len / 10)} cm` };
+      if (plugs) {
+        const std = DUPONT_CM.find((cm) => cm * 10 >= len * 1.05);
+        const what = plugs === 2 ? 'Dupont F-F' : 'câble à une fiche Dupont';
+        r.acheter = std ? `${what} ${std} cm (${r1(std - len / 10)} cm de trop à ranger)` : 'plus de 30 cm : à rallonger';
+      } else r.couper = `${Math.ceil(len / 10 + 1)} cm de fil (1 cm de marge)`;
+      r.degagement = endsInfo.filter(Boolean).map((e) => `${e.side} : ${e.free >= 60 ? '60+' : e.free} / ${e.need} mm ${e.free >= e.need ? '✓' : `✗ (bute sur ${e.what || '?'})`}`);
+      const problems = [];
+      for (const e of endsInfo.filter(Boolean)) if (e.free < e.need) {
+        problems.push(`fiche côté ${e.side.toLowerCase()} : ${e.free} mm libres sur ${e.need}`);
+        marksTodo.push(['line', e, `${g.name} : ${e.free}/${e.need} mm`]);
+      }
+      for (const t of through.values()) {
+        problems.push(`passe dans ${t.name}`);
+        marksTodo.push(['box', t.box.expandByScalar(1.5), `${g.name} passe dans ${t.name}`]);
+      }
+      if (escapes) problems.push('aucun passage libre dans la coque');
+      r.ok = problems.length === 0;
+      if (problems.length) r.problemes = problems;
+      r.type = kind;
+      out.push(r);
+    }
+    if (show) {
+      const publish = ctx.live.publish;
+      ctx.live.publish = () => {};
+      try {
+        clearMarks('cable', { share: false });
+        for (const [t, a, text] of marksTodo) {
+          if (t === 'box') markBox(a, 0xff3b30, text, 'cable');
+          else measure(a.p.toArray(), a.p.clone().addScaledVector(a.d, a.need).toArray(), { label: text, color: 0xff3b30, kind: 'cable' });
+        }
+      } finally { ctx.live.publish = publish; }
+      shareMarks();
+    }
+    return out;
+  }
+
+  // the "Câbles" section of the design panel, refreshed after each change
+  let cableTimer = 0;
+  function refreshCables() {
+    clearTimeout(cableTimer);
+    cableTimer = setTimeout(() => {
+      route();
+      const el = $('cable-list');
+      if (!el || !el.offsetParent) return;
+      const esc = (t) => String(t).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+      el.innerHTML = cables().map((c) => `<li class="${c.ok ? 'ok' : ''}"><b>${esc(c.cable)}</b> <span class="mono">${c.longueur}</span>
+        <small>${esc(c.acheter || c.couper)}</small>${(c.problemes || []).map((p) => `<small class="bad">${esc(p)}</small>`).join('')}</li>`).join('');
+    }, 250);
+  }
+  $('cable-show')?.addEventListener('click', (e) => {
+    const on = e.currentTarget.classList.toggle('on');
+    if (on) cables({ show: true }); else clearMarks('cable');
+  });
+
+  // ---------------------------------------------------------------- perfboard
+  // read or change the perfboard: size in holes, mounts, standoffs
+  function board(opts) {
+    if (opts) ctx.changeLayout((l) => {
+      for (const k of ['cols', 'rows', 'espMount', 'screenConn', 'sensorConn']) if (opts[k] !== undefined) l[k] = opts[k];
+      if (opts.standoff) l.standoff = { len: 6, side: 'under', ...(l.standoff || {}), ...opts.standoff };
+    });
+    const l = ctx.getLayout(), r = ctx.boardReport();
+    return {
+      cols: l.cols, rows: l.rows, size: `${r1(r.w)} × ${r1(r.d)} mm`, espMount: l.espMount, screenConn: l.screenConn, sensorConn: l.sensorConn,
+      standoff: l.standoff || { len: 6, side: 'under' },
+      blocks: Object.fromEntries(Object.entries(l.blocks).map(([k, v]) => [k, { at: v, size: [ctx.P.BLOCKS[k].w, ctx.P.BLOCKS[k].h] }])),
+      warnings: r.warnings,
+    };
+  }
+  // move a block on the board, in holes: block('sensor', [25, 6])
+  function block(id, at) {
+    if (!ctx.getLayout().blocks[id]) throw new Error(`bloc inconnu : ${id} (${Object.keys(ctx.getLayout().blocks).join(', ')})`);
+    ctx.changeLayout((l) => { l.blocks[id] = [...at]; });
+    return { warnings: ctx.boardReport().warnings, cables: cables().filter((c) => !c.ok) };
   }
 
   // ---------------------------------------------------------------- camera
@@ -376,7 +661,7 @@ export function installAgent(ctx) {
 
   const ink = {
     state, describe: (id) => describe(root(id)), set, move, turn, drop,
-    shape, remove, clearShapes, collisions, fits, measure, markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
+    shape, remove, clearShapes, collisions, fits, measure, cables, refreshCables, board, block, route, markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
     clearMarks: () => clearMarks(), view, clean, say, showBanner, setMarks, section,
     select: (id) => ctx.select(id), mode: (m) => ctx.setMode(m), wires: (on) => ctx.setShowWires(on),
     config: (name) => ctx.getConfig(name),
@@ -402,6 +687,9 @@ export function installAgent(ctx) {
   remove(id) · clearShapes()
   collisions({margin, shapes})    pièces qui rentrent les unes dans les autres (zones en rouge)
   fits(idVolume, {wall})          chaque pièce tient-elle dans le volume (paroi : celle du volume) ?
+  cables({show})                  longueur de chaque câble, Dupont à acheter, place devant les fiches, trajet
+  board({cols, rows, espMount, screenConn, sensorConn, standoff:{len, side:'under'|'over'}})   la carte
+  block(id, [col, ligne])         déplacer un bloc sur la carte (esp, screen, sensor, divider, power, button)
   section('x'|'y'|'z', mm, {keep:'-'|'+'})   vue en coupe · section(null) pour arrêter
   measure([x,y,z],[x,y,z], {label}) · markBox(min, max, texte) · clearMarks()
   view('iso'|'iso2'|'front'|'back'|'left'|'right'|'top'|[x,y,z], {ids})

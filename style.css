@@ -125,6 +125,14 @@ button:disabled:hover { background: rgba(255, 255, 255, 0.06); }
 .warnings { list-style: none; margin: 10px 0 0; padding: 0; }
 .warnings li { background: rgba(255, 59, 48, 0.14); border-left: 3px solid #ff3b30; padding: 6px 9px; border-radius: 6px; margin: 4px 0; font-size: 12px; }
 .warnings li.ok { background: rgba(76, 195, 138, 0.14); border-color: var(--ok); }
+.cable-list { list-style: none; margin: 6px 0 8px; padding: 0; }
+.cable-list li { border-left: 3px solid #ff3b30; background: rgba(255, 59, 48, 0.1); padding: 5px 8px; border-radius: 6px; margin: 4px 0; font-size: 12px; }
+.cable-list li.ok { border-color: var(--ok); background: rgba(76, 195, 138, 0.1); }
+.cable-list li .mono { float: right; opacity: .8; }
+.cable-list small { display: block; opacity: .75; margin-top: 2px; }
+.cable-list small.bad { color: #ff8a80; opacity: 1; }
+#cable-show.on { background: #ff3b30; color: #fff; }
+p.small { font-size: 11.5px; margin: 0 0 4px; }
 #design-content .tip { background: rgba(255, 200, 87, 0.1); border-left: 3px solid #ffc857; padding: 8px 10px; border-radius: 6px; font-size: 12px; }
 .label.dim { background: #ffc857; color: #1b1b1b; border-color: #ffc857; font-weight: 700; pointer-events: none; }
 
