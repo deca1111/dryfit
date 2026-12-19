@@ -79,58 +79,155 @@ export function textPlane(lines, w, h, { size = 1.6, color = '#ffffff', weight =
 }
 
 // =====================================================================
-// Perfboard (the home-made motherboard) + ESP32-C3 sitting on it
+// Perfboard (the home-made motherboard), built from a layout: the board
+// size in holes, the hole each block sits on, and how things are mounted.
 // =====================================================================
-export const BOARD = { w: 70, d: 50, t: 1.6, cols: 27, rows: 19, lift: 6 };
-const hx = (i) => -((BOARD.cols - 1) * PITCH) / 2 + i * PITCH;
-const hz = (j) => -((BOARD.rows - 1) * PITCH) / 2 + j * PITCH;
+export const BOARD_T = 1.6;
+export const BOARD_LIFT = 6;
 
-// ESP32-C3 Super Mini pin rows as they land on the perfboard.
-export const ESP_FRONT = ['5V', 'GND', '3V3', 'GPIO4', 'GPIO3', 'GPIO2', 'GPIO1', 'GPIO0']; // row j=10
-export const ESP_BACK = ['GPIO5', 'GPIO6', 'GPIO7', 'GPIO8', 'GPIO9', 'GPIO10', 'GPIO20', 'GPIO21']; // row j=4
-function espHole(name) {
-  let k = ESP_FRONT.indexOf(name);
-  if (k >= 0) return [2 + k, 10];
-  k = ESP_BACK.indexOf(name);
-  return [2 + k, 4];
+// Footprint of each block, in holes (w along X, h along Z).
+export const BLOCKS = {
+  esp: { w: 8, h: 7, name: 'L’ESP32-C3' },
+  screen: { w: 8, h: 1, name: 'Le connecteur de l’écran' },
+  sensor: { w: 1, h: 4, name: 'Le connecteur du capteur' },
+  divider: { w: 8, h: 3, name: 'Le pont diviseur' },
+  power: { w: 1, h: 3, name: 'Les pastilles d’alimentation' },
+  button: { w: 1, h: 3, name: 'Les pastilles du bouton' },
+};
+
+export const PROTO_LAYOUT = {
+  cols: 27, rows: 19, espMount: 'socket', screenConn: 'dupont', sensorConn: 'dupont',
+  blocks: { esp: [2, 4], screen: [10, 1], sensor: [25, 6], divider: [11, 13], power: [0, 16], button: [24, 16] },
+};
+export const COMPACT_LAYOUT = {
+  cols: 18, rows: 11, espMount: 'solder', screenConn: 'angle', sensorConn: 'solder',
+  blocks: { esp: [0, 2], screen: [9, 0], sensor: [17, 3], divider: [9, 4], power: [9, 8], button: [12, 8] },
+};
+export const cloneLayout = (l) => JSON.parse(JSON.stringify(l));
+
+export function boardSize(l) {
+  return { w: (l.cols - 1) * PITCH + 4, d: (l.rows - 1) * PITCH + 4 };
+}
+function grid(l) {
+  const x0 = -((l.cols - 1) * PITCH) / 2, z0 = -((l.rows - 1) * PITCH) / 2;
+  return { x: (i) => x0 + i * PITCH, z: (j) => z0 + j * PITCH, x0, z0 };
+}
+export function holeAt(l, x, z) {
+  const G = grid(l);
+  return [Math.round((x - G.x0) / PITCH), Math.round((z - G.z0) / PITCH)];
 }
 
-function boardTexture() {
+// ESP32-C3 Super Mini pin rows, USB toward -X.
+export const ESP_BACK = ['GPIO5', 'GPIO6', 'GPIO7', 'GPIO8', 'GPIO9', 'GPIO10', 'GPIO20', 'GPIO21'];
+export const ESP_FRONT = ['5V', 'GND', '3V3', 'GPIO4', 'GPIO3', 'GPIO2', 'GPIO1', 'GPIO0'];
+const SCREEN_PINS = ['BUSY', 'RES', 'D/C', 'CS', 'SCL', 'SDA', 'GND', 'VCC'];
+const SENSOR_PINS = ['SCL', 'GND', 'SDA', 'VDD'];
+
+// Every named pin on the board → its hole [i, j].
+function pinHoles(l) {
+  const b = l.blocks, H = {};
+  ESP_BACK.forEach((n, k) => (H['esp.' + n] = [b.esp[0] + k, b.esp[1]]));
+  ESP_FRONT.forEach((n, k) => (H['esp.' + n] = [b.esp[0] + k, b.esp[1] + 6]));
+  SCREEN_PINS.forEach((n, k) => (H['screen.' + n] = [b.screen[0] + k, b.screen[1]]));
+  SENSOR_PINS.forEach((n, k) => (H['sensor.' + n] = [b.sensor[0], b.sensor[1] + k]));
+  const [di, dj] = b.divider;
+  Object.assign(H, {
+    'div.top': [di, dj], 'div.mid': [di + 4, dj], 'div.r2': [di, dj + 2],
+    'div.r2b': [di + 4, dj + 2], 'div.c1': [di + 6, dj + 2], 'div.c2': [di + 7, dj + 2],
+  });
+  H['power.VIN'] = [...b.power];
+  H['power.GND'] = [b.power[0], b.power[1] + 2];
+  H['button.BTN'] = [...b.button];
+  H['button.GND'] = [b.button[0], b.button[1] + 2];
+  return H;
+}
+function pinLabel(key) {
+  const [blk, pin] = key.split('.');
+  return {
+    esp: `${pin} de l’ESP`, screen: `${pin} écran`, sensor: `${pin} capteur`,
+    div: { top: 'haut du pont', mid: 'milieu du pont', r2: 'bas de R2', r2b: 'R2', c1: 'condensateur', c2: 'condensateur' }[pin],
+    power: pin === 'VIN' ? 'BAT+' : 'GND alim', button: pin === 'BTN' ? 'bouton' : 'GND bouton',
+  }[blk];
+}
+
+// What must be tied together under the board.
+const NETS = [
+  { net: 'gnd', name: 'Masse', pins: ['power.GND', 'esp.GND', 'screen.GND', 'sensor.GND', 'div.r2', 'div.c2', 'button.GND'] },
+  { net: 'v33', name: '3,3 V', pins: ['esp.3V3', 'screen.VCC', 'sensor.VDD'] },
+  { net: 'vin', name: 'Batterie', pins: ['power.VIN', 'esp.5V', 'div.top'] },
+  { net: 'adc', name: 'Mesure batterie', pins: ['div.mid', 'div.r2b', 'div.c1', 'esp.GPIO0'] },
+  { net: 'spi', name: 'BUSY', pins: ['screen.BUSY', 'esp.GPIO10'] },
+  { net: 'spi', name: 'RES', pins: ['screen.RES', 'esp.GPIO3'] },
+  { net: 'spi', name: 'D/C', pins: ['screen.D/C', 'esp.GPIO1'] },
+  { net: 'spi', name: 'CS', pins: ['screen.CS', 'esp.GPIO7'] },
+  { net: 'spi', name: 'Horloge SPI', pins: ['screen.SCL', 'esp.GPIO4'] },
+  { net: 'spi', name: 'Données SPI', pins: ['screen.SDA', 'esp.GPIO6'] },
+  { net: 'i2c', name: 'SCL I²C', pins: ['sensor.SCL', 'esp.GPIO21'] },
+  { net: 'i2c', name: 'SDA I²C', pins: ['sensor.SDA', 'esp.GPIO20'] },
+  { net: 'btn', name: 'Réveil', pins: ['button.BTN', 'esp.GPIO5'] },
+];
+export const NET_COLOR = {
+  gnd: 0x2b2d31, v33: 0xe67e22, vin: 0xd62c1a, spi: 0x1fb5c4, i2c: 0x2ecc71, adc: 0xa66bd3, btn: 0x3d8bfd,
+};
+
+// Out-of-board and overlapping blocks.
+export function validate(l) {
+  const warnings = [], bad = new Set(), occ = new Map(), pairs = new Set();
+  for (const [id, [i, j]] of Object.entries(l.blocks)) {
+    const { w, h, name } = BLOCKS[id];
+    if (i < 0 || j < 0 || i + w > l.cols || j + h > l.rows) {
+      bad.add(id);
+      warnings.push(`${name} dépasse de la carte.`);
+    }
+    for (let a = i; a < i + w; a++) for (let b = j; b < j + h; b++) {
+      const k = `${a},${b}`, other = occ.get(k);
+      if (other && other !== id) { bad.add(id); bad.add(other); pairs.add([other, id].sort().join('|')); }
+      else occ.set(k, id);
+    }
+  }
+  for (const p of pairs) {
+    const [a, b] = p.split('|');
+    warnings.push(`${BLOCKS[a].name} chevauche ${BLOCKS[b].name.toLowerCase()}.`);
+  }
+  for (const [id, n, axis, type] of [['screen', 8, 'x', l.screenConn], ['sensor', 4, 'z', l.sensorConn]]) {
+    if (type === 'angle' && edgeOut(l, l.blocks[id], axis).gap > 0) {
+      warnings.push(`${BLOCKS[id].name} est coudé mais pas au bord : ses fiches passent au-dessus de la carte.`);
+    }
+  }
+  return { warnings, bad };
+}
+
+// For a right-angle header: which board edge (perpendicular to the row) is closest.
+function edgeOut(l, [i, j], axis) {
+  if (axis === 'x') {
+    const top = j, bottom = l.rows - 1 - j;
+    return top <= bottom ? { dx: 0, dz: -1, gap: top } : { dx: 0, dz: 1, gap: bottom };
+  }
+  const left = i, right = l.cols - 1 - i;
+  return left <= right ? { dx: -1, dz: 0, gap: left } : { dx: 1, dz: 0, gap: right };
+}
+
+function boardTexture(l, w, d, G) {
   const s = 16; // px per mm
   const c = document.createElement('canvas');
-  c.width = BOARD.w * s;
-  c.height = BOARD.d * s;
+  c.width = Math.round(w * s);
+  c.height = Math.round(d * s);
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#2d6a45';
   ctx.fillRect(0, 0, c.width, c.height);
-  // subtle fibre noise
-  for (let i = 0; i < 4000; i++) {
+  for (let k = 0; k < (w * d) / 1.2; k++) {
     ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`;
     ctx.fillRect(Math.random() * c.width, Math.random() * c.height, 3, 1);
   }
-  for (let i = 0; i < BOARD.cols; i++) {
-    for (let j = 0; j < BOARD.rows; j++) {
-      const x = (hx(i) + BOARD.w / 2) * s;
-      const y = (hz(j) + BOARD.d / 2) * s;
-      ctx.fillStyle = '#cfd3d0';
-      ctx.beginPath();
-      ctx.arc(x, y, 0.85 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#141414';
-      ctx.beginPath();
-      ctx.arc(x, y, 0.42 * s, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  // corner mounting holes
-  for (const [mx, my] of [[3, 3], [BOARD.w - 3, 3], [3, BOARD.d - 3], [BOARD.w - 3, BOARD.d - 3]]) {
-    ctx.fillStyle = '#d9c27a';
+  for (let i = 0; i < l.cols; i++) for (let j = 0; j < l.rows; j++) {
+    const x = (G.x(i) + w / 2) * s, y = (G.z(j) + d / 2) * s;
+    ctx.fillStyle = '#cfd3d0';
     ctx.beginPath();
-    ctx.arc(mx * s, my * s, 2.2 * s, 0, Math.PI * 2);
+    ctx.arc(x, y, 0.85 * s, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#111';
+    ctx.fillStyle = '#141414';
     ctx.beginPath();
-    ctx.arc(mx * s, my * s, 1.5 * s, 0, Math.PI * 2);
+    ctx.arc(x, y, 0.42 * s, 0, Math.PI * 2);
     ctx.fill();
   }
   const tex = new THREE.CanvasTexture(c);
@@ -142,30 +239,48 @@ function boardTexture() {
 function femaleHeader(n, cx, y0, cz) {
   const g = new THREE.Group();
   g.add(box(n * PITCH, 8.5, PITCH, MAT.plastic, cx, y0 + 4.25, cz));
-  for (let k = 0; k < n; k++) {
-    g.add(box(0.9, 0.05, 0.9, MAT.hole, cx + (k - (n - 1) / 2) * PITCH, y0 + 8.52, cz));
+  for (let k = 0; k < n; k++) g.add(box(0.9, 0.05, 0.9, MAT.hole, cx + (k - (n - 1) / 2) * PITCH, y0 + 8.52, cz));
+  return g;
+}
+
+// Header for an off-board cable: straight Dupont, right-angle, or wires soldered in.
+function connector(l, G, n, axis, origin, type, prefix, anchors, T) {
+  const g = new THREE.Group();
+  const holes = [...Array(n)].map((_, k) => (axis === 'x' ? [origin[0] + k, origin[1]] : [origin[0], origin[1] + k]));
+  const cx = G.x(axis === 'x' ? origin[0] + (n - 1) / 2 : origin[0]);
+  const cz = G.z(axis === 'x' ? origin[1] : origin[1] + (n - 1) / 2);
+  const along = axis === 'x' ? [n * PITCH, PITCH] : [PITCH, n * PITCH];
+  if (type === 'dupont') {
+    g.add(box(along[0], 2.5, along[1], MAT.plastic, cx, T + 1.25, cz));
+    holes.forEach(([i, j], k) => {
+      const top = T + 2.5 + 6, bottom = -2.5;
+      g.add(box(0.64, top - bottom, 0.64, MAT.gold, G.x(i), (top + bottom) / 2, G.z(j)));
+      anchors[prefix + k] = { ...A(G.x(i), T + 2.5, G.z(j), 0, 1, 0), housing: true };
+    });
+  } else if (type === 'angle') {
+    const o = edgeOut(l, origin, axis);
+    const py = T + 1.4;
+    const bw = axis === 'x' ? along[0] : 2.5, bd = axis === 'x' ? 2.5 : along[1];
+    g.add(box(bw, 2.54, bd, MAT.plastic, cx + o.dx * 1.6, T + 1.27, cz + o.dz * 1.6));
+    holes.forEach(([i, j], k) => {
+      const x = G.x(i), z = G.z(j);
+      g.add(box(0.64, py + 2.5, 0.64, MAT.gold, x, (py - 2.5) / 2, z));
+      const len = 8.8;
+      g.add(box(o.dx ? len : 0.64, 0.64, o.dz ? len : 0.64, MAT.gold, x + (o.dx * len) / 2, py, z + (o.dz * len) / 2));
+      anchors[prefix + k] = { ...A(x + o.dx * 2.9, py, z + o.dz * 2.9, o.dx, 0, o.dz), housing: true };
+    });
+  } else {
+    holes.forEach(([i, j], k) => {
+      g.add(solderBlob(G.x(i), T, G.z(j)));
+      anchors[prefix + k] = { ...A(G.x(i), T + 0.8, G.z(j), 0, 1, 0), housing: false };
+    });
   }
   return g;
 }
 
-function maleHeader(n, axis, cx, y0, cz) {
+function resistor(G, i1, i2, j, T) {
   const g = new THREE.Group();
-  const along = (k) => (k - (n - 1) / 2) * PITCH;
-  if (axis === 'x') g.add(box(n * PITCH, 2.5, PITCH, MAT.plastic, cx, y0 + 1.25, cz));
-  else g.add(box(PITCH, 2.5, n * PITCH, MAT.plastic, cx, y0 + 1.25, cz));
-  for (let k = 0; k < n; k++) {
-    const px = axis === 'x' ? cx + along(k) : cx;
-    const pz = axis === 'x' ? cz : cz + along(k);
-    // pin runs from under the board to 6 mm above the plastic
-    const bottom = -2.5, top = y0 + 2.5 + 6;
-    g.add(box(0.64, top - bottom, 0.64, MAT.gold, px, (top + bottom) / 2, pz));
-  }
-  return g;
-}
-
-function resistor(i1, i2, j, T) {
-  const g = new THREE.Group();
-  const x1 = hx(i1), x2 = hx(i2), z = hz(j);
+  const x1 = G.x(i1), x2 = G.x(i2), z = G.z(j);
   const cx = (x1 + x2) / 2, y = T + 1.6;
   const body = cyl(1.1, 6.2, MAT.resistor, cx, y, z, 20);
   body.rotation.z = Math.PI / 2;
@@ -177,8 +292,7 @@ function resistor(i1, i2, j, T) {
     g.add(band);
   });
   for (const [xa, xb] of [[x1, cx - 3.1], [cx + 3.1, x2]]) {
-    const len = Math.abs(xb - xa);
-    const lead = cyl(0.25, len, MAT.tin, (xa + xb) / 2, y, z, 8);
+    const lead = cyl(0.25, Math.abs(xb - xa), MAT.tin, (xa + xb) / 2, y, z, 8);
     lead.rotation.z = Math.PI / 2;
     g.add(lead);
   }
@@ -186,9 +300,9 @@ function resistor(i1, i2, j, T) {
   return g;
 }
 
-function ceramicCap(i1, i2, j, T) {
+function ceramicCap(G, i1, i2, j, T) {
   const g = new THREE.Group();
-  const x1 = hx(i1), x2 = hx(i2), z = hz(j);
+  const x1 = G.x(i1), x2 = G.x(i2), z = G.z(j);
   const disc = cyl(2.3, 1.3, MAT.capDisc, (x1 + x2) / 2, T + 4.8, z, 24);
   disc.rotation.x = Math.PI / 2;
   g.add(disc);
@@ -196,149 +310,186 @@ function ceramicCap(i1, i2, j, T) {
   return g;
 }
 
-function solderBlob(x, y, z, down = false) {
+function solderBlob(x, y, z, down = false, mat = MAT.tin) {
   const geo = new THREE.SphereGeometry(1.0, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  const m = mesh(geo, MAT.tin, x, y, z);
+  const m = mesh(geo, mat, x, y, z);
   if (down) m.rotation.x = Math.PI;
   return m;
 }
 
-// Under-board wiring, shown in "X-ray" mode. Bare tinned wire for the
-// rails, insulated jumpers (which may cross) for the signals.
-const NET_COLOR = {
-  gnd: 0x3a3d42, v33: 0xe67e22, vin: 0xd62c1a, spi: 0x1fb5c4,
-  i2c: 0x2ecc71, adc: 0xa66bd3, btn: 0x3d8bfd,
-};
-export const UNDERSIDE = [
-  // bare rails and short straps
-  { a: [0, 18], b: [26, 18], net: 'gnd', bare: true, name: 'Rail de masse (GND)' },
-  { a: [4, 12], b: [25, 12], net: 'v33', bare: true, name: 'Rail 3,3 V' },
-  { a: espHole('GND'), b: [3, 18], net: 'gnd', bare: true, name: 'GND de l’ESP → rail' },
-  { a: espHole('3V3'), b: [4, 12], net: 'v33', bare: true, name: '3V3 de l’ESP → rail' },
-  { a: [25, 9], b: [25, 12], net: 'v33', bare: true, name: 'VDD capteur → rail 3,3 V' },
-  { a: [15, 13], b: [15, 15], net: 'adc', bare: true, name: 'Point milieu du pont diviseur' },
-  { a: [15, 15], b: [17, 15], net: 'adc', bare: true, name: 'Condensateur ↔ point milieu' },
-  { a: [11, 15], b: [11, 18], net: 'gnd', bare: true, name: 'R2 → masse' },
-  { a: [18, 15], b: [18, 18], net: 'gnd', bare: true, name: 'Condensateur → masse' },
-  // insulated jumpers: screen header (j=1, i=10..17) → ESP
-  { a: [10, 1], b: espHole('GPIO10'), net: 'spi', name: 'BUSY → GPIO10' },
-  { a: [11, 1], b: espHole('GPIO3'), net: 'spi', name: 'RES → GPIO3' },
-  { a: [12, 1], b: espHole('GPIO1'), net: 'spi', name: 'D/C → GPIO1' },
-  { a: [13, 1], b: espHole('GPIO7'), net: 'spi', name: 'CS → GPIO7' },
-  { a: [14, 1], b: espHole('GPIO4'), net: 'spi', name: 'SCL (horloge SPI) → GPIO4' },
-  { a: [15, 1], b: espHole('GPIO6'), net: 'spi', name: 'SDA (données SPI) → GPIO6' },
-  { a: [16, 1], b: [16, 18], net: 'gnd', name: 'GND écran → rail' },
-  { a: [17, 1], b: [17, 12], net: 'v33', name: 'VCC écran → rail 3,3 V' },
-  // sensor header (i=25, j=6..9)
-  { a: [25, 6], b: espHole('GPIO21'), net: 'i2c', name: 'SCL capteur → GPIO21' },
-  { a: [25, 8], b: espHole('GPIO20'), net: 'i2c', name: 'SDA capteur → GPIO20' },
-  { a: [25, 7], b: [26, 18], net: 'gnd', name: 'GND capteur → rail' },
-  // power in, divider, button
-  { a: [0, 16], b: espHole('5V'), net: 'vin', name: 'Batterie (après interrupteur) → 5V de l’ESP' },
-  { a: [0, 16], b: [11, 13], net: 'vin', name: 'Batterie → haut du pont diviseur' },
-  { a: [15, 13], b: espHole('GPIO0'), net: 'adc', name: 'Point milieu → GPIO0 (mesure batterie)' },
-  { a: [24, 16], b: espHole('GPIO5'), net: 'btn', name: 'Bouton → GPIO5 (réveil)' },
-];
-
-function buildUnderside() {
+// Under-board wiring, computed from the nets: each net is chained from
+// pin to nearest pin. Short straight runs that cross no other pin use bare
+// tinned wire, the rest insulated jumpers in the net colour.
+function buildUnderside(l, G) {
   const g = new THREE.Group();
-  const holes = new Set();
-  UNDERSIDE.forEach((l, idx) => {
-    const a = new THREE.Vector3(hx(l.a[0]), 0, hz(l.a[1]));
-    const b = new THREE.Vector3(hx(l.b[0]), 0, hz(l.b[1]));
-    holes.add(l.a.join(',')).add(l.b.join(','));
-    let m;
-    if (l.bare) {
-      a.y = b.y = -0.45;
-      const curve = new THREE.LineCurve3(a, b);
-      m = mesh(new THREE.TubeGeometry(curve, 2, 0.3, 8, false), MAT.tin);
-    } else {
-      const depth = -1.8 - (idx % 4) * 0.55;
-      const mid = a.clone().lerp(b, 0.5);
-      mid.y = depth;
-      const pts = [
-        a.clone().setY(0),
-        a.clone().setY(-1.0),
-        a.clone().lerp(b, 0.2).setY(depth * 0.9),
-        mid,
-        a.clone().lerp(b, 0.8).setY(depth * 0.9),
-        b.clone().setY(-1.0),
-        b.clone().setY(0),
-      ];
-      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-      m = mesh(new THREE.TubeGeometry(curve, 48, 0.42, 8, false), std(NET_COLOR[l.net], { roughness: 0.45 }));
+  const H = pinHoles(l);
+  const owner = new Map();
+  NETS.forEach((n, idx) => n.pins.forEach((p) => owner.set(H[p].join(','), n.net + idx)));
+  const tin = std(0xc9cdd1, { metalness: 0.9, roughness: 0.3 });
+  const mats = [tin];
+  const netMat = {};
+  for (const [k, c] of Object.entries(NET_COLOR)) { netMat[k] = std(c, { roughness: 0.45 }); mats.push(netMat[k]); }
+  let length = 0, idx = 0;
+  const used = new Set();
+
+  NETS.forEach((n, ni) => {
+    const left = [...n.pins];
+    const chain = [left.shift()];
+    while (left.length) {
+      const last = H[chain[chain.length - 1]];
+      let best = 0, bd = Infinity;
+      left.forEach((p, k) => {
+        const d = Math.abs(H[p][0] - last[0]) + Math.abs(H[p][1] - last[1]);
+        if (d < bd) { bd = d; best = k; }
+      });
+      chain.push(left.splice(best, 1)[0]);
     }
-    m.userData.underside = l.name;
-    g.add(m);
+    for (let k = 1; k < chain.length; k++) {
+      const pa = chain[k - 1], pb = chain[k];
+      const ha = H[pa], hb = H[pb];
+      if (ha[0] === hb[0] && ha[1] === hb[1]) continue;
+      used.add(ha.join(',')).add(hb.join(','));
+      const a = new THREE.Vector3(G.x(ha[0]), 0, G.z(ha[1]));
+      const b = new THREE.Vector3(G.x(hb[0]), 0, G.z(hb[1]));
+      const straight = ha[0] === hb[0] || ha[1] === hb[1];
+      const span = Math.abs(ha[0] - hb[0]) + Math.abs(ha[1] - hb[1]);
+      let clear = straight && span <= 4;
+      if (clear) {
+        const si = Math.sign(hb[0] - ha[0]), sj = Math.sign(hb[1] - ha[1]);
+        for (let s = 1; s < span; s++) {
+          const o = owner.get(`${ha[0] + si * s},${ha[1] + sj * s}`);
+          if (o && o !== n.net + ni) clear = false;
+        }
+      }
+      let m;
+      if (clear) {
+        a.y = b.y = -0.45;
+        m = mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 2, 0.3, 8, false), tin);
+        length += a.distanceTo(b);
+      } else {
+        const depth = -1.6 - (idx++ % 4) * 0.55;
+        const pts = [
+          a.clone().setY(0), a.clone().setY(-1.0), a.clone().lerp(b, 0.2).setY(depth * 0.9),
+          a.clone().lerp(b, 0.5).setY(depth), a.clone().lerp(b, 0.8).setY(depth * 0.9),
+          b.clone().setY(-1.0), b.clone().setY(0),
+        ];
+        const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+        m = mesh(new THREE.TubeGeometry(curve, 48, 0.42, 8, false), netMat[n.net]);
+        length += curve.getLength();
+      }
+      m.userData.underside = `${n.name} : ${pinLabel(pa)} ↔ ${pinLabel(pb)}`;
+      m.userData.net = n.net;
+      m.userData.bare = clear;
+      g.add(m);
+    }
   });
-  for (const h of holes) {
+  for (const h of used) {
     const [i, j] = h.split(',').map(Number);
-    g.add(solderBlob(hx(i), -0.05, hz(j), true));
+    g.add(solderBlob(G.x(i), -0.05, G.z(j), true, tin));
   }
-  return g;
+  const setXray = (on) => {
+    mats.forEach((m) => { m.depthTest = !on; m.needsUpdate = true; });
+    g.traverse((o) => { if (o.isMesh) o.renderOrder = on ? 10 : 0; });
+  };
+  return { group: g, length, setXray };
 }
 
-export function buildBoard() {
+export function buildBoard(l) {
   const g = new THREE.Group();
-  g.position.y = BOARD.lift;
-  const T = BOARD.t;
-  const tex = boardTexture();
+  g.position.y = BOARD_LIFT;
+  const T = BOARD_T;
+  const { w, d } = boardSize(l);
+  const G = grid(l);
+  const tex = boardTexture(l, w, d, G);
   const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 });
   const bottom = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
   const side = std(0x24563a, { roughness: 0.6 });
-  const mats = [side, side, top, bottom, side, side];
-  g.add(mesh(new THREE.BoxGeometry(BOARD.w, T, BOARD.d), mats, 0, T / 2, 0));
-
-  // brass standoffs so there is room for the wiring underneath
+  g.add(mesh(new THREE.BoxGeometry(w, T, d), [side, side, top, bottom, side, side], 0, T / 2, 0));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    g.add(mesh(new THREE.CylinderGeometry(1.9, 1.9, BOARD.lift, 6), MAT.brass,
-      sx * (BOARD.w / 2 - 3), -BOARD.lift / 2, sz * (BOARD.d / 2 - 3)));
+    g.add(mesh(new THREE.CylinderGeometry(1.9, 1.9, BOARD_LIFT, 6), MAT.brass, sx * (w / 2 - 2), -BOARD_LIFT / 2, sz * (d / 2 - 2)));
   }
 
-  // ESP32-C3 on two 1x8 female headers
-  for (const j of [4, 10]) g.add(femaleHeader(8, hx(5.5), T, hz(j)));
+  const report = validate(l);
+  const blocks = {};
+  const mk = (id) => { const bg = new THREE.Group(); g.add(bg); blocks[id] = bg; return bg; };
+  const anchors = {};
+  const b = l.blocks;
+
+  // ESP32-C3: on female headers (removable) or soldered on its pins (lower)
+  const eb = mk('esp');
+  const espH = l.espMount === 'socket' ? 8.5 : 2.5;
+  for (const j of [b.esp[1], b.esp[1] + 6]) {
+    eb.add(l.espMount === 'socket'
+      ? femaleHeader(8, G.x(b.esp[0] + 3.5), T, G.z(j))
+      : box(8 * PITCH, 2.5, PITCH, MAT.plastic, G.x(b.esp[0] + 3.5), T + 1.25, G.z(j)));
+  }
   const esp = buildEsp();
-  esp.group.position.set(hx(5.5) - 1.2, T + 8.5, hz(7));
-  g.add(esp.group);
+  esp.group.position.set(G.x(b.esp[0] + 3.5) - 1.2, T + espH, G.z(b.esp[1] + 3));
+  eb.add(esp.group);
 
-  // connectors for the screen ribbon and the sensor wires
-  g.add(maleHeader(8, 'x', hx(13.5), T, hz(1)));
-  g.add(maleHeader(4, 'z', hx(25), T, hz(7.5)));
+  mk('screen').add(connector(l, G, 8, 'x', b.screen, l.screenConn, 'scr', anchors, T));
+  mk('sensor').add(connector(l, G, 4, 'z', b.sensor, l.sensorConn, 'sen', anchors, T));
 
-  // battery-voltage divider: 2 x 1 MΩ + 100 nF
-  const divider = new THREE.Group();
-  divider.add(resistor(11, 15, 13, T), resistor(11, 15, 15, T), ceramicCap(17, 18, 15, T));
-  g.add(divider);
+  const divider = mk('divider');
+  const [di, dj] = b.divider;
+  divider.add(resistor(G, di, di + 4, dj, T), resistor(G, di, di + 4, dj + 2, T), ceramicCap(G, di + 6, di + 7, dj + 2, T));
 
-  for (const [i, j] of [[0, 16], [0, 18], [24, 16], [24, 18]]) g.add(solderBlob(hx(i), T, hz(j)));
+  for (const [id, names] of [['power', ['vin', 'gnd']], ['button', ['btn', 'btngnd']]]) {
+    const pb = mk(id);
+    const [i, j] = b[id];
+    names.forEach((n, k) => {
+      pb.add(solderBlob(G.x(i), T, G.z(j + 2 * k)));
+      anchors[n] = A(G.x(i), T + 0.8, G.z(j + 2 * k), 0, 1, 0);
+    });
+  }
 
-  // silkscreen-ish labels drawn on the board
-  const lab = (txt, x, z, w = 12, size = 1.5) => {
-    const t = textPlane([txt], w, 3, { size, color: '#f4f1e6' });
-    t.position.set(x, T + 0.02, z);
+  // a few silkscreen labels, only where they fit on the board
+  const lab = (txt, ci, cj, wHoles, size = 1.4, rot = 0) => {
+    const half = wHoles / 2;
+    const fits = rot ? cj - half >= -0.5 && cj + half <= l.rows - 0.5 && ci >= 0 && ci <= l.cols - 1
+      : ci - half >= -0.5 && ci + half <= l.cols - 0.5 && cj >= 0 && cj <= l.rows - 1;
+    if (!fits) return;
+    const t = textPlane([txt], wHoles * PITCH, 2.6, { size, color: '#f4f1e6' });
+    t.position.set(G.x(ci), T + 0.02, G.z(cj));
+    if (rot) t.rotation.z = rot;
     g.add(t);
   };
-  lab('ÉCRAN', hx(13.5), hz(-0.1) + 0.2, 14);
-  lab('CAPTEUR', hx(23), hz(4.6), 14);
-  lab('BAT+', hx(2), hz(16), 8, 1.3);
-  lab('GND', hx(2), hz(18), 8, 1.3);
-  lab('BTN', hx(22), hz(16), 8, 1.3);
-  lab('GND', hx(22), hz(18), 8, 1.3);
-  lab('2×1 MΩ + 100 nF', hx(14), hz(16.6), 22, 1.3);
+  for (const [id, a, c] of [['power', 'BAT+', 'GND'], ['button', 'BTN', 'GND']]) {
+    const [i, j] = b[id];
+    const ci = i + 2.2 < l.cols - 1 ? i + 2 : i - 2;
+    lab(a, ci, j, 3.2, 1.2);
+    lab(c, ci, j + 2, 3.2, 1.2);
+  }
+  if (b.screen[1] >= 1 && l.screenConn !== 'angle') lab('ÉCRAN', b.screen[0] + 3.5, b.screen[1] - 0.95, 5);
+  if (b.sensor[0] >= 1) lab('CAPTEUR', b.sensor[0] - 1, b.sensor[1] + 1.5, 6, 1.3, Math.PI / 2);
+  lab('2×1 MΩ + 100 nF', b.divider[0] + 3.5, b.divider[1] + 3.3, 8, 1.2);
 
-  const xray = buildUnderside();
-  xray.visible = false;
-  g.add(xray);
+  // red overlay on blocks that stick out or overlap
+  const badMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.45, depthWrite: false });
+  for (const id of report.bad) {
+    const { w: bw, h: bh } = BLOCKS[id];
+    const [i, j] = b[id];
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(bw * PITCH, bh * PITCH), badMat);
+    o.rotation.x = -Math.PI / 2;
+    o.position.set(G.x(i + (bw - 1) / 2), T + 0.08, G.z(j + (bh - 1) / 2));
+    o.renderOrder = 5;
+    g.add(o);
+  }
 
-  const anchors = {};
-  for (let k = 0; k < 8; k++) anchors['scr' + k] = A(hx(10 + k), T + 2.5, hz(1), 0, 1, 0);
-  for (let k = 0; k < 4; k++) anchors['sen' + k] = A(hx(25), T + 2.5, hz(6 + k), 0, 1, 0);
-  anchors.vin = A(hx(0), T + 0.8, hz(16), 0, 1, 0);
-  anchors.gnd = A(hx(0), T + 0.8, hz(18), 0, 1, 0);
-  anchors.btn = A(hx(24), T + 0.8, hz(16), 0, 1, 0);
-  anchors.btngnd = A(hx(24), T + 0.8, hz(18), 0, 1, 0);
+  const under = buildUnderside(l, G);
+  g.add(under.group);
 
-  return { group: g, anchors, esp, divider, xray, boardMats: [top, bottom, side] };
+  for (const [id, bg] of Object.entries(blocks)) bg.traverse((o) => { if (o.isMesh) o.userData.blockId = id; });
+
+  const boardMats = [top, bottom, side];
+  const setXray = (on) => {
+    boardMats.forEach((m) => { m.transparent = on; m.opacity = on ? 0.22 : 1; m.depthWrite = !on; m.needsUpdate = true; });
+    under.setXray(on);
+  };
+  return {
+    group: g, anchors, esp, divider, blocks, xray: under.group, setXray,
+    report: { ...report, wireLen: under.length, w, d },
+  };
 }
 
 // =====================================================================
@@ -398,7 +549,7 @@ export function buildScreen(epTexture) {
   const cz = D / 2 - 4.5;
   g.add(box(11.5, 3, 4.5, MAT.beige, 0, H0 - 1.5, cz));
   const anchors = {};
-  for (let k = 0; k < 8; k++) anchors['c' + k] = A((k - 3.5) * 1.25, H0 - 1.6, cz + 2.25, 0, 0, 1);
+  for (let k = 0; k < 8; k++) anchors['c' + k] = { ...A((k - 3.5) * 1.25, H0 - 1.6, cz + 2.25, 0, 0, 1), housing: false };
   return { group: g, anchors };
 }
 
