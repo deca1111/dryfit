@@ -177,9 +177,10 @@ export function installAgent(ctx) {
     return hits;
   }
   // Does every part fit inside a shape? Checks the corners of each mesh box.
-  function fits(shapeId, { ids, wall = 0 } = {}) {
+  function fits(shapeId, { ids, wall } = {}) {
     const s = comps[shapeId];
     if (!s?.shape) throw new Error(`${shapeId} n’est pas un volume`);
+    wall ??= s.shape.wall || 0;
     s.group.updateMatrixWorld(true);
     const inv = s.group.matrixWorld.clone().invert();
     const { x, y, z } = s.shape.dims;
@@ -321,9 +322,40 @@ export function installAgent(ctx) {
   // hide the panels for clean screenshots (labels stay unless asked)
   function clean(on = true, { labels = true } = {}) {
     document.body.classList.toggle('ink-clean', on);
+    if (comps.mug) comps.mug.group.visible = !on;
     ctx.setLabels(on ? labels : true);
     ctx.frameView();
   }
+
+  // ---------------------------------------------------------------- section view
+  // Cut the parts, wires and volumes along a plane to see how they stack inside.
+  // axis 'x' | 'y' | 'z', keep the side below `at` (or above with keep: '+'); section(null) to stop.
+  let cut = null;
+  function section(axis, at = 0, { keep = '-' } = {}) {
+    for (const m of cutMats) m.clippingPlanes = null, m.needsUpdate = true;
+    cutMats.clear();
+    if (!axis) { cut = null; return; }
+    const n = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[axis];
+    const sgn = keep === '+' ? 1 : -1;
+    cut = new THREE.Plane(new THREE.Vector3(...n).multiplyScalar(sgn), -sgn * at);
+    ctx.renderer.localClippingEnabled = true;
+    applyCut();
+  }
+  const cutMats = new Set();
+  function applyCut() {
+    if (!cut) return;
+    const objs = [...Object.values(comps).map((c) => c.group), ...ctx.wireMeshes(), marks];
+    for (const o of objs) o.traverse((m) => {
+      if (!m.material || m.isCSS2DObject) return;
+      for (const mt of [].concat(m.material)) {
+        if (cutMats.has(mt)) continue;
+        mt.clippingPlanes = [cut];
+        mt.needsUpdate = true;
+        cutMats.add(mt);
+      }
+    });
+  }
+  setInterval(applyCut, 500); // wires and rebuilt parts get fresh materials
 
   // ---------------------------------------------------------------- banner
   let sayTimer = 0;
@@ -345,9 +377,19 @@ export function installAgent(ctx) {
   const ink = {
     state, describe: (id) => describe(root(id)), set, move, turn, drop,
     shape, remove, clearShapes, collisions, fits, measure, markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
-    clearMarks: () => clearMarks(), view, clean, say, showBanner, setMarks,
+    clearMarks: () => clearMarks(), view, clean, say, showBanner, setMarks, section,
     select: (id) => ctx.select(id), mode: (m) => ctx.setMode(m), wires: (on) => ctx.setShowWires(on),
-    config: (name) => ctx.getConfig(name), load: (cfg) => ctx.applyConfig(cfg), undo: ctx.undo, redo: ctx.redo,
+    config: (name) => ctx.getConfig(name),
+    // run a design script from the site (e.g. 'designs/pupitre.js') with `ink` and `args` in scope
+    async run(path, args = {}) {
+      const code = await (await fetch(path, { cache: 'no-store' })).text();
+      return new Function('ink', 'args', `return (async () => {\n${code}\n})()`)(ink, args);
+    },
+    // save the current scene as sim/configs/<name>.json (needs serve.py)
+    async save(name) {
+      const r = await fetch('api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: ctx.getConfig(name) }) });
+      return r.ok ? (await r.json()).file : `erreur ${r.status}`;
+    }, load: (cfg) => ctx.applyConfig(cfg), undo: ctx.undo, redo: ctx.redo,
     three: { THREE, scene, camera, controls, comps },
     help() {
       return `ink — piloter le simulateur (unités : mm et degrés)
@@ -356,13 +398,17 @@ export function installAgent(ctx) {
   drop(id, y|idDessous)           poser une pièce sur le tapis ou sur une autre
   shape({type, dims:[x,y,z], p, r, name, color, opacity, radius, profile})
         type : box | rbox | cylinder | extrude (profile = silhouette [[x,y],…] extrudée sur z)
+        wall : épaisseur de paroi en mm (affiche l'intérieur utile de la coque)
   remove(id) · clearShapes()
   collisions({margin, shapes})    pièces qui rentrent les unes dans les autres (zones en rouge)
-  fits(idVolume, {wall})          chaque pièce tient-elle dans le volume (épaisseur de paroi) ?
+  fits(idVolume, {wall})          chaque pièce tient-elle dans le volume (paroi : celle du volume) ?
+  section('x'|'y'|'z', mm, {keep:'-'|'+'})   vue en coupe · section(null) pour arrêter
   measure([x,y,z],[x,y,z], {label}) · markBox(min, max, texte) · clearMarks()
   view('iso'|'iso2'|'front'|'back'|'left'|'right'|'top'|[x,y,z], {ids})
   clean(true|false) · say('texte') · select(id) · mode('design') · wires(false)
-  config() · load(cfg) · undo() · redo()`;
+  config() · load(cfg) · undo() · redo()
+  run('designs/pupitre.js', {D: 42})   lancer un script de conception paramétré
+  save('Nom')                     enregistrer la scène dans sim/configs`;
     },
   };
   return ink;

@@ -1204,6 +1204,7 @@ function shapeEditor(id) {
     <div class="row"><span>Forme</span>
       <select data-field="type">${Object.entries(SHAPE_TYPES).map(([k, v]) => `<option value="${k}" ${k === d.type ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="nums">${cyl ? num('x', 'Diamètre') + num('y', 'Hauteur') : num('x', 'Largeur (X)') + num('z', 'Profondeur (Z)') + num('y', 'Hauteur (Y)')}
+      <label class="num"><span>Paroi (0 = plein)</span><input type="number" min="0" max="20" step="0.5" data-field="wall" value="${d.wall ?? 0}"><em>mm</em></label>
       ${d.type === 'rbox' ? `<label class="num"><span>Rayon des arêtes</span><input type="number" min="0" max="100" step="0.5" data-field="radius" value="${d.radius ?? 4}"><em>mm</em></label>` : ''}</div>
     ${d.type === 'extrude' ? `<p class="sub">Silhouette de profil (${(d.profile || DESK_PROFILE).length} points) étirée à ces cotes. Claude peut en dessiner d’autres.</p>` : ''}
     <div class="row"><span>Opacité</span><input type="range" min="0.05" max="0.8" step="0.05" data-field="opacity" value="${d.opacity}"></div>
@@ -1224,6 +1225,7 @@ $('info').addEventListener('input', (e) => {
   }
   if (t.dataset.field === 'opacity') c.shape.opacity = Number(t.value);
   if (t.dataset.field === 'radius') c.shape.radius = Math.max(0, Number(t.value) || 0);
+  if (t.dataset.field === 'wall') c.shape.wall = Math.max(0, Number(t.value) || 0);
   if (t.dataset.field === 'name') c.shape.name = t.value || 'Volume';
   c.refresh();
   updateFootprint();
@@ -1638,7 +1640,7 @@ requestAnimationFrame(frame);
 setTimeout(() => $('toast').classList.add('hide'), 9000);
 window.__sim = { station, comps, wires, CAPACITY, linkDir };
 window.ink = installAgent({
-  scene, camera, controls, comps, $, live: liveBus,
+  scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   select, setMode, setShowWires, log, undo, redo, setLabels, frameView,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); },

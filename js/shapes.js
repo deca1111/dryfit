@@ -26,13 +26,48 @@ export function dimsText(def, scale) {
   return def.type === 'cylinder' ? `⌀ ${fr(d.x)} × h ${fr(d.y)} mm` : `${fr(d.x)} × ${fr(d.z)} × ${fr(d.y)} mm`;
 }
 
-function profileGeometry(profile, x, y, z) {
-  const xs = profile.map((q) => q[0]), ys = profile.map((q) => q[1]);
+// the profile scaled to the shape's dimensions: x centred, y from 0, in mm
+export function profilePoints(def) {
+  const pr = def.profile || DESK_PROFILE, { x, y } = def.dims;
+  const xs = pr.map((q) => q[0]), ys = pr.map((q) => q[1]);
   const x0 = Math.min(...xs), y0 = Math.min(...ys);
   const w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
-  const shape = new THREE.Shape(profile.map(([px, py]) => new THREE.Vector2(((px - x0) / w - 0.5) * x, ((py - y0) / h) * y)));
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: z, bevelEnabled: false });
+  return pr.map(([px, py]) => [((px - x0) / w - 0.5) * x, ((py - y0) / h) * y]);
+}
+// move every edge of a convex polygon inwards by d (for the inside of a shell)
+export function insetPolygon(pts, d) {
+  const n = pts.length;
+  const area = pts.reduce((s, [ax, ay], i) => { const [bx, by] = pts[(i + 1) % n]; return s + ax * by - bx * ay; }, 0);
+  const sgn = area > 0 ? 1 : -1;
+  const lines = pts.map(([ax, ay], i) => {
+    const [bx, by] = pts[(i + 1) % n];
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    const nx = (-(by - ay) / len) * sgn, ny = ((bx - ax) / len) * sgn; // inward normal
+    return [ax + nx * d, ay + ny * d, bx - ax, by - ay];
+  });
+  return lines.map((L, i) => {
+    const P = lines[(i + n - 1) % n];
+    const den = P[2] * L[3] - P[3] * L[2];
+    if (Math.abs(den) < 1e-9) return [L[0], L[1]];
+    const t = ((L[0] - P[0]) * L[3] - (L[1] - P[1]) * L[2]) / den;
+    return [P[0] + t * P[2], P[1] + t * P[3]];
+  });
+}
+function extrudePts(pts, z) {
+  const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), { depth: z, bevelEnabled: false });
   geo.translate(0, 0, -z / 2);
+  return geo;
+}
+// the empty space inside a shell of `wall` mm (null if the walls fill it)
+function innerGeometry(def) {
+  const w = def.wall, { x, y, z } = def.dims;
+  if (!(w > 0) || x <= 2 * w || y <= 2 * w || (def.type !== 'cylinder' && z <= 2 * w)) return null;
+  let geo;
+  if (def.type === 'cylinder') geo = new THREE.CylinderGeometry(x / 2 - w, x / 2 - w, y - 2 * w, 48);
+  else if (def.type === 'rbox') geo = new RoundedBoxGeometry(x - 2 * w, y - 2 * w, z - 2 * w, 4, Math.max(0.1, Math.min((def.radius ?? 4) - w, (x - 2 * w) / 2 - 0.01, (y - 2 * w) / 2 - 0.01, (z - 2 * w) / 2 - 0.01)));
+  else if (def.type === 'extrude') return extrudePts(insetPolygon(profilePoints(def), w), z - 2 * w);
+  else geo = new THREE.BoxGeometry(x - 2 * w, y - 2 * w, z - 2 * w);
+  geo.translate(0, y / 2, 0);
   return geo;
 }
 function shapeGeometry(def) {
@@ -42,7 +77,7 @@ function shapeGeometry(def) {
   else if (def.type === 'rbox') {
     const r = Math.max(0.1, Math.min(def.radius ?? 4, x / 2 - 0.01, y / 2 - 0.01, z / 2 - 0.01));
     geo = new RoundedBoxGeometry(x, y, z, 4, r);
-  } else if (def.type === 'extrude') return profileGeometry(def.profile || DESK_PROFILE, x, y, z);
+  } else if (def.type === 'extrude') return extrudePts(profilePoints(def), z);
   else geo = new THREE.BoxGeometry(x, y, z);
   geo.translate(0, y / 2, 0);
   return geo;
@@ -66,7 +101,12 @@ export function buildShape(def) {
   body.renderOrder = 2;
   const edges = new THREE.LineSegments(new THREE.BufferGeometry(), edgeMat);
   edges.renderOrder = 3;
-  g.add(back, body, edges);
+  // inside of the shell (when the shape has a wall thickness)
+  const innerMat = new THREE.MeshStandardMaterial({ color: def.color, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.BackSide, roughness: 0.6 });
+  const inner = new THREE.Mesh(new THREE.BufferGeometry(), innerMat);
+  inner.renderOrder = 1;
+  const innerEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: def.color, dashSize: 2, gapSize: 1.5, transparent: true, opacity: 0.7 }));
+  g.add(back, inner, innerEdges, body, edges);
   const el = document.createElement('div');
   el.className = 'label shape-dim';
   const lbl = new CSS2DObject(el);
@@ -85,6 +125,15 @@ export function buildShape(def) {
     eg.scale(1 + 0.6 / x, 1 + 0.6 / y, 1 + 0.6 / z);
     eg.translate(0, y / 2, 0);
     edges.geometry = eg;
+    const ig = innerGeometry(def);
+    inner.geometry.dispose();
+    innerEdges.geometry.dispose();
+    inner.visible = innerEdges.visible = !!ig;
+    inner.geometry = ig || new THREE.BufferGeometry();
+    innerEdges.geometry = ig ? new THREE.EdgesGeometry(ig, 25) : new THREE.BufferGeometry();
+    if (ig) innerEdges.computeLineDistances();
+    innerMat.color.set(def.color);
+    innerEdges.material.color.set(def.color);
     for (const m of [mat, backMat]) { m.color.set(def.color); m.opacity = def.opacity; }
     edgeMat.color.set(def.color);
     el.style.borderColor = `#${def.color.toString(16).padStart(6, '0')}`;
@@ -92,7 +141,7 @@ export function buildShape(def) {
   }
   // label follows a scale drag before it is baked into the dimensions
   function live() {
-    el.textContent = `${def.name} · ${dimsText(def, g.scale)}`;
+    el.textContent = `${def.name} · ${dimsText(def, g.scale)}${def.wall > 0 ? ` · paroi ${def.wall} mm` : ''}`;
     lbl.position.set(0, def.dims.y + 4, 0);
   }
   // turn the gizmo's scale into real dimensions
