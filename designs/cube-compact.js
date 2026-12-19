@@ -1,7 +1,7 @@
 // Cube compact : biseau à 60°, deux sous-ensembles.
 //   CORPS (imprimé d'une pièce, ouvert en dessous) : l'écran vissé dans le
 //   biseau, l'accu vissé au plafond, l'interrupteur
-//   dans le flanc gauche, le bouton dans le dessus, le capteur vissé contre les aérations du flanc droit.
+//   dans le flanc gauche, le bouton dans le dessus, le capteur glissé contre les aérations du flanc droit.
 //   FOND (plaque vissée par dessous dans 4 bossages d'angle du corps, munis d'inserts M3) : la carte sur ses
 //   entretoises, le TP4056 à plat (USB-C dans une encoche du flanc gauche).
 // À lancer :  await ink.run('designs/cube-compact.js', { D: 53, H: 52 })
@@ -50,13 +50,19 @@ ink.set('battery', { p: [batX, batTop, batZ], r: [180, 0, 0] });
 ink.shape({ type: 'cylinder', name: 'Bossage plafond (insert M3) · vis du support d’accu', color: PRINT, opacity: 0.7, dims: [7, bossTop, 7], p: [batX, batTop, batZ] });
 for (const dx of [-40.3, 40.3]) ink.shape({ type: 'box', name: 'Nervure anti-rotation du support', color: PRINT, opacity: 0.55, dims: [1.6, bossTop + 4, 21], p: [batX + dx, batTop - 4, batZ] });
 
-// ---- corps : capteur vissé sur le flanc droit, puces tournées vers les aérations.
-// Deux plots moulés dans la paroi (2 mm : l'écart entre le dos du PCB et la paroi,
-// les puces restent à 1 mm des fentes), vis M2 autotaraudeuses de 6 mm par le côté
-// des broches. Trous du module : Ø 2,2, entraxe 11,2 (à mesurer sur le vrai).
-const sY = floor + 11, sZ = back + 16;
-ink.set('sensor', { p: [right - 1, sY, sZ], r: [0, 0, 90] });
-for (const dy of [-5.6, 5.6]) ink.shape({ type: 'cylinder', name: 'Plot du capteur (vis M2)', color: PRINT, opacity: 0.7, dims: [3.6, 1.95, 3.6], p: [right, sY + dy, sZ - 3.6], r: [0, 0, 90] });
+// ---- corps : capteur glissé dans une glissière moulée sur le flanc droit, sans vis.
+// Il entre par le dessous (fond retiré), puces tournées vers les aérations, broches
+// en haut ; une butée en haut, le fond l'arrête en bas. Deux rainures de 1,4 mm
+// tiennent les bords du PCB (14 × 14) ; les puces restent à 1 mm des fentes.
+const sY = floor + 7.3, sZ = back + 16, gx = right - 2; // gx : face puces du PCB
+ink.set('sensor', { p: [gx + 1, sY, sZ], r: [-90, 0, 90] });
+for (const s of [-1, 1]) {
+  const ez = sZ + s * 7; // bord du PCB
+  ink.shape({ type: 'box', name: 'Glissière du capteur · joue', color: PRINT, opacity: 0.6, dims: [4.6, 14.6, 1.6], p: [right - 2.3, sY - 7.3, ez + s * 0.8] });
+  ink.shape({ type: 'box', name: 'Glissière du capteur · appui', color: PRINT, opacity: 0.6, dims: [2, 14.6, 1.2], p: [right - 1, sY - 7.3, ez - s * 0.6] });
+  ink.shape({ type: 'box', name: 'Glissière du capteur · lèvre', color: PRINT, opacity: 0.6, dims: [1.2, 14.6, 1], p: [right - 4, sY - 7.3, ez - s * 0.5] });
+}
+ink.shape({ type: 'box', name: 'Glissière du capteur · butée haute', color: PRINT, opacity: 0.6, dims: [2, 1.2, 17.2], p: [right - 1, sY + 7.3, sZ] });
 
 // ---- corps : interrupteur (flanc gauche) et bouton (dessus, à droite de l'accu)
 ink.set('switch', { p: [left + 15, P.swY, P.swZ], r: [0, 0, 90] });
@@ -84,7 +90,7 @@ ink.shape({ type: 'box', name: 'Logement du TP4056 · butée', color: PRINT, opa
 ink.shape({ type: 'box', name: 'Encoche · USB-C de charge (bas du flanc gauche, fermée par le fond)', color: HOLE, opacity: 0.6, dims: [t + 0.6, floor + 2.8 + 3.6, 12], p: [-W / 2 + t / 2, 0, tpZ] });
 ink.shape({ type: 'box', name: 'Trou · interrupteur', color: HOLE, opacity: 0.6, dims: [t + 0.6, 13, 8.6], p: [-W / 2 + t / 2, P.swY - 6.5, P.swZ] });
 ink.shape({ type: 'cylinder', name: 'Trou · bouton', color: HOLE, opacity: 0.6, dims: [7.5, t + 0.6, 7.5], p: [right - P.btnInset, H - t - 0.3, topMid] });
-ink.shape({ type: 'box', name: 'Aérations capteur (fentes)', color: HOLE, opacity: 0.6, dims: [t + 0.6, 6, 14], p: [W / 2 - t / 2, sY - 3, sZ - 1] }); // en face des puces, entre les deux plots
+ink.shape({ type: 'box', name: 'Aérations capteur (fentes)', color: HOLE, opacity: 0.6, dims: [t + 0.6, 6, 10], p: [W / 2 - t / 2, sY - 6.6, sZ] }); // en face des puces, près du bas
 
 // ---- passage de la pile, fond retiré : la pile (Ø 18,5 × 65) monte à la verticale
 // dans le support. Volume balayé sur 35 mm de course, comparé à tout ce qui reste dans le corps.

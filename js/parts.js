@@ -573,27 +573,30 @@ export function buildScreen(epTexture) {
 // the chips face the vents and the pins point inward
 // =====================================================================
 export function buildSensor() {
+  // Relevé sur le vrai module (photos) : PCB 14 × 14, connecteur 4 broches le long
+  // d'un bord, 2 trous Ø 2 à mi-hauteur (entraxe ≈ 10,5), les deux puces près du bord opposé.
   const g = new THREE.Group();
   const C = 1; // chip height, under the PCB
   const pcb = C, top = C + 1.2, hb = top + 2.5; // PCB, header plastic on the pin side
-  g.add(rbox(16, 1.2, 11.5, 0.6, MAT.pcbPurple, 0, pcb + 0.6, 0));
-  g.add(box(4 * PITCH, 2.5, PITCH, MAT.plastic, 0, top + 1.25, 3.6));
+  const HZ = 5.6; // header row, near the +z edge
+  g.add(rbox(14, 1.2, 14, 0.6, MAT.pcbPurple, 0, pcb + 0.6, 0));
+  g.add(box(4 * PITCH, 2.5, PITCH, MAT.plastic, 0, top + 1.25, HZ));
   for (let k = 0; k < 4; k++) {
     const x = (k - 1.5) * PITCH;
-    g.add(box(0.64, hb + 6 - pcb + 0.4, 0.64, MAT.gold, x, (hb + 6 + pcb - 0.4) / 2, 3.6));
+    g.add(box(0.64, hb + 6 - pcb + 0.4, 0.64, MAT.gold, x, (hb + 6 + pcb - 0.4) / 2, HZ));
   }
-  g.add(box(3, C, 3, MAT.chip, -3, C / 2, -1.8)); // AHT20
-  const bmp = box(2, 0.95, 2.5, MAT.silver, 3, 0.95 / 2, -1.8); // BMP280 metal lid
+  g.add(box(3, C, 3, MAT.chip, -1.8, C / 2, -3.6)); // AHT20
+  const bmp = box(2, 0.95, 2.5, MAT.silver, 1.8, 0.95 / 2, -3.6); // BMP280 metal lid
   g.add(bmp);
-  for (const x of [-5.6, 5.6]) g.add(cyl(1.1, 1.3, MAT.hole, x, pcb + 0.62, -3.6, 16));
-  const t = textPlane(['SCL GND SDA VDD'], 12, 2, { size: 1.05, color: '#f2eafc' });
-  t.position.set(0, top + 0.02, 1.3);
+  for (const x of [-5.25, 5.25]) g.add(cyl(1, 1.3, MAT.hole, x, pcb + 0.62, 0, 16));
+  const t = textPlane(['SCL GND SDA VDD'], 10.5, 2, { size: 1.0, color: '#f2eafc' });
+  t.position.set(0, top + 0.02, 3.4);
   g.add(t);
   const t2 = textPlane(['AHT20+BMP280'], 9, 2, { size: 0.95, color: '#f2eafc' });
-  t2.position.set(0, top + 0.02, -4.6);
+  t2.position.set(0, top + 0.02, -3);
   g.add(t2);
   const anchors = {};
-  for (let k = 0; k < 4; k++) anchors['p' + k] = A((k - 1.5) * PITCH, hb, 3.6, 0, 1, 0);
+  for (let k = 0; k < 4; k++) anchors['p' + k] = A((k - 1.5) * PITCH, hb, HZ, 0, 1, 0);
   return { group: g, anchors };
 }
 
