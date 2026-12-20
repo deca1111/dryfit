@@ -52,6 +52,14 @@ hardware (in the spirit of Wokwi).
   `cube-compact.js` is the current inkstation proposal (v3).
 - `configs/*.json`: saved scenes, format
   `{format:'inkstation-sim', version:1, name, board, layout:{id:{p,r}}, shapes}`.
+- `tests/baseline/`: regression baseline for the migration. `capture.js`
+  loads every config of `configs/index.json` and records positions, sizes,
+  collisions, fits and cables (texts reduced to their numbers);
+  `check.js` compares with `baseline.json` (tolerance 0.15 mm). Run
+  `await ink.run('tests/baseline/check.js')` after each migration step;
+  `{update: true}` records a new baseline through `PUT /api/baseline`, only
+  once every difference is understood and wanted. It replays configs through
+  the live sync, so open browsers follow along; the scene is restored after.
 
 ## Conventions
 

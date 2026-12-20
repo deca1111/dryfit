@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CONFIGS = os.path.join(ROOT, "configs")
 LIVE_FILE = os.path.join(ROOT, ".live.json")  # survives a server restart; not committed
+BASELINE = os.path.join(ROOT, "tests", "baseline", "baseline.json")
 
 changed = threading.Condition()
 live = {"version": 0, "author": None, "client": None, "state": {}}
@@ -93,6 +94,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_json(snapshot)
 
     def do_PUT(self):
+        if urlparse(self.path).path == "/api/baseline":
+            return self.save_baseline()
         if urlparse(self.path).path != "/api/live":
             return self.send_json({"error": "not found"}, 404)
         try:
@@ -113,6 +116,19 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError:
                 pass
         self.send_json({"version": version})
+
+    def save_baseline(self):
+        # regression baseline written by tests/baseline/check.js with {update: true}
+        try:
+            snap = self.read_json()
+            if not isinstance(snap.get("configs"), dict):
+                raise ValueError
+        except (ValueError, AttributeError):
+            return self.send_json({"error": "bad request"}, 400)
+        with open(BASELINE, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(snap, f, ensure_ascii=False, indent=1)
+            f.write("\n")
+        self.send_json({"file": "tests/baseline/baseline.json"})
 
     def do_POST(self):
         if urlparse(self.path).path != "/api/configs":

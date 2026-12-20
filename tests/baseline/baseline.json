@@ -1,0 +1,3718 @@
+{
+ "capturedAt": "2026-12-20",
+ "configs": {
+  "premier-essai.json": {
+   "electronics": [
+    112,
+    50.1,
+    114
+   ],
+   "board": {
+    "cols": 18,
+    "rows": 11,
+    "espMount": "solder",
+    "screenConn": "dupont",
+    "sensorConn": "solder",
+    "blocks": {
+     "esp": [
+      0,
+      2
+     ],
+     "screen": [
+      9,
+      0
+     ],
+     "sensor": [
+      17,
+      3
+     ],
+     "divider": [
+      9,
+      4
+     ],
+     "power": [
+      9,
+      8
+     ],
+     "button": [
+      12,
+      8
+     ]
+    }
+   },
+   "parts": {
+    "board": {
+     "p": [
+      -36,
+      20,
+      55.7
+     ],
+     "r": [
+      60,
+      0,
+      180
+     ],
+     "size": [
+      49.3,
+      29.2,
+      27.8
+     ]
+    },
+    "screen": {
+     "p": [
+      -12,
+      24,
+      -36.5
+     ],
+     "r": [
+      60,
+      0,
+      0
+     ],
+     "size": [
+      92,
+      37.1,
+      25.9
+     ]
+    },
+    "sensor": {
+     "p": [
+      10,
+      22,
+      36
+     ],
+     "r": [
+      0,
+      -90,
+      0
+     ],
+     "size": [
+      14,
+      10.7,
+      14
+     ]
+    },
+    "tp": {
+     "p": [
+      -59,
+      23,
+      41
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      28.8,
+      4.4,
+      17
+     ]
+    },
+    "battery": {
+     "p": [
+      -29,
+      11,
+      47
+     ],
+     "r": [
+      -90,
+      0,
+      0
+     ],
+     "size": [
+      78.5,
+      21,
+      19.5
+     ]
+    },
+    "switch": {
+     "p": [
+      -57,
+      36,
+      37
+     ],
+     "r": [
+      0,
+      0,
+      90
+     ],
+     "size": [
+      21,
+      15,
+      10
+     ]
+    },
+    "button": {
+     "p": [
+      4,
+      33,
+      42
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      9.7,
+      17.6,
+      11.2
+     ]
+    }
+   },
+   "shapes": {
+    "shape1": {
+     "type": "box",
+     "p": [
+      -26,
+      0,
+      47
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      100,
+      10,
+      50
+     ],
+     "size": [
+      100.6,
+      10.6,
+      50.6
+     ]
+    }
+   },
+   "collisions": [
+    {
+     "pair": "battery|board",
+     "depth": 0.7,
+     "contacts": 1
+    }
+   ],
+   "collisionsWithShapes": [
+    {
+     "pair": "battery|board",
+     "depth": 0.7,
+     "contacts": 1
+    },
+    {
+     "pair": "battery|shape1",
+     "depth": 9.5,
+     "contacts": 24
+    },
+    {
+     "pair": "board|shape1",
+     "depth": 3.5,
+     "contacts": 24
+    }
+   ],
+   "fits": {},
+   "cables": [
+    {
+     "name": "Écran · 8 fils",
+     "ok": false,
+     "length": 10.7,
+     "buy": [
+      15,
+      4.3
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       9.5,
+       20,
+       4056
+      ]
+     ],
+     "problems": 2
+    },
+    {
+     "name": "Capteur · 4 fils",
+     "ok": false,
+     "length": 13,
+     "buy": [
+      15,
+      2
+     ],
+     "room": [
+      [
+       4.7,
+       3
+      ],
+      [
+       20,
+       280,
+       11.3,
+       20
+      ]
+     ],
+     "problems": 5
+    },
+    {
+     "name": "accu + → TP4056 B+",
+     "ok": true,
+     "length": 9,
+     "buy": [
+      10,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       60,
+       3
+      ],
+      [
+       4056,
+       60,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "accu − → TP4056 B−",
+     "ok": true,
+     "length": 7,
+     "buy": [
+      8,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       60,
+       3
+      ],
+      [
+       4056,
+       60,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT+ → interrupteur",
+     "ok": false,
+     "length": 7.5,
+     "buy": [
+      9,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       5.4,
+       3
+      ],
+      [
+       8.3,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "interrupteur → carte (BAT+)",
+     "ok": false,
+     "length": 7.8,
+     "buy": [
+      9,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       12,
+       3
+      ]
+     ],
+     "problems": 2
+    },
+    {
+     "name": "TP4056 OUT− → masse de la carte",
+     "ok": false,
+     "length": 5.6,
+     "buy": [
+      7,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       60,
+       3
+      ],
+      [
+       60,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "bouton → GPIO5",
+     "ok": false,
+     "length": 8.1,
+     "buy": [
+      10,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       12,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "bouton → masse",
+     "ok": false,
+     "length": 9,
+     "buy": [
+      11,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       60,
+       3
+      ]
+     ],
+     "problems": 1
+    }
+   ]
+  },
+  "pupitre-essai-2.json": {
+   "electronics": [
+    101,
+    50.1,
+    41.7
+   ],
+   "board": {
+    "cols": 18,
+    "rows": 11,
+    "espMount": "solder",
+    "screenConn": "dupont",
+    "sensorConn": "solder",
+    "blocks": {
+     "esp": [
+      0,
+      2
+     ],
+     "screen": [
+      9,
+      0
+     ],
+     "sensor": [
+      17,
+      3
+     ],
+     "divider": [
+      9,
+      4
+     ],
+     "power": [
+      9,
+      8
+     ],
+     "button": [
+      12,
+      8
+     ]
+    }
+   },
+   "parts": {
+    "board": {
+     "p": [
+      -36,
+      20,
+      55.7
+     ],
+     "r": [
+      60,
+      0,
+      180
+     ],
+     "size": [
+      49.3,
+      29.2,
+      27.8
+     ]
+    },
+    "screen": {
+     "p": [
+      -26.6,
+      24,
+      52.6
+     ],
+     "r": [
+      60,
+      0,
+      0
+     ],
+     "size": [
+      92,
+      37.1,
+      25.9
+     ]
+    },
+    "sensor": {
+     "p": [
+      16,
+      22,
+      36
+     ],
+     "r": [
+      0,
+      90,
+      0
+     ],
+     "size": [
+      14,
+      10.7,
+      14
+     ]
+    },
+    "tp": {
+     "p": [
+      -59,
+      23,
+      41
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      28.8,
+      4.4,
+      17
+     ]
+    },
+    "battery": {
+     "p": [
+      -29,
+      11,
+      47
+     ],
+     "r": [
+      -90,
+      0,
+      0
+     ],
+     "size": [
+      78.5,
+      21,
+      19.5
+     ]
+    },
+    "switch": {
+     "p": [
+      -57,
+      36,
+      37
+     ],
+     "r": [
+      0,
+      0,
+      90
+     ],
+     "size": [
+      21,
+      15,
+      10
+     ]
+    },
+    "button": {
+     "p": [
+      4,
+      33,
+      42
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      9.7,
+      17.6,
+      11.2
+     ]
+    }
+   },
+   "shapes": {
+    "shape1": {
+     "type": "box",
+     "p": [
+      -26,
+      0,
+      47
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      100,
+      10,
+      50
+     ],
+     "size": [
+      100.6,
+      10.6,
+      50.6
+     ]
+    }
+   },
+   "collisions": [
+    {
+     "pair": "battery|board",
+     "depth": 0.7,
+     "contacts": 1
+    },
+    {
+     "pair": "board|screen",
+     "depth": 2.2,
+     "contacts": 27
+    }
+   ],
+   "collisionsWithShapes": [
+    {
+     "pair": "battery|board",
+     "depth": 0.7,
+     "contacts": 1
+    },
+    {
+     "pair": "battery|shape1",
+     "depth": 9.5,
+     "contacts": 24
+    },
+    {
+     "pair": "board|screen",
+     "depth": 2.2,
+     "contacts": 27
+    },
+    {
+     "pair": "board|shape1",
+     "depth": 3.5,
+     "contacts": 24
+    },
+    {
+     "pair": "screen|shape1",
+     "depth": 2.2,
+     "contacts": 6
+    }
+   ],
+   "fits": {},
+   "cables": [
+    {
+     "name": "Écran · 8 fils",
+     "ok": false,
+     "length": 6.5,
+     "buy": [
+      10,
+      3.5
+     ],
+     "room": [
+      [
+       26.6,
+       3
+      ],
+      [
+       9.5,
+       20,
+       4056
+      ]
+     ],
+     "problems": 3
+    },
+    {
+     "name": "Capteur · 4 fils",
+     "ok": false,
+     "length": 14.8,
+     "buy": [
+      20,
+      5.2
+     ],
+     "room": [
+      [
+       4.7,
+       3
+      ],
+      [
+       20,
+       280,
+       60,
+       20
+      ]
+     ],
+     "problems": 2
+    },
+    {
+     "name": "accu + → TP4056 B+",
+     "ok": true,
+     "length": 9,
+     "buy": [
+      10,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       60,
+       3
+      ],
+      [
+       4056,
+       60,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "accu − → TP4056 B−",
+     "ok": true,
+     "length": 7,
+     "buy": [
+      8,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       60,
+       3
+      ],
+      [
+       4056,
+       60,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT+ → interrupteur",
+     "ok": false,
+     "length": 7.5,
+     "buy": [
+      9,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       5.4,
+       3
+      ],
+      [
+       8.3,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "interrupteur → carte (BAT+)",
+     "ok": false,
+     "length": 7.8,
+     "buy": [
+      9,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       12,
+       3
+      ]
+     ],
+     "problems": 2
+    },
+    {
+     "name": "TP4056 OUT− → masse de la carte",
+     "ok": false,
+     "length": 5.6,
+     "buy": [
+      7,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       60,
+       3
+      ],
+      [
+       60,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "bouton → GPIO5",
+     "ok": false,
+     "length": 8.1,
+     "buy": [
+      10,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       12,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "bouton → masse",
+     "ok": false,
+     "length": 9,
+     "buy": [
+      11,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       60,
+       3
+      ]
+     ],
+     "problems": 1
+    }
+   ]
+  },
+  "pupitre-coque-claude.json": {
+   "electronics": [
+    101,
+    50.1,
+    41.7
+   ],
+   "board": {
+    "cols": 18,
+    "rows": 11,
+    "espMount": "solder",
+    "screenConn": "dupont",
+    "sensorConn": "solder",
+    "blocks": {
+     "esp": [
+      0,
+      2
+     ],
+     "screen": [
+      9,
+      0
+     ],
+     "sensor": [
+      17,
+      3
+     ],
+     "divider": [
+      9,
+      4
+     ],
+     "power": [
+      9,
+      8
+     ],
+     "button": [
+      12,
+      8
+     ]
+    }
+   },
+   "parts": {
+    "board": {
+     "p": [
+      -36,
+      20,
+      55.7
+     ],
+     "r": [
+      60,
+      0,
+      180
+     ],
+     "size": [
+      49.3,
+      29.2,
+      27.8
+     ]
+    },
+    "screen": {
+     "p": [
+      -26.6,
+      24,
+      52.6
+     ],
+     "r": [
+      60,
+      0,
+      0
+     ],
+     "size": [
+      92,
+      37.1,
+      25.9
+     ]
+    },
+    "sensor": {
+     "p": [
+      16,
+      22,
+      36
+     ],
+     "r": [
+      0,
+      90,
+      0
+     ],
+     "size": [
+      14,
+      10.7,
+      14
+     ]
+    },
+    "tp": {
+     "p": [
+      -59,
+      23,
+      41
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      28.8,
+      4.4,
+      17
+     ]
+    },
+    "battery": {
+     "p": [
+      -29,
+      11,
+      47
+     ],
+     "r": [
+      -90,
+      0,
+      0
+     ],
+     "size": [
+      78.5,
+      21,
+      19.5
+     ]
+    },
+    "switch": {
+     "p": [
+      -57,
+      36,
+      37
+     ],
+     "r": [
+      0,
+      0,
+      90
+     ],
+     "size": [
+      21,
+      15,
+      10
+     ]
+    },
+    "button": {
+     "p": [
+      4,
+      33,
+      42
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      9.7,
+      17.6,
+      11.2
+     ]
+    }
+   },
+   "shapes": {
+    "shape1": {
+     "type": "box",
+     "p": [
+      -26,
+      0,
+      47
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      100,
+      10,
+      50
+     ],
+     "size": [
+      100.6,
+      10.6,
+      50.6
+     ]
+    },
+    "shape2": {
+     "type": "extrude",
+     "p": [
+      -28,
+      0,
+      48.5
+     ],
+     "r": [
+      0,
+      -90,
+      0
+     ],
+     "dims": [
+      49,
+      47,
+      106
+     ],
+     "size": [
+      106.6,
+      47.6,
+      49.6
+     ]
+    }
+   },
+   "collisions": [
+    {
+     "pair": "battery|board",
+     "depth": 0.7,
+     "contacts": 1
+    },
+    {
+     "pair": "board|screen",
+     "depth": 2.2,
+     "contacts": 27
+    }
+   ],
+   "collisionsWithShapes": [
+    {
+     "pair": "battery|board",
+     "depth": 0.7,
+     "contacts": 1
+    },
+    {
+     "pair": "battery|shape1",
+     "depth": 9.5,
+     "contacts": 24
+    },
+    {
+     "pair": "battery|shape2",
+     "depth": 21.5,
+     "contacts": 26
+    },
+    {
+     "pair": "board|screen",
+     "depth": 2.2,
+     "contacts": 27
+    },
+    {
+     "pair": "board|shape1",
+     "depth": 3.5,
+     "contacts": 24
+    },
+    {
+     "pair": "board|shape2",
+     "depth": 26,
+     "contacts": 242
+    },
+    {
+     "pair": "button|shape2",
+     "depth": 14,
+     "contacts": 22
+    },
+    {
+     "pair": "screen|shape1",
+     "depth": 2.2,
+     "contacts": 6
+    },
+    {
+     "pair": "screen|shape2",
+     "depth": 23.6,
+     "contacts": 46
+    },
+    {
+     "pair": "sensor|shape2",
+     "depth": 16,
+     "contacts": 24
+    },
+    {
+     "pair": "shape1|shape2",
+     "depth": 10,
+     "contacts": 4
+    },
+    {
+     "pair": "shape2|switch",
+     "depth": 17,
+     "contacts": 14
+    },
+    {
+     "pair": "shape2|tp",
+     "depth": 24,
+     "contacts": 66
+    }
+   ],
+   "fits": {},
+   "cables": [
+    {
+     "name": "Écran · 8 fils",
+     "ok": false,
+     "length": 6.5,
+     "buy": [
+      10,
+      3.5
+     ],
+     "room": [
+      [
+       26.6,
+       3
+      ],
+      [
+       9.5,
+       20,
+       4056
+      ]
+     ],
+     "problems": 3
+    },
+    {
+     "name": "Capteur · 4 fils",
+     "ok": false,
+     "length": 14.8,
+     "buy": [
+      20,
+      5.2
+     ],
+     "room": [
+      [
+       4.7,
+       3
+      ],
+      [
+       20,
+       280,
+       60,
+       20
+      ]
+     ],
+     "problems": 2
+    },
+    {
+     "name": "accu + → TP4056 B+",
+     "ok": true,
+     "length": 9,
+     "buy": [
+      10,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       60,
+       3
+      ],
+      [
+       4056,
+       60,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "accu − → TP4056 B−",
+     "ok": true,
+     "length": 7,
+     "buy": [
+      8,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       60,
+       3
+      ],
+      [
+       4056,
+       60,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT+ → interrupteur",
+     "ok": false,
+     "length": 7.5,
+     "buy": [
+      9,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       5.4,
+       3
+      ],
+      [
+       8.3,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "interrupteur → carte (BAT+)",
+     "ok": false,
+     "length": 7.8,
+     "buy": [
+      9,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       12,
+       3
+      ]
+     ],
+     "problems": 2
+    },
+    {
+     "name": "TP4056 OUT− → masse de la carte",
+     "ok": false,
+     "length": 5.6,
+     "buy": [
+      7,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       60,
+       3
+      ],
+      [
+       60,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "bouton → GPIO5",
+     "ok": false,
+     "length": 8.1,
+     "buy": [
+      10,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       12,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "bouton → masse",
+     "ok": false,
+     "length": 9,
+     "buy": [
+      11,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       60,
+       3
+      ]
+     ],
+     "problems": 1
+    }
+   ]
+  },
+  "pupitre-v1-claude.json": {
+   "electronics": [
+    100.5,
+    62.6,
+    34.3
+   ],
+   "board": {
+    "cols": 18,
+    "rows": 11,
+    "espMount": "solder",
+    "screenConn": "dupont",
+    "sensorConn": "solder",
+    "blocks": {
+     "esp": [
+      0,
+      2
+     ],
+     "screen": [
+      9,
+      0
+     ],
+     "sensor": [
+      17,
+      3
+     ],
+     "divider": [
+      9,
+      4
+     ],
+     "power": [
+      9,
+      8
+     ],
+     "button": [
+      12,
+      8
+     ]
+    }
+   },
+   "parts": {
+    "board": {
+     "p": [
+      8,
+      14,
+      7
+     ],
+     "r": [
+      180,
+      0,
+      0
+     ],
+     "size": [
+      49.3,
+      16.1,
+      29.4
+     ]
+    },
+    "screen": {
+     "p": [
+      0,
+      35.3,
+      3.5
+     ],
+     "r": [
+      60,
+      0,
+      0
+     ],
+     "size": [
+      92,
+      37.1,
+      25.9
+     ]
+    },
+    "sensor": {
+     "p": [
+      47,
+      12,
+      -0.5
+     ],
+     "r": [
+      0,
+      0,
+      90
+     ],
+     "size": [
+      10.7,
+      14,
+      14
+     ]
+    },
+    "tp": {
+     "p": [
+      -32.4,
+      3,
+      -3.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      28.8,
+      4.4,
+      17
+     ]
+    },
+    "battery": {
+     "p": [
+      0,
+      28,
+      7.5
+     ],
+     "r": [
+      -90,
+      0,
+      0
+     ],
+     "size": [
+      78.5,
+      21,
+      19.5
+     ]
+    },
+    "switch": {
+     "p": [
+      -32.5,
+      10,
+      14.5
+     ],
+     "r": [
+      0,
+      0,
+      90
+     ],
+     "size": [
+      21,
+      15,
+      10
+     ]
+    },
+    "button": {
+     "p": [
+      -30,
+      47.5,
+      -7
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      9.7,
+      17.6,
+      11.2
+     ]
+    }
+   },
+   "shapes": {
+    "shape18": {
+     "type": "extrude",
+     "p": [
+      0,
+      0,
+      5
+     ],
+     "r": [
+      0,
+      -90,
+      0
+     ],
+     "dims": [
+      40,
+      61.6,
+      100
+     ],
+     "size": [
+      100.6,
+      62.2,
+      40.6
+     ]
+    }
+   },
+   "collisions": [
+    {
+     "pair": "battery|board",
+     "depth": 1,
+     "contacts": 2
+    },
+    {
+     "pair": "battery|screen",
+     "depth": 3.6,
+     "contacts": 6
+    }
+   ],
+   "collisionsWithShapes": [
+    {
+     "pair": "battery|board",
+     "depth": 1,
+     "contacts": 2
+    },
+    {
+     "pair": "battery|screen",
+     "depth": 3.6,
+     "contacts": 6
+    },
+    {
+     "pair": "battery|shape18",
+     "depth": 22.5,
+     "contacts": 39
+    },
+    {
+     "pair": "board|shape18",
+     "depth": 17.7,
+     "contacts": 363
+    },
+    {
+     "pair": "button|shape18",
+     "depth": 9.2,
+     "contacts": 31
+    },
+    {
+     "pair": "screen|shape18",
+     "depth": 25.8,
+     "contacts": 69
+    },
+    {
+     "pair": "sensor|shape18",
+     "depth": 13.7,
+     "contacts": 36
+    },
+    {
+     "pair": "shape18|switch",
+     "depth": 12.9,
+     "contacts": 13
+    },
+    {
+     "pair": "shape18|tp",
+     "depth": 7.4,
+     "contacts": 99
+    }
+   ],
+   "fits": {
+    "shape18": {
+     "board": {
+      "fits": true,
+      "outside": 0
+     },
+     "screen": {
+      "fits": true,
+      "outside": 0
+     },
+     "sensor": {
+      "fits": true,
+      "outside": 0
+     },
+     "tp": {
+      "fits": true,
+      "outside": 0
+     },
+     "battery": {
+      "fits": true,
+      "outside": 0
+     },
+     "switch": {
+      "fits": false,
+      "outside": 50
+     },
+     "button": {
+      "fits": false,
+      "outside": 29
+     }
+    }
+   },
+   "cables": [
+    {
+     "name": "Écran · 8 fils",
+     "ok": false,
+     "length": 11.1,
+     "buy": [
+      15,
+      3.9
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       7.5,
+       20
+      ]
+     ],
+     "problems": 3
+    },
+    {
+     "name": "Capteur · 4 fils",
+     "ok": false,
+     "length": 5.7,
+     "buy": [
+      10,
+      4.3
+     ],
+     "room": [
+      [
+       9.5,
+       3
+      ],
+      [
+       20,
+       280,
+       14.3,
+       20
+      ]
+     ],
+     "problems": 2
+    },
+    {
+     "name": "accu + → TP4056 B+",
+     "ok": true,
+     "length": 8.8,
+     "buy": [
+      10,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       9.5,
+       3
+      ],
+      [
+       4056,
+       6,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "accu − → TP4056 B−",
+     "ok": true,
+     "length": 5.3,
+     "buy": [
+      7,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       9.5,
+       3
+      ],
+      [
+       4056,
+       11.2,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT+ → interrupteur",
+     "ok": false,
+     "length": 3.7,
+     "buy": [
+      5,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       3.2,
+       3
+      ],
+      [
+       4.5,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "interrupteur → carte (BAT+)",
+     "ok": true,
+     "length": 6.3,
+     "buy": [
+      8,
+      1
+     ],
+     "room": [
+      [
+       14.7,
+       3
+      ],
+      [
+       9.5,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT− → masse de la carte",
+     "ok": true,
+     "length": 3.6,
+     "buy": [
+      5,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       26.3,
+       3
+      ],
+      [
+       9.5,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "bouton → GPIO5",
+     "ok": false,
+     "length": 9.5,
+     "buy": [
+      11,
+      1
+     ],
+     "room": [
+      [
+       16,
+       3
+      ],
+      [
+       9.5,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "bouton → masse",
+     "ok": true,
+     "length": 9.5,
+     "buy": [
+      11,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       9.5,
+       3
+      ]
+     ],
+     "problems": 0
+    }
+   ]
+  },
+  "v1.json": {
+   "electronics": [
+    100.5,
+    62.6,
+    34.3
+   ],
+   "board": {
+    "cols": 18,
+    "rows": 11,
+    "espMount": "solder",
+    "screenConn": "dupont",
+    "sensorConn": "solder",
+    "blocks": {
+     "esp": [
+      0,
+      2
+     ],
+     "screen": [
+      9,
+      0
+     ],
+     "sensor": [
+      17,
+      3
+     ],
+     "divider": [
+      9,
+      4
+     ],
+     "power": [
+      9,
+      8
+     ],
+     "button": [
+      12,
+      8
+     ]
+    }
+   },
+   "parts": {
+    "board": {
+     "p": [
+      8,
+      14,
+      7
+     ],
+     "r": [
+      180,
+      0,
+      0
+     ],
+     "size": [
+      49.3,
+      16.1,
+      29.4
+     ]
+    },
+    "screen": {
+     "p": [
+      0,
+      35.3,
+      3.5
+     ],
+     "r": [
+      60,
+      0,
+      0
+     ],
+     "size": [
+      92,
+      37.1,
+      25.9
+     ]
+    },
+    "sensor": {
+     "p": [
+      47,
+      12,
+      -0.5
+     ],
+     "r": [
+      0,
+      0,
+      90
+     ],
+     "size": [
+      10.7,
+      14,
+      14
+     ]
+    },
+    "tp": {
+     "p": [
+      -32.4,
+      3,
+      -3.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      28.8,
+      4.4,
+      17
+     ]
+    },
+    "battery": {
+     "p": [
+      0,
+      28,
+      7.5
+     ],
+     "r": [
+      -90,
+      0,
+      0
+     ],
+     "size": [
+      78.5,
+      21,
+      19.5
+     ]
+    },
+    "switch": {
+     "p": [
+      -32.5,
+      10,
+      14.5
+     ],
+     "r": [
+      0,
+      0,
+      90
+     ],
+     "size": [
+      21,
+      15,
+      10
+     ]
+    },
+    "button": {
+     "p": [
+      -30,
+      47.5,
+      -7
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      9.7,
+      17.6,
+      11.2
+     ]
+    }
+   },
+   "shapes": {
+    "shape18": {
+     "type": "extrude",
+     "p": [
+      0,
+      0,
+      5
+     ],
+     "r": [
+      0,
+      -90,
+      0
+     ],
+     "dims": [
+      40,
+      61.6,
+      100
+     ],
+     "size": [
+      100.6,
+      62.2,
+      40.6
+     ]
+    }
+   },
+   "collisions": [
+    {
+     "pair": "battery|board",
+     "depth": 1,
+     "contacts": 2
+    },
+    {
+     "pair": "battery|screen",
+     "depth": 3.6,
+     "contacts": 6
+    }
+   ],
+   "collisionsWithShapes": [
+    {
+     "pair": "battery|board",
+     "depth": 1,
+     "contacts": 2
+    },
+    {
+     "pair": "battery|screen",
+     "depth": 3.6,
+     "contacts": 6
+    },
+    {
+     "pair": "battery|shape18",
+     "depth": 22.5,
+     "contacts": 39
+    },
+    {
+     "pair": "board|shape18",
+     "depth": 17.7,
+     "contacts": 363
+    },
+    {
+     "pair": "button|shape18",
+     "depth": 9.2,
+     "contacts": 31
+    },
+    {
+     "pair": "screen|shape18",
+     "depth": 25.8,
+     "contacts": 69
+    },
+    {
+     "pair": "sensor|shape18",
+     "depth": 13.7,
+     "contacts": 36
+    },
+    {
+     "pair": "shape18|switch",
+     "depth": 12.9,
+     "contacts": 13
+    },
+    {
+     "pair": "shape18|tp",
+     "depth": 7.4,
+     "contacts": 99
+    }
+   ],
+   "fits": {
+    "shape18": {
+     "board": {
+      "fits": true,
+      "outside": 0
+     },
+     "screen": {
+      "fits": true,
+      "outside": 0
+     },
+     "sensor": {
+      "fits": true,
+      "outside": 0
+     },
+     "tp": {
+      "fits": true,
+      "outside": 0
+     },
+     "battery": {
+      "fits": true,
+      "outside": 0
+     },
+     "switch": {
+      "fits": false,
+      "outside": 50
+     },
+     "button": {
+      "fits": false,
+      "outside": 29
+     }
+    }
+   },
+   "cables": [
+    {
+     "name": "Écran · 8 fils",
+     "ok": false,
+     "length": 11.1,
+     "buy": [
+      15,
+      3.9
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       7.5,
+       20
+      ]
+     ],
+     "problems": 3
+    },
+    {
+     "name": "Capteur · 4 fils",
+     "ok": false,
+     "length": 5.7,
+     "buy": [
+      10,
+      4.3
+     ],
+     "room": [
+      [
+       9.5,
+       3
+      ],
+      [
+       20,
+       280,
+       14.3,
+       20
+      ]
+     ],
+     "problems": 2
+    },
+    {
+     "name": "accu + → TP4056 B+",
+     "ok": true,
+     "length": 8.8,
+     "buy": [
+      10,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       9.5,
+       3
+      ],
+      [
+       4056,
+       6,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "accu − → TP4056 B−",
+     "ok": true,
+     "length": 5.3,
+     "buy": [
+      7,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       9.5,
+       3
+      ],
+      [
+       4056,
+       11.2,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT+ → interrupteur",
+     "ok": false,
+     "length": 3.7,
+     "buy": [
+      5,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       3.2,
+       3
+      ],
+      [
+       4.5,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "interrupteur → carte (BAT+)",
+     "ok": true,
+     "length": 6.3,
+     "buy": [
+      8,
+      1
+     ],
+     "room": [
+      [
+       14.7,
+       3
+      ],
+      [
+       9.5,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT− → masse de la carte",
+     "ok": true,
+     "length": 3.6,
+     "buy": [
+      5,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       26.3,
+       3
+      ],
+      [
+       9.5,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "bouton → GPIO5",
+     "ok": false,
+     "length": 9.5,
+     "buy": [
+      11,
+      1
+     ],
+     "room": [
+      [
+       16,
+       3
+      ],
+      [
+       9.5,
+       3
+      ]
+     ],
+     "problems": 1
+    },
+    {
+     "name": "bouton → masse",
+     "ok": true,
+     "length": 9.5,
+     "buy": [
+      11,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       9.5,
+       3
+      ]
+     ],
+     "problems": 0
+    }
+   ]
+  },
+  "cube-biseaute-v2-claude.json": {
+   "electronics": [
+    100.5,
+    61,
+    54
+   ],
+   "board": {
+    "cols": 18,
+    "rows": 11,
+    "espMount": "solder",
+    "screenConn": "dupont",
+    "sensorConn": "solder",
+    "blocks": {
+     "esp": [
+      0,
+      2
+     ],
+     "screen": [
+      9,
+      0
+     ],
+     "sensor": [
+      17,
+      3
+     ],
+     "divider": [
+      9,
+      4
+     ],
+     "power": [
+      9,
+      8
+     ],
+     "button": [
+      12,
+      8
+     ]
+    },
+    "standoff": {
+     "len": 6,
+     "side": "under"
+    }
+   },
+   "parts": {
+    "board": {
+     "p": [
+      -23.4,
+      8.5,
+      12.3
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      49.3,
+      16.1,
+      29.4
+     ]
+    },
+    "screen": {
+     "p": [
+      0,
+      34.5,
+      4.5
+     ],
+     "r": [
+      45,
+      0,
+      0
+     ],
+     "size": [
+      92,
+      32.5,
+      32.5
+     ]
+    },
+    "sensor": {
+     "p": [
+      47,
+      11.5,
+      15.5
+     ],
+     "r": [
+      0,
+      0,
+      90
+     ],
+     "size": [
+      10.7,
+      14,
+      14
+     ]
+    },
+    "tp": {
+     "p": [
+      -32.8,
+      26,
+      -18.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      28.8,
+      4.4,
+      17
+     ]
+    },
+    "battery": {
+     "p": [
+      5.2,
+      13.5,
+      -7.5
+     ],
+     "r": [
+      -90,
+      0,
+      0
+     ],
+     "size": [
+      78.5,
+      21,
+      19.5
+     ]
+    },
+    "switch": {
+     "p": [
+      -32.5,
+      30,
+      2.5
+     ],
+     "r": [
+      0,
+      0,
+      90
+     ],
+     "size": [
+      21,
+      15,
+      10
+     ]
+    },
+    "button": {
+     "p": [
+      -30,
+      45.9,
+      -17.7
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      9.7,
+      17.6,
+      11.2
+     ]
+    }
+   },
+   "shapes": {
+    "shape22": {
+     "type": "extrude",
+     "p": [
+      0,
+      0,
+      0
+     ],
+     "r": [
+      0,
+      -90,
+      0
+     ],
+     "dims": [
+      60,
+      60,
+      100
+     ],
+     "size": [
+      100.6,
+      60.6,
+      60.6
+     ]
+    }
+   },
+   "collisions": [],
+   "collisionsWithShapes": [
+    {
+     "pair": "battery|shape22",
+     "depth": 22.5,
+     "contacts": 39
+    },
+    {
+     "pair": "board|shape22",
+     "depth": 18.6,
+     "contacts": 362
+    },
+    {
+     "pair": "button|shape22",
+     "depth": 13.5,
+     "contacts": 31
+    },
+    {
+     "pair": "screen|shape22",
+     "depth": 30,
+     "contacts": 69
+    },
+    {
+     "pair": "sensor|shape22",
+     "depth": 9.2,
+     "contacts": 36
+    },
+    {
+     "pair": "shape22|switch",
+     "depth": 17.5,
+     "contacts": 13
+    },
+    {
+     "pair": "shape22|tp",
+     "depth": 20,
+     "contacts": 98
+    }
+   ],
+   "fits": {
+    "shape22": {
+     "board": {
+      "fits": false,
+      "outside": 2
+     },
+     "screen": {
+      "fits": true,
+      "outside": 0
+     },
+     "sensor": {
+      "fits": true,
+      "outside": 0
+     },
+     "tp": {
+      "fits": false,
+      "outside": 2
+     },
+     "battery": {
+      "fits": true,
+      "outside": 0
+     },
+     "switch": {
+      "fits": false,
+      "outside": 50
+     },
+     "button": {
+      "fits": false,
+      "outside": 25
+     }
+    }
+   },
+   "cables": [
+    {
+     "name": "Écran · 8 fils",
+     "ok": true,
+     "length": 4,
+     "buy": [
+      10,
+      6
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       29,
+       20
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "Capteur · 4 fils",
+     "ok": true,
+     "length": 5.4,
+     "buy": [
+      10,
+      4.6
+     ],
+     "room": [
+      [
+       21.8,
+       3
+      ],
+      [
+       20,
+       280,
+       60,
+       20
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "accu + → TP4056 B+",
+     "ok": true,
+     "length": 8.3,
+     "buy": [
+      10,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       4,
+       3
+      ],
+      [
+       4056,
+       44.5,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "accu − → TP4056 B−",
+     "ok": true,
+     "length": 4.4,
+     "buy": [
+      6,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       14.5,
+       3
+      ],
+      [
+       4056,
+       44.5,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT+ → interrupteur",
+     "ok": true,
+     "length": 3.5,
+     "buy": [
+      5,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       44.5,
+       3
+      ],
+      [
+       16.4,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "interrupteur → carte (BAT+)",
+     "ok": true,
+     "length": 4.1,
+     "buy": [
+      6,
+      1
+     ],
+     "room": [
+      [
+       11.6,
+       3
+      ],
+      [
+       16.8,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT− → masse de la carte",
+     "ok": true,
+     "length": 6.5,
+     "buy": [
+      8,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       44.5,
+       3
+      ],
+      [
+       15.5,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "bouton → GPIO5",
+     "ok": true,
+     "length": 6.4,
+     "buy": [
+      8,
+      1
+     ],
+     "room": [
+      [
+       16,
+       3
+      ],
+      [
+       16.8,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "bouton → masse",
+     "ok": true,
+     "length": 6.4,
+     "buy": [
+      8,
+      1
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       15.5,
+       3
+      ]
+     ],
+     "problems": 0
+    }
+   ]
+  },
+  "cube-compact-v3-claude.json": {
+   "electronics": [
+    98.5,
+    53,
+    47.2
+   ],
+   "board": {
+    "cols": 24,
+    "rows": 10,
+    "espMount": "solder",
+    "screenConn": "dupont",
+    "sensorConn": "solder",
+    "blocks": {
+     "esp": [
+      0,
+      2
+     ],
+     "screen": [
+      9,
+      0
+     ],
+     "divider": [
+      9,
+      3
+     ],
+     "power": [
+      9,
+      7
+     ],
+     "button": [
+      12,
+      7
+     ],
+     "sensor": [
+      23,
+      3
+     ]
+    },
+    "standoff": {
+     "len": 4,
+     "side": "under"
+    },
+    "screenMount": "screws",
+    "mm": [
+     70,
+     30
+    ]
+   },
+   "parts": {
+    "board": {
+     "p": [
+      -2.5,
+      6.5,
+      8.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      70,
+      14.1,
+      30
+     ]
+    },
+    "screen": {
+     "p": [
+      0,
+      26.6,
+      5.5
+     ],
+     "r": [
+      60,
+      0,
+      0
+     ],
+     "size": [
+      92,
+      37.1,
+      25.9
+     ]
+    },
+    "sensor": {
+     "p": [
+      45.5,
+      9.8,
+      -8
+     ],
+     "r": [
+      -90,
+      0,
+      90
+     ],
+     "size": [
+      10.7,
+      14,
+      14
+     ]
+    },
+    "tp": {
+     "p": [
+      -31.8,
+      2.5,
+      -15.2
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      28.8,
+      4.4,
+      17
+     ]
+    },
+    "battery": {
+     "p": [
+      -5.2,
+      46.5,
+      -13
+     ],
+     "r": [
+      180,
+      0,
+      0
+     ],
+     "size": [
+      78.5,
+      19.5,
+      21
+     ]
+    },
+    "switch": {
+     "p": [
+      -31.5,
+      24,
+      4
+     ],
+     "r": [
+      0,
+      0,
+      90
+     ],
+     "size": [
+      21,
+      15,
+      10
+     ]
+    },
+    "button": {
+     "p": [
+      41,
+      37.9,
+      -11.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "size": [
+      9.7,
+      17.6,
+      11.2
+     ]
+    }
+   },
+   "shapes": {
+    "shape303": {
+     "type": "extrude",
+     "p": [
+      0,
+      0,
+      0
+     ],
+     "r": [
+      0,
+      -90,
+      0
+     ],
+     "dims": [
+      53,
+      52,
+      98
+     ],
+     "size": [
+      98.6,
+      52.6,
+      53.6
+     ]
+    },
+    "shape304": {
+     "type": "box",
+     "p": [
+      -3.5,
+      30.7,
+      12.6
+     ],
+     "r": [
+      60,
+      0,
+      0
+     ],
+     "dims": [
+      70,
+      3.1,
+      32
+     ],
+     "size": [
+      70.6,
+      30.1,
+      19.5
+     ]
+    },
+    "shape305": {
+     "type": "cylinder",
+     "p": [
+      -5.2,
+      46.5,
+      -13
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      7,
+      3,
+      7
+     ],
+     "size": [
+      7.6,
+      3.6,
+      7.6
+     ]
+    },
+    "shape306": {
+     "type": "box",
+     "p": [
+      -45.5,
+      42.5,
+      -13
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      1.6,
+      7,
+      21
+     ],
+     "size": [
+      2.2,
+      7.6,
+      21.6
+     ]
+    },
+    "shape307": {
+     "type": "box",
+     "p": [
+      35.1,
+      42.5,
+      -13
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      1.6,
+      7,
+      21
+     ],
+     "size": [
+      2.2,
+      7.6,
+      21.6
+     ]
+    },
+    "shape308": {
+     "type": "box",
+     "p": [
+      44.2,
+      2.5,
+      -15.8
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      4.6,
+      14.6,
+      1.6
+     ],
+     "size": [
+      5.2,
+      15.2,
+      2.2
+     ]
+    },
+    "shape309": {
+     "type": "box",
+     "p": [
+      45.5,
+      2.5,
+      -14.4
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      2,
+      14.6,
+      1.2
+     ],
+     "size": [
+      2.6,
+      15.2,
+      1.8
+     ]
+    },
+    "shape310": {
+     "type": "box",
+     "p": [
+      42.5,
+      2.5,
+      -14.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      1.2,
+      14.6,
+      1
+     ],
+     "size": [
+      1.8,
+      15.2,
+      1.6
+     ]
+    },
+    "shape311": {
+     "type": "box",
+     "p": [
+      44.2,
+      2.5,
+      -0.2
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      4.6,
+      14.6,
+      1.6
+     ],
+     "size": [
+      5.2,
+      15.2,
+      2.2
+     ]
+    },
+    "shape312": {
+     "type": "box",
+     "p": [
+      45.5,
+      2.5,
+      -1.6
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      2,
+      14.6,
+      1.2
+     ],
+     "size": [
+      2.6,
+      15.2,
+      1.8
+     ]
+    },
+    "shape313": {
+     "type": "box",
+     "p": [
+      42.5,
+      2.5,
+      -1.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      1.2,
+      14.6,
+      1
+     ],
+     "size": [
+      1.8,
+      15.2,
+      1.6
+     ]
+    },
+    "shape314": {
+     "type": "box",
+     "p": [
+      45.5,
+      17.1,
+      -8
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      2,
+      1.2,
+      17.2
+     ],
+     "size": [
+      2.6,
+      1.8,
+      17.8
+     ]
+    },
+    "shape315": {
+     "type": "cylinder",
+     "p": [
+      -43,
+      2.5,
+      20.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      7,
+      9,
+      7
+     ],
+     "size": [
+      7.6,
+      9.6,
+      7.6
+     ]
+    },
+    "shape316": {
+     "type": "cylinder",
+     "p": [
+      43,
+      2.5,
+      20.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      7,
+      9,
+      7
+     ],
+     "size": [
+      7.6,
+      9.6,
+      7.6
+     ]
+    },
+    "shape317": {
+     "type": "cylinder",
+     "p": [
+      -43,
+      2.5,
+      -2.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      7,
+      9,
+      7
+     ],
+     "size": [
+      7.6,
+      9.6,
+      7.6
+     ]
+    },
+    "shape318": {
+     "type": "cylinder",
+     "p": [
+      43,
+      2.5,
+      -20.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      7,
+      9,
+      7
+     ],
+     "size": [
+      7.6,
+      9.6,
+      7.6
+     ]
+    },
+    "shape319": {
+     "type": "box",
+     "p": [
+      -16.7,
+      2.5,
+      -15.2
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      2,
+      4,
+      17
+     ],
+     "size": [
+      2.6,
+      4.6,
+      17.6
+     ]
+    },
+    "shape320": {
+     "type": "box",
+     "p": [
+      -47.7,
+      0,
+      -15.2
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      3.1,
+      8.9,
+      12
+     ],
+     "size": [
+      3.7,
+      9.5,
+      12.6
+     ]
+    },
+    "shape321": {
+     "type": "box",
+     "p": [
+      -47.7,
+      17.5,
+      4
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      3.1,
+      13,
+      8.6
+     ],
+     "size": [
+      3.7,
+      13.6,
+      9.2
+     ]
+    },
+    "shape322": {
+     "type": "cylinder",
+     "p": [
+      41,
+      49.2,
+      -11.5
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      7.5,
+      3.1,
+      7.5
+     ],
+     "size": [
+      8.1,
+      3.7,
+      8.1
+     ]
+    },
+    "shape323": {
+     "type": "box",
+     "p": [
+      47.8,
+      3.2,
+      -8
+     ],
+     "r": [
+      0,
+      0,
+      0
+     ],
+     "dims": [
+      3.1,
+      6,
+      10
+     ],
+     "size": [
+      3.7,
+      6.6,
+      10.6
+     ]
+    }
+   },
+   "collisions": [],
+   "collisionsWithShapes": [
+    {
+     "pair": "battery|shape303",
+     "depth": 22.5,
+     "contacts": 39
+    },
+    {
+     "pair": "board|shape303",
+     "depth": 16.6,
+     "contacts": 363
+    },
+    {
+     "pair": "button|shape303",
+     "depth": 10.3,
+     "contacts": 31
+    },
+    {
+     "pair": "button|shape322",
+     "depth": 1.7,
+     "contacts": 6
+    },
+    {
+     "pair": "screen|shape303",
+     "depth": 24.9,
+     "contacts": 57
+    },
+    {
+     "pair": "sensor|shape303",
+     "depth": 14.2,
+     "contacts": 36
+    },
+    {
+     "pair": "shape303|shape304",
+     "depth": 21.9,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape305",
+     "depth": 5.5,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape306",
+     "depth": 4.3,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape307",
+     "depth": 9.5,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape308",
+     "depth": 7.1,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape309",
+     "depth": 4.5,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape310",
+     "depth": 7.1,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape311",
+     "depth": 7.1,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape312",
+     "depth": 4.5,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape313",
+     "depth": 7.1,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape314",
+     "depth": 4.5,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape315",
+     "depth": 9.5,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape316",
+     "depth": 9.5,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape317",
+     "depth": 9.5,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape318",
+     "depth": 9.5,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape319",
+     "depth": 6.5,
+     "contacts": 6
+    },
+    {
+     "pair": "shape303|shape320",
+     "depth": 2.8,
+     "contacts": 4
+    },
+    {
+     "pair": "shape303|shape321",
+     "depth": 2.8,
+     "contacts": 4
+    },
+    {
+     "pair": "shape303|shape322",
+     "depth": 2.8,
+     "contacts": 4
+    },
+    {
+     "pair": "shape303|shape323",
+     "depth": 2.8,
+     "contacts": 4
+    },
+    {
+     "pair": "shape303|switch",
+     "depth": 17.5,
+     "contacts": 13
+    },
+    {
+     "pair": "shape303|tp",
+     "depth": 6.9,
+     "contacts": 98
+    },
+    {
+     "pair": "shape320|tp",
+     "depth": 0.3,
+     "contacts": 2
+    },
+    {
+     "pair": "shape321|switch",
+     "depth": 2.3,
+     "contacts": 4
+    }
+   ],
+   "fits": {
+    "shape303": {
+     "board": {
+      "fits": true,
+      "outside": 0
+     },
+     "screen": {
+      "fits": true,
+      "outside": 0
+     },
+     "sensor": {
+      "fits": true,
+      "outside": 0
+     },
+     "tp": {
+      "fits": false,
+      "outside": 3
+     },
+     "battery": {
+      "fits": true,
+      "outside": 0
+     },
+     "switch": {
+      "fits": false,
+      "outside": 50
+     },
+     "button": {
+      "fits": false,
+      "outside": 25
+     }
+    }
+   },
+   "cables": [
+    {
+     "name": "Écran · 8 fils",
+     "ok": true,
+     "length": 5.1,
+     "buy": [
+      10,
+      4.9
+     ],
+     "room": [
+      [
+       60,
+       3
+      ],
+      [
+       26.9,
+       20
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "Capteur · 4 fils",
+     "ok": true,
+     "length": 4.9,
+     "buy": [
+      10,
+      5.1
+     ],
+     "room": [
+      [
+       17.8,
+       3
+      ],
+      [
+       20,
+       280,
+       60,
+       20
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "accu + → TP4056 B+",
+     "ok": true,
+     "length": 8,
+     "buy": [
+      9,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       13.5,
+       3
+      ],
+      [
+       4056,
+       33.8,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "accu − → TP4056 B−",
+     "ok": true,
+     "length": 6.3,
+     "buy": [
+      8,
+      1
+     ],
+     "room": [
+      [
+       18650,
+       3,
+       3
+      ],
+      [
+       4056,
+       35.6,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT+ → interrupteur",
+     "ok": true,
+     "length": 3.5,
+     "buy": [
+      5,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       35.5,
+       3
+      ],
+      [
+       8.9,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "interrupteur → carte (BAT+)",
+     "ok": true,
+     "length": 4.4,
+     "buy": [
+      6,
+      1
+     ],
+     "room": [
+      [
+       13.6,
+       3
+      ],
+      [
+       13.4,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "TP4056 OUT− → masse de la carte",
+     "ok": true,
+     "length": 5.6,
+     "buy": [
+      7,
+      1
+     ],
+     "room": [
+      [
+       4056,
+       44.6,
+       3
+      ],
+      [
+       4.6,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "bouton → GPIO5",
+     "ok": true,
+     "length": 6.6,
+     "buy": [
+      8,
+      1
+     ],
+     "room": [
+      [
+       5.7,
+       3
+      ],
+      [
+       13.4,
+       3
+      ]
+     ],
+     "problems": 0
+    },
+    {
+     "name": "bouton → masse",
+     "ok": true,
+     "length": 7.9,
+     "buy": [
+      9,
+      1
+     ],
+     "room": [
+      [
+       4,
+       3
+      ],
+      [
+       4.6,
+       3
+      ]
+     ],
+     "problems": 0
+    }
+   ]
+  }
+ }
+}
