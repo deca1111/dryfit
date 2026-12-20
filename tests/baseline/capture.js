@@ -3,7 +3,7 @@
 //
 //   const snap = await ink.run('tests/baseline/capture.js')
 //
-// For each config listed in configs/index.json, then each test fixture of
+// For each config listed in projects/inkstation/variants/index.json, then each test fixture of
 // tests/baseline/fixtures (other perfboard mounts), it loads the config, routes
 // the cables and records part positions and sizes, a geometry fingerprint of
 // every part (mesh count and summed box volume), collisions, fits and cables.
@@ -15,7 +15,7 @@
 // on the scene follows along while this runs.
 
 const SOURCES = args.sources || [
-  { index: 'configs/index.json', dir: 'configs/', prefix: '' },
+  { index: 'projects/inkstation/variants/index.json', dir: 'projects/inkstation/variants/', prefix: '' },
   { index: 'tests/baseline/fixtures/index.json', dir: 'tests/baseline/fixtures/', prefix: 'fixtures/' },
 ];
 

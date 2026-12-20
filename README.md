@@ -28,20 +28,22 @@ python serve.py
 
 Then open http://localhost:8123. The server uses the Python standard library
 only. It keeps every browser open on it in sync, live, and lets "Enregistrer"
-write layouts straight into `configs/`.
+write layouts (variants) straight into `projects/inkstation/variants/`.
 
-In the page, type `ink.help()` in the browser console for the API. A design
+In the page, type `ink.help()` in the browser console for the API. An enclosure
 script runs with:
 
 ```js
-await ink.run('designs/cube-compact.js', { D: 53, H: 52 })
+await ink.run('projects/inkstation/enclosures/compact-cube.js', { D: 53, H: 52 })
 ```
 
 ## Status
 
-Early. The engine still contains the inkstation parts, wiring and e-paper
-simulation; the next step is to split it into a generic engine, a parts
-library and per-project folders (see [CLAUDE.md](CLAUDE.md)). The interface
+Early. Parts live in a library (`parts/`), the inkstation build is a project
+(`projects/inkstation/`: parts, wires, variants, enclosure scripts), but the
+engine still carries the inkstation e-paper simulation and opens that one
+project only. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for where it
+is going. The interface
 text is in French for now.
 
 ## License

@@ -1,13 +1,14 @@
-"""Local server for the assembly simulator (Python standard library only).
+"""Local server for dryfit (Python standard library only).
 
-    python sim/serve.py [port]        then open http://localhost:8123
+    python serve.py [port]        then open http://localhost:8123
 
-On top of serving the files it offers two small JSON endpoints:
+On top of serving the files it offers a few small JSON endpoints:
 
   /api/live      shared state of the scene, so several browsers stay in step
                  (GET waits up to 25 s for a change: "long polling")
-  /api/configs   POST a config to save it as sim/configs/<name>.json and list
-                 it in sim/configs/index.json
+  /api/configs   POST a variant to save it as <project>/variants/<name>.json
+                 and list it in <project>/variants/index.json
+  /api/baseline  PUT the regression baseline (tests/baseline)
 
 It only listens on 127.0.0.1: nothing is reachable from the network.
 """
@@ -21,7 +22,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-CONFIGS = os.path.join(ROOT, "configs")
+# the open project (opening any folder comes with the home screen, migration step 4)
+VARIANTS = os.path.join(ROOT, "projects", "inkstation", "variants")
 LIVE_FILE = os.path.join(ROOT, ".live.json")  # survives a server restart; not committed
 BASELINE = os.path.join(ROOT, "tests", "baseline", "baseline.json")
 
@@ -36,17 +38,22 @@ except (OSError, ValueError):
 
 def slugify(text):
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "config"
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "variant"
+
+
+def pretty_json(obj):
+    """Two-space JSON, with short arrays of plain values kept on one line."""
+    text = json.dumps(obj, ensure_ascii=False, indent=2)
+    return re.sub(r"\[\s+([^\[\]{}]*?)\s+\]", lambda m: "[" + re.sub(r",\s+", ", ", m.group(1)) + "]", text)
 
 
 def save_config(cfg):
-    name = str(cfg.get("name") or "config")
+    name = str(cfg.get("name") or "variant")
     file = slugify(name) + ".json"
-    os.makedirs(CONFIGS, exist_ok=True)
-    with open(os.path.join(CONFIGS, file), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(cfg, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-    index_path = os.path.join(CONFIGS, "index.json")
+    os.makedirs(VARIANTS, exist_ok=True)
+    with open(os.path.join(VARIANTS, file), "w", encoding="utf-8", newline="\n") as f:
+        f.write(pretty_json(cfg) + "\n")
+    index_path = os.path.join(VARIANTS, "index.json")
     try:
         with open(index_path, encoding="utf-8") as f:
             index = json.load(f)
@@ -135,10 +142,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"error": "not found"}, 404)
         try:
             cfg = self.read_json()["config"]
-            if cfg.get("format") != "inkstation-sim":
+            if cfg.get("format") != "dryfit-variant" or not isinstance(cfg.get("board"), dict):
                 raise ValueError
         except (ValueError, KeyError, TypeError, AttributeError):
-            return self.send_json({"error": "config non reconnue"}, 400)
+            return self.send_json({"error": "not a dryfit variant"}, 400)
         self.send_json({"file": save_config(cfg)})
 
 
@@ -146,5 +153,5 @@ if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
-    print(f"Simulateur : http://localhost:{port}  (Ctrl+C pour arrêter)")
+    print(f"dryfit: http://localhost:{port}  (Ctrl+C to stop)")
     server.serve_forever()

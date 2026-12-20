@@ -5,6 +5,7 @@
 // the same functions as the UI, so it lands in the undo history and the configs.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { patchBoard } from './project.js';
 
 const D2R = Math.PI / 180;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -54,11 +55,19 @@ export function installAgent(ctx) {
     ctx.updateDesignUi();
     if (c.shape) { c.live(); ctx.saveShapes(); } else ctx.saveLayout();
   }
-  // r in degrees (x, y, z, three.js "XYZ" order, like the gizmo)
-  function set(id, { p, r } = {}) {
+  // r in degrees (x, y, z, three.js "XYZ" order, like the gizmo); any other
+  // key is an option of the part (e.g. ink.set('screen', { mount: 'screws' }))
+  function set(id, { p, r, ...opts } = {}) {
     const c = root(id);
     if (p) c.group.position.set(...p);
     if (r) c.group.rotation.set(r[0] * D2R, r[1] * D2R, r[2] * D2R);
+    const keys = Object.keys(opts);
+    if (keys.length) {
+      const own = comps[id].options || {};
+      const bad = keys.filter((k) => !own[k]);
+      if (bad.length) throw new Error(`${id} has no option ${bad.join(', ')} (options: ${Object.keys(own).join(', ') || 'none'})`);
+      ctx.setPartOptions(id, opts);
+    }
     changed(c);
     return describe(c);
   }
@@ -565,24 +574,33 @@ export function installAgent(ctx) {
   });
 
   // ---------------------------------------------------------------- perfboard
-  // read or change the perfboard: size in holes, mounts, standoffs
+  // read or change the perfboard: size in holes (cols, rows), real size (mm),
+  // standoffs, and its items: { items: { esp: { at: [0, 2], mount: 'solder' } } }.
+  // The old keys (blocks, espMount, screenConn, sensorConn, screenMount) still work.
   function board(opts) {
-    if (opts) ctx.changeLayout((l) => {
-      for (const k of ['cols', 'rows', 'espMount', 'screenConn', 'sensorConn', 'screenMount', 'mm', 'blocks']) if (opts[k] !== undefined) l[k] = structuredClone(opts[k]);
-      if (opts.standoff) l.standoff = { len: 6, side: 'under', ...(l.standoff || {}), ...opts.standoff };
-    });
+    if (opts) {
+      let screenMount;
+      ctx.changeLayout((l) => {
+        const { board: b, screenMount: sm } = patchBoard(l, opts);
+        screenMount = sm;
+        for (const k of Object.keys(l)) delete l[k];
+        Object.assign(l, b);
+      });
+      if (screenMount !== undefined) set('screen', { mount: screenMount });
+    }
     const l = ctx.getLayout(), r = ctx.boardReport();
     return {
-      screenMount: l.screenMount || 'standoffs', cols: l.cols, rows: l.rows, size: `${r1(r.w)} × ${r1(r.d)} mm`, espMount: l.espMount, screenConn: l.screenConn, sensorConn: l.sensorConn,
+      cols: l.cols, rows: l.rows, ...(l.mm ? { mm: l.mm } : {}), size: `${r1(r.w)} × ${r1(r.d)} mm`,
       standoff: l.standoff || { len: 6, side: 'under' },
-      blocks: Object.fromEntries(Object.entries(l.blocks).map(([k, v]) => [k, { at: v, size: r.items[k] ? [r.items[k].w, r.items[k].h] : null }])),
+      items: Object.fromEntries(Object.entries(l.items).map(([k, v]) => [k, { ...v, size: r.items[k] ? [r.items[k].w, r.items[k].h] : null }])),
       warnings: r.warnings,
     };
   }
-  // move a block on the board, in holes: block('sensor', [25, 6])
+  // move an item on the board, in holes: block('sensor', [25, 6])
   function block(id, at) {
-    if (!ctx.getLayout().blocks[id]) throw new Error(`bloc inconnu : ${id} (${Object.keys(ctx.getLayout().blocks).join(', ')})`);
-    ctx.changeLayout((l) => { l.blocks[id] = [...at]; });
+    const items = ctx.getLayout().items;
+    if (!items[id]) throw new Error(`unknown board item: ${id} (${Object.keys(items).join(', ')})`);
+    ctx.changeLayout((l) => { l.items[id].at = [...at]; });
     return { warnings: ctx.boardReport().warnings, cables: cables().filter((c) => !c.ok) };
   }
 
@@ -666,38 +684,40 @@ export function installAgent(ctx) {
     clearMarks: () => clearMarks(), view, clean, say, showBanner, setMarks, section,
     select: (id) => ctx.select(id), mode: (m) => ctx.setMode(m), wires: (on) => ctx.setShowWires(on),
     config: (name) => ctx.getConfig(name),
-    // run a design script from the site (e.g. 'designs/pupitre.js') with `ink` and `args` in scope
+    // run an enclosure script from the site with `ink` and `args` in scope
+    // (e.g. 'projects/inkstation/enclosures/desk.js')
     async run(path, args = {}) {
       const code = await (await fetch(path, { cache: 'no-store' })).text();
       return new Function('ink', 'args', `return (async () => {\n${code}\n})()`)(ink, args);
     },
-    // save the current scene as sim/configs/<name>.json (needs serve.py)
+    // save the current scene as a variant of the project (needs serve.py)
     async save(name) {
       const r = await fetch('api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: ctx.getConfig(name) }) });
-      return r.ok ? (await r.json()).file : `erreur ${r.status}`;
+      return r.ok ? (await r.json()).file : `error ${r.status}`;
     }, load: (cfg) => ctx.applyConfig(cfg), undo: ctx.undo, redo: ctx.redo,
+    project: () => ctx.project,
     three: { THREE, scene, camera, controls, comps },
     help() {
-      return `ink — piloter le simulateur (unités : mm et degrés)
-  state()                         pièces, volumes, encombrement de l'électronique
-  set(id, {p:[x,y,z], r:[rx,ry,rz]})   placer une pièce · move(id,[dx,dy,dz]) · turn(id,'x'|'y'|'z',deg)
-  drop(id, y|idDessous)           poser une pièce sur le tapis ou sur une autre
+      return `ink — drive dryfit (units: mm and degrees)
+  state()                         parts, shapes, overall size of the electronics
+  set(id, {p:[x,y,z], r:[rx,ry,rz], ...options})   place a part, set its options (screen: mount 'standoffs'|'screws')
+  move(id,[dx,dy,dz]) · turn(id,'x'|'y'|'z',deg) · drop(id, y|idBelow)
   shape({type, dims:[x,y,z], p, r, name, color, opacity, radius, profile})
-        type : box | rbox | cylinder | extrude (profile = silhouette [[x,y],…] extrudée sur z)
-        wall : épaisseur de paroi en mm (affiche l'intérieur utile de la coque)
+        type: box | rbox | cylinder | extrude (profile = outline [[z,y],…] extruded along x)
+        wall: wall thickness in mm (shows the usable inside of the shell)
   remove(id) · clearShapes()
-  collisions({margin, shapes})    pièces qui rentrent les unes dans les autres (zones en rouge)
-  fits(idVolume, {wall})          chaque pièce tient-elle dans le volume (paroi : celle du volume) ?
-  cables({show})                  longueur de chaque câble, Dupont à acheter, place devant les fiches, trajet
-  board({cols, rows, espMount, screenConn, sensorConn, standoff:{len, side:'under'|'over'}, screenMount:'standoffs'|'screws'})
-  block(id, [col, ligne])         déplacer un bloc sur la carte (esp, screen, sensor, divider, power, button)
-  section('x'|'y'|'z', mm, {keep:'-'|'+'})   vue en coupe · section(null) pour arrêter
-  measure([x,y,z],[x,y,z], {label}) · markBox(min, max, texte) · clearMarks()
+  collisions({margin, shapes})    parts that go into each other (red zones)
+  fits(shapeId, {wall})           does each part fit in the volume (wall: the volume's own)?
+  cables({show})                  length of each cable, Dupont to buy, room in front of the plugs, path
+  board({cols, rows, mm, standoff:{len, side:'under'|'over'}, items:{esp:{at:[c,r], mount}, screen:{conn}, …}})
+  block(id, [col, row])           move an item on the board (esp, screen, sensor, divider, power, button)
+  section('x'|'y'|'z', mm, {keep:'-'|'+'})   section view · section(null) to stop
+  measure([x,y,z],[x,y,z], {label}) · markBox(min, max, text) · clearMarks()
   view('iso'|'iso2'|'front'|'back'|'left'|'right'|'top'|[x,y,z], {ids})
-  clean(true|false) · say('texte') · select(id) · mode('design') · wires(false)
-  config() · load(cfg) · undo() · redo()
-  run('designs/pupitre.js', {D: 42})   lancer un script de conception paramétré
-  save('Nom')                     enregistrer la scène dans sim/configs`;
+  clean(true|false) · say('text') · select(id) · mode('design') · wires(false)
+  config() (the scene as a variant) · load(variant) · undo() · redo() · project()
+  run('projects/inkstation/enclosures/desk.js', {D: 42})   run a parametric enclosure script
+  save('Name')                    save the scene as a variant of the project`;
     },
   };
   return ink;

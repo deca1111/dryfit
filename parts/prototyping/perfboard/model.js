@@ -1,24 +1,26 @@
 // A 2.54 mm perfboard with what is mounted on it, and the wiring underneath.
 //
 // build({ layout, items, nets, netColors }, lib)
-//   layout   size and placement: { cols, rows, mm?: [w, d], standoff?: {len, side},
-//            blocks: { itemId: [col, row] }, ...options read by the items }
-//   items    what can be mounted, by id (see ITEM KINDS below)
+//   layout   size and placement (a variant's "board"): { cols, rows, mm?: [w, d],
+//            standoff?: {len, side}, items: { itemId: { at: [col, row], mount?, conn? } } }
+//   items    what can be mounted, by id (see ITEM KINDS below); an item that has
+//            no position in the layout is not mounted
 //   nets     what is tied together under the board:
 //            [{ net: 'gnd', name: 'Ground', pins: ['esp.GND', 'sensor.GND', ...] }]
 //   netColors  colour of each net kind, for the insulated jumpers
 //
 // ITEM KINDS (positions inside an item are in holes, from its top-left hole):
-//   module    a library part on two rows of headers: { kind, part, name, layoutKey }
+//   module    a library part on its pin rows: { kind, part, name }
 //             its footprint (pin rows, size, body position) comes from its part.json;
-//             layout[layoutKey]: 'socket' (female headers, removable) or 'solder'
+//             layout option mount: 'socket' (female headers, removable, default) or 'solder'
 //   header    a row of pins for an off-board cable: { kind, name, pins: [...], dir: 'x'|'z',
-//             layoutKey, label: { text, width, size } }
-//             layout[layoutKey]: 'dupont' (straight), 'angle' (right-angle) or 'solder' (wires)
+//             silkscreen: { text, width, size } }
+//             layout option conn: 'dupont' (straight, default), 'angle' (right-angle) or 'solder'
 //   passives  through-hole resistors and capacitors: { kind, name, size: [w, h],
 //             parts: [{ type: 'resistor'|'ceramic-cap', from: [i, j], to: [i, j], bands? }],
-//             pins: { name: [i, j] }, label: { text, size } }
-//   pads      solder pads for wires: { kind, name, pins: { name: [i, j] }, labels: { name: text } }
+//             pins: { name: [i, j] }, silkscreen: { text, size } }
+//   pads      solder pads for wires: { kind, name, pins: { name: [i, j] }, silkscreen: { name: text } }
+// Items may also carry label / labelY (the tag shown in the scene); the board ignores them.
 //
 // Wire anchors are named '<itemId>.<pin>' (e.g. 'screen.BUSY', 'power.VIN').
 import { THREE, MAT, PITCH, std, mesh, box, cyl, anchor, solderBlob, textPlane } from '../../common.js';
@@ -72,7 +74,7 @@ function describeItems(items, lib) {
 function pinHoles(l, info) {
   const H = {};
   for (const [id, it] of Object.entries(info)) {
-    const at = l.blocks[id];
+    const at = l.items?.[id]?.at;
     if (!at) continue;
     for (const [p, [di, dj]] of Object.entries(it.pinOffsets)) H[`${id}.${p}`] = [at[0] + di, at[1] + dj];
   }
@@ -84,7 +86,7 @@ const pinLabel = (key) => { const k = key.indexOf('.'); return `${key.slice(k + 
 export function validate(l, info) {
   const warnings = [], bad = new Set(), occ = new Map(), pairs = new Set();
   for (const [id, it] of Object.entries(info)) {
-    const at = l.blocks[id];
+    const at = l.items?.[id]?.at;
     if (!at) continue;
     const [i, j] = at;
     if (i < 0 || j < 0 || i + it.w > l.cols || j + it.h > l.rows) {
@@ -102,8 +104,9 @@ export function validate(l, info) {
     warnings.push(`${info[a].name} overlaps ${lower(info[b].name)}.`);
   }
   for (const [id, it] of Object.entries(info)) {
-    if (it.kind !== 'header' || !l.blocks[id]) continue;
-    if (l[it.layoutKey] === 'angle' && edgeOut(l, l.blocks[id], it.dir).gap > 0) {
+    const at = l.items?.[id]?.at;
+    if (it.kind !== 'header' || !at) continue;
+    if (l.items[id].conn === 'angle' && edgeOut(l, at, it.dir).gap > 0) {
       warnings.push(`${it.name} is right-angled but not at the board edge: its plugs pass over the board.`);
     }
   }
@@ -162,10 +165,10 @@ function femaleHeader(n, cx, y0, cz, axis = 'x') {
 }
 
 // A module on its pin rows: female headers (socket) or soldered on its own pins.
-function moduleItem(it, at, l, G, T, lib) {
+function moduleItem(id, it, at, l, G, T, lib) {
   const g = new THREE.Group();
   const fp = lib.meta(it.part).footprint;
-  const socket = (l[it.layoutKey] || 'socket') === 'socket';
+  const socket = (l.items[id]?.mount || 'socket') === 'socket';
   for (const row of fp.rows) {
     const n = row.pins.length;
     const along = (row.dir === 'z' ? row.at[1] : row.at[0]) + (n - 1) / 2;
@@ -184,7 +187,7 @@ function moduleItem(it, at, l, G, T, lib) {
 // Header for an off-board cable: straight Dupont, right-angle, or wires soldered in.
 function header(id, it, origin, l, G, T, anchors) {
   const g = new THREE.Group();
-  const n = it.pins.length, axis = it.dir || 'x', type = l[it.layoutKey] || 'dupont';
+  const n = it.pins.length, axis = it.dir || 'x', type = l.items[id]?.conn || 'dupont';
   const holes = it.pins.map((_, k) => (axis === 'x' ? [origin[0] + k, origin[1]] : [origin[0], origin[1] + k]));
   const cx = G.x(axis === 'x' ? origin[0] + (n - 1) / 2 : origin[0]);
   const cz = G.z(axis === 'x' ? origin[1] : origin[1] + (n - 1) / 2);
@@ -366,38 +369,39 @@ export function build({ layout: l, items = {}, nets = [], netColors = {} } = {},
   };
 
   for (const [id, it] of Object.entries(info)) {
-    const at = l.blocks[id];
+    const at = l.items?.[id]?.at;
     if (!at) continue;
     const [i, j] = at;
     const bg = new THREE.Group();
     g.add(bg);
     blocks[id] = bg;
     if (it.kind === 'module') {
-      const m = moduleItem(it, at, l, G, T, lib);
+      const m = moduleItem(id, it, at, l, G, T, lib);
       bg.add(m.group);
       modules[id] = m.built;
     } else if (it.kind === 'header') {
       bg.add(header(id, it, at, l, G, T, anchors));
       // label beside the row (above it for a row along x, left of it along z),
       // unless a right-angle header's plastic sits on that side
-      if (it.label) {
+      const sk = it.silkscreen;
+      if (sk) {
         const n = it.pins.length;
-        const angle = l[it.layoutKey] === 'angle', o = edgeOut(l, at, it.dir || 'x');
-        if (it.dir === 'z') { if (!(angle && o.dx < 0)) lab(it.label.text, i - 1, j + (n - 1) / 2, it.label.width, it.label.size ?? 1.3, Math.PI / 2); }
-        else if (!(angle && o.dz < 0)) lab(it.label.text, i + (n - 1) / 2, j - 0.95, it.label.width, it.label.size ?? 1.4);
+        const angle = l.items[id].conn === 'angle', o = edgeOut(l, at, it.dir || 'x');
+        if (it.dir === 'z') { if (!(angle && o.dx < 0)) lab(sk.text, i - 1, j + (n - 1) / 2, sk.width, sk.size ?? 1.3, Math.PI / 2); }
+        else if (!(angle && o.dz < 0)) lab(sk.text, i + (n - 1) / 2, j - 0.95, sk.width, sk.size ?? 1.4);
       }
     } else if (it.kind === 'passives') {
       for (const p of it.parts) {
         if (p.type === 'resistor') bg.add(resistor(G, i + p.from[0], i + p.to[0], j + p.from[1], T, p.bands));
         else if (p.type === 'ceramic-cap') bg.add(ceramicCap(G, i + p.from[0], i + p.to[0], j + p.from[1], T));
       }
-      if (it.label) lab(it.label.text, i + (it.w - 1) / 2, j + it.h + 0.3, it.w, it.label.size ?? 1.2);
+      if (it.silkscreen) lab(it.silkscreen.text, i + (it.w - 1) / 2, j + it.h + 0.3, it.w, it.silkscreen.size ?? 1.2);
     } else if (it.kind === 'pads') {
       const ci = i + 2.2 < l.cols - 1 ? i + 2 : i - 2; // labels beside the pads
       for (const [pin, [di, dj]] of Object.entries(it.pins)) {
         bg.add(solderBlob(G.x(i + di), T, G.z(j + dj)));
         anchors[`${id}.${pin}`] = anchor(G.x(i + di), T + 0.8, G.z(j + dj), 0, 1, 0);
-        if (it.labels?.[pin]) lab(it.labels[pin], ci, j + dj, 3.2, 1.2);
+        if (it.silkscreen?.[pin]) lab(it.silkscreen[pin], ci, j + dj, 3.2, 1.2);
       }
     }
   }
@@ -406,7 +410,7 @@ export function build({ layout: l, items = {}, nets = [], netColors = {} } = {},
   const badMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   for (const id of report.bad) {
     const { w: bw, h: bh } = info[id];
-    const [i, j] = l.blocks[id];
+    const [i, j] = l.items[id].at;
     const o = new THREE.Mesh(new THREE.PlaneGeometry(bw * PITCH, bh * PITCH), badMat);
     o.rotation.x = -Math.PI / 2;
     o.position.set(G.x(i + (bw - 1) / 2), T + 0.08, G.z(j + (bh - 1) / 2));

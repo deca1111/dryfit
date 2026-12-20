@@ -7,6 +7,9 @@
   "params": {
     "texture": "optional canvas texture shown on the active area"
   },
+  "options": {
+    "mount": { "values": ["standoffs", "screws"], "default": "standoffs", "help": "on 6 mm bench standoffs, or screwed by its corner holes in a case" }
+  },
   "pins": {
     "BUSY": { "role": "gpio" },
     "RES": { "role": "gpio" },

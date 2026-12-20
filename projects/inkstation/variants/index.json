@@ -1,19 +1,19 @@
 [
   {
     "file": "premier-essai.json",
-    "name": "Premier essai de forme"
+    "name": "First shape attempt"
   },
   {
     "file": "pupitre-essai-2.json",
-    "name": "Pupitre incliné (essai 2)"
+    "name": "Sloped desk (attempt 2)"
   },
   {
     "file": "pupitre-coque-claude.json",
-    "name": "Pupitre + coque de profil (proposition Claude)"
+    "name": "Desk + profile shell (Claude proposal)"
   },
   {
     "file": "pupitre-v1-claude.json",
-    "name": "Pupitre v1 (Claude)"
+    "name": "Desk v1 (Claude)"
   },
   {
     "file": "v1.json",
@@ -21,10 +21,10 @@
   },
   {
     "file": "cube-biseaute-v2-claude.json",
-    "name": "Cube biseauté v2 (Claude)"
+    "name": "Bevelled cube v2 (Claude)"
   },
   {
     "file": "cube-compact-v3-claude.json",
-    "name": "Cube compact v3 (Claude)"
+    "name": "Compact cube v3 (Claude)"
   }
 ]

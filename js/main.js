@@ -6,7 +6,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadLibrary } from '../parts/library.js';
 import { MAT } from '../parts/common.js';
-import * as INK from './inkstation.js';
+import { migrateConfig, migrateBoard, patchBoard, toDeg, toRad, VARIANT_FORMAT } from './project.js';
 import { Station, WAKE_S, REFRESH_S, CAPACITY } from './sim.js';
 import { createEpaper } from './epaper.js';
 import { INFO, WIRE_KIND } from './info.js';
@@ -16,6 +16,11 @@ import { installLive } from './live.js';
 
 const lib = await loadLibrary();
 const PB = lib.module('prototyping/perfboard');
+// the open project (step 4 of the migration lets the user open any folder)
+const PROJECT_DIR = 'projects/inkstation/';
+const project = await (await fetch(`${PROJECT_DIR}dryfit.json`, { cache: 'no-store' })).json();
+const BOARD_DEF = project.parts.board; // the engine still expects its perfboard under the id 'board'
+const D2R = Math.PI / 180;
 const MAT_W = 400, MAT_D = 300;
 const $ = (id) => document.getElementById(id);
 const fr = (x, d = 1) => x.toFixed(d).replace('.', ',');
@@ -167,17 +172,32 @@ function addComp(id, built, { pos = [0, 0], ry = 0, dragRoot = null, label, labe
 
 // ---------- the perfboard is rebuilt whenever its layout changes ----------
 const BOARD_KEY = 'inkstation-sim-board-v1';
-const BOARD_HOME = { x: 0, z: 10, ry: 0, y: PB.BOARD_LIFT };
+const OPTIONS_KEY = 'inkstation-sim-options-v1';
+const homeOf = (h = {}) => ({ x: h.p?.[0] ?? 0, z: h.p?.[2] ?? 0, ry: (h.r?.[1] ?? 0) * D2R, y: h.p?.[1] ?? 0 });
+const BOARD_HOME = homeOf(BOARD_DEF.home);
+// options a variant sets on a part (e.g. the screen's mount), applied by the part itself
+const partOptions = (() => {
+  try { return JSON.parse(localStorage.getItem(OPTIONS_KEY) || '{}') || {}; } catch { return {}; }
+})();
 let layout = (() => {
   try {
-    const s = JSON.parse(localStorage.getItem(BOARD_KEY) || 'null');
-    if (s && s.blocks) return s;
+    const { board: b, screenMount } = migrateBoard(JSON.parse(localStorage.getItem(BOARD_KEY) || 'null'));
+    if (screenMount && screenMount !== 'standoffs') partOptions.screen = { ...(partOptions.screen || {}), mount: screenMount };
+    if (b?.items) return b;
   } catch { /* ignore */ }
-  return PB.cloneLayout(INK.PROTO_LAYOUT);
+  return PB.cloneLayout(BOARD_DEF.presets.prototype.board);
 })();
 let board = null;
-let screenBuilt = null;
-const applyScreenMount = () => screenBuilt?.standoffs.forEach((m) => { m.visible = layout.screenMount !== 'screws'; });
+function applyPartOptions() {
+  for (const c of Object.values(comps)) {
+    if (c.options) for (const [k, fn] of Object.entries(c.options)) fn(partOptions[c.id]?.[k]);
+  }
+}
+function setPartOptions(id, opts) {
+  partOptions[id] = { ...(partOptions[id] || {}), ...opts };
+  applyPartOptions();
+  saveLayout();
+}
 let xray = false;
 const sharedMats = new Set(Object.values(MAT));
 function disposeTree(obj) {
@@ -197,20 +217,23 @@ function mountBoard() {
     pickRoots.splice(pickRoots.indexOf(g), 1);
     disposeTree(g);
   }
-  board = lib.build('prototyping/perfboard', INK.boardParams(layout));
+  for (const c of Object.values(comps)) if (c.dragRoot === 'board' && c.id !== 'board') delete comps[c.id];
+  board = lib.build(BOARD_DEF.part, { layout, items: BOARD_DEF.items, nets: BOARD_DEF.nets, netColors: BOARD_DEF.netColors });
   addComp('board', board, {
-    pos: prev ? [prev.x, prev.z] : [BOARD_HOME.x, BOARD_HOME.z], ry: prev ? prev.ry : 0,
-    label: 'Perfboard', labelY: 2, labelZ: board.report.d / 2 + 5,
+    pos: prev ? [prev.x, prev.z] : [BOARD_HOME.x, BOARD_HOME.z], ry: prev ? prev.ry : BOARD_HOME.ry,
+    label: BOARD_DEF.label, labelY: BOARD_DEF.labelY ?? 2, labelZ: board.report.d / 2 + 5,
   });
   comps.board.home = BOARD_HOME;
   if (prev) { board.group.rotation.x = prev.rx; board.group.rotation.z = prev.rz; board.group.position.y = prev.y; }
   if (ready && selected && comps[selected]?.dragRoot === 'board') attachGizmo();
-  addComp('esp', board.modules.esp, { dragRoot: 'board', label: 'ESP32-C3', labelY: 12 });
-  addComp('divider', { group: board.blocks.divider, anchors: {} }, { dragRoot: 'board' });
+  // what is mounted on the board can be picked too (modules, passives); it moves with the board
+  for (const [id, it] of Object.entries(BOARD_DEF.items)) {
+    if (board.modules[id]) addComp(id, board.modules[id], { dragRoot: 'board', label: it.label, labelY: it.labelY ?? 12 });
+    else if (it.kind === 'passives' && board.blocks[id]) addComp(id, { group: board.blocks[id], anchors: {} }, { dragRoot: 'board' });
+  }
   board.xray.traverse((o) => { if (o.isMesh) o.userData.compId = 'board'; });
   board.setXray(xray);
-  // screen mount (stored with the board settings): bench standoffs or screwed in a case
-  applyScreenMount();
+  applyPartOptions();
   if (!ready) return;
   rebuildWiresFor('board');
   if (selected && comps[selected]?.labelEl) comps[selected].labelEl.classList.add('sel');
@@ -220,20 +243,22 @@ function mountBoard() {
 function saveBoard() { localStorage.setItem(BOARD_KEY, JSON.stringify(layout)); recordHistory(); }
 mountBoard();
 
-screenBuilt = lib.build('displays/weact-epaper-2in9', { texture: epTex });
-addComp('screen', screenBuilt, { pos: [0, -72], label: 'E-paper screen', labelY: 22 });
-applyScreenMount();
-addComp('sensor', lib.build('sensors/aht20-bmp280'), { pos: [95, 22], ry: -Math.PI / 2, label: 'AHT20 + BMP280 sensor', labelY: 22 });
-addComp('tp', lib.build('power/tp4056-usb-c'), { pos: [-92, -12], label: 'TP4056 charger', labelY: 14 });
-addComp('battery', lib.build('power/18650-cell-holder'), { pos: [-88, 62], label: '18650 cell', labelY: 28 });
-addComp('switch', lib.build('switches/kcd11-rocker'), { pos: [-50, 22], label: 'Switch', labelY: 30 });
-addComp('button', lib.build('switches/pbs110-push-button'), { pos: [58, 66], label: 'Wake button', labelY: 28 });
-const mug = addComp('mug', lib.build('reference/mug'), { pos: [165, -95], label: 'Mug', labelY: 112 });
+// the project's parts, at their home position
+// (runtime params: the inkstation simulation draws the e-paper; moves out in step 6)
+const runtimeParams = { screen: { texture: epTex } };
+for (const [id, def] of Object.entries(project.parts)) {
+  if (id === 'board') continue;
+  const h = homeOf(def.home);
+  addComp(id, lib.build(def.part, { ...(def.params || {}), ...(runtimeParams[id] || {}) }), {
+    pos: [h.x, h.z], ry: h.ry, label: def.label, labelY: def.labelY ?? 20,
+  });
+}
+applyPartOptions();
+const mug = comps.mug;
 
 // =====================================================================
 // Wires
 // =====================================================================
-const RED = 0xd62c1a, BLACK = 0x1d1d1f;
 const wireMats = new Map();
 const wireMat = (color) => {
   if (!wireMats.has(color)) wireMats.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.42 }));
@@ -244,6 +269,7 @@ const housingMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 
 
 function addWire(def) {
   const w = { radius: 0.6, lead: 5, style: 'arc', ...def };
+  if (typeof w.color === 'string') w.color = parseInt(w.color.replace('#', ''), 16);
   w.mesh = new THREE.Mesh(new THREE.BufferGeometry(), wireMat(w.color));
   w.mesh.castShadow = true;
   w.mesh.userData.wireId = wires.length;
@@ -262,33 +288,11 @@ function addWire(def) {
   return w;
 }
 
-const { SCREEN_PINS, SENSOR_PINS } = INK;
-const SCREEN_TO = ['GPIO10', 'GPIO3', 'GPIO1', 'GPIO7', 'GPIO4 (SPI clock)', 'GPIO6 (SPI data)', 'ground', '3.3 V'];
-const SCREEN_COL = [0x8e44ad, 0xf2f2f2, 0x27ae60, 0xe67e22, 0xf1c40f, 0x2f80ed, BLACK, RED];
-for (let k = 0; k < 8; k++) {
-  addWire({
-    from: ['screen', SCREEN_PINS[k]], to: ['board', `screen.${SCREEN_PINS[k]}`], kind: 'ribbon', color: SCREEN_COL[k],
-    radius: 0.48, housingB: true, lift: 4, sag: 0.1,
-    label: `Screen ribbon · ${SCREEN_PINS[k]} → ${SCREEN_TO[k]}`,
-  });
-}
-const SENSOR_TO = ['GPIO21', 'ground', 'GPIO20', '3.3 V'];
-const SENSOR_COL = [0xf1c40f, BLACK, 0x2f80ed, RED];
-for (let k = 0; k < 4; k++) {
-  addWire({
-    from: ['board', `sensor.${SENSOR_PINS[k]}`], to: ['sensor', SENSOR_PINS[k]], kind: 'dupont', color: SENSOR_COL[k],
-    radius: 0.62, housingA: true, housingB: true, lift: 6, sag: 0.16,
-    label: `Dupont F-F · sensor ${SENSOR_PINS[k]} → ${SENSOR_TO[k]}`,
-  });
-}
-const flowBat = addWire({ from: ['battery', '+'], to: ['tp', 'B+'], kind: 'solder', color: RED, style: 'floor', label: 'Soldered wire · cell + → TP4056 B+' });
-addWire({ from: ['battery', '-'], to: ['tp', 'B-'], kind: 'solder', color: BLACK, style: 'floor', label: 'Soldered wire · cell − → TP4056 B−' });
-const flowOut = addWire({ from: ['tp', 'OUT+'], to: ['switch', '1'], kind: 'solder', color: RED, style: 'floor', label: 'Soldered wire · TP4056 OUT+ → switch' });
-const flowSw = addWire({ from: ['switch', '2'], to: ['board', 'power.VIN'], kind: 'solder', color: RED, style: 'floor', label: 'Soldered wire · switch → board (BAT+)' });
-addWire({ from: ['tp', 'OUT-'], to: ['board', 'power.GND'], kind: 'solder', color: BLACK, style: 'floor', label: 'Soldered wire · TP4056 OUT− → board ground' });
-addWire({ from: ['button', '1'], to: ['board', 'button.BTN'], kind: 'solder', color: 0x3d8bfd, style: 'floor', label: 'Soldered wire · button → GPIO5' });
-addWire({ from: ['button', '2'], to: ['board', 'button.GND'], kind: 'solder', color: BLACK, style: 'floor', label: 'Soldered wire · button → ground' });
-const usbCable = addWire({ from: ['tp', 'USB'], to: null, kind: 'usb', color: 0x2a2a2c, radius: 1.8, style: 'floor', lead: 14, label: 'USB-C cable' });
+for (const def of project.wires) addWire(def);
+const wireById = (id) => wires.find((w) => w.id === id);
+// wires the inkstation simulation animates (current sparks, USB cable); step 6 makes this generic
+const flowBat = wireById('cell-plus'), flowOut = wireById('charger-out'), flowSw = wireById('switch-out');
+const usbCable = wireById('usb');
 const usbPlug = new THREE.Group();
 usbPlug.add(new THREE.Mesh(new THREE.BoxGeometry(14, 5.5, 11), new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.5 })));
 const plugMetal = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.4, 8.2), MAT.silver);
@@ -427,6 +431,7 @@ function updateFootprint() {
 const LAYOUT_KEY = 'inkstation-sim-layout-v1';
 function saveLayout() {
   localStorage.setItem(LAYOUT_KEY, JSON.stringify(layoutData()));
+  localStorage.setItem(OPTIONS_KEY, JSON.stringify(partOptions));
   recordHistory();
 }
 function layoutData() {
@@ -530,8 +535,8 @@ canvas.addEventListener('pointerdown', (e) => {
   const blockId = hit.object.userData.blockId;
   if (mode === 'design' && blockId && flipT === 0) {
     const lp = boardPoint(e);
-    const [hi, hj] = lp ? PB.holeAt(layout, lp.x, lp.z) : layout.blocks[blockId];
-    const [bi, bj] = layout.blocks[blockId];
+    const [hi, hj] = lp ? PB.holeAt(layout, lp.x, lp.z) : layout.items[blockId].at;
+    const [bi, bj] = layout.items[blockId].at;
     drag = { block: blockId, grab: [hi - bi, hj - bj], hit, x: e.clientX, y: e.clientY, moved: false };
     return;
   }
@@ -551,9 +556,9 @@ canvas.addEventListener('pointermove', (e) => {
     if (!lp) return;
     const [hi, hj] = PB.holeAt(layout, lp.x, lp.z);
     const ni = hi - drag.grab[0], nj = hj - drag.grab[1];
-    const cur = layout.blocks[drag.block];
+    const cur = layout.items[drag.block].at;
     if (ni !== cur[0] || nj !== cur[1]) {
-      layout.blocks[drag.block] = [ni, nj];
+      layout.items[drag.block].at = [ni, nj];
       mountBoard();
     }
     return;
@@ -794,8 +799,9 @@ function selectWire(i) {
   const w = wires[i];
   const hex = `#${w.color.toString(16).padStart(6, '0')}`;
   let kind = w.kind, label = w.label;
-  if (w.kind === 'ribbon' && layout.screenConn !== 'dupont') kind = layout.screenConn === 'angle' ? 'ribbonAngle' : 'ribbonSolder';
-  if (w.kind === 'dupont' && layout.sensorConn !== 'dupont') kind = layout.sensorConn === 'angle' ? 'dupontAngle' : 'solder';
+  const sc = layout.items.screen?.conn ?? 'dupont', nc = layout.items.sensor?.conn ?? 'dupont';
+  if (w.kind === 'ribbon' && sc !== 'dupont') kind = sc === 'angle' ? 'ribbonAngle' : 'ribbonSolder';
+  if (w.kind === 'dupont' && nc !== 'dupont') kind = nc === 'angle' ? 'dupontAngle' : 'solder';
   if (kind === 'solder') label = label.replace('Dupont F-F', 'Fil soudé');
   $('info-body').innerHTML = `
     <h2><span class="swatch" style="background:${hex}"></span>${label}</h2>
@@ -805,7 +811,8 @@ function selectWire(i) {
 function selectUnderside(o) {
   select(null);
   if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
-  const hex = `#${INK.NET_COLOR[o.userData.net].toString(16).padStart(6, '0')}`;
+  const nc = BOARD_DEF.netColors[o.userData.net];
+  const hex = typeof nc === 'string' ? nc : `#${nc.toString(16).padStart(6, '0')}`;
   $('info-body').innerHTML = `
     <h2><span class="swatch" style="background:${hex}"></span>${o.userData.underside}</h2>
     <p class="sub">${o.userData.bare
@@ -1021,9 +1028,9 @@ function updateDesignUi() {
   $('rng-rows').value = l.rows;
   $('v-cols').textContent = `${l.cols} trous · ${mm(r.w)} mm`;
   $('v-rows').textContent = `${l.rows} trous · ${mm(r.d)} mm`;
-  $('sel-esp').value = l.espMount;
-  $('sel-screen').value = l.screenConn;
-  $('sel-sensor').value = l.sensorConn;
+  $('sel-esp').value = l.items.esp?.mount ?? 'socket';
+  $('sel-screen').value = l.items.screen?.conn ?? 'dupont';
+  $('sel-sensor').value = l.items.sensor?.conn ?? 'dupont';
   $('warnings').innerHTML = r.warnings.length
     ? r.warnings.map((w) => `<li>${w}</li>`).join('')
     : '<li class="ok">Tout tient sur la carte, sans chevauchement.</li>';
@@ -1040,8 +1047,8 @@ function updateDesignUi() {
   const size = dimBox.getSize(new THREE.Vector3());
   const tallest = [
     ['l’ESP32-C3', topOf(board.modules.esp.group)],
-    [`${CONN_NAME[l.screenConn]} de l’écran`, hs.screen.length ? Math.max(...hs.screen.map(topOf)) : 0],
-    [`${CONN_NAME[l.sensorConn]} du capteur`, hs.sensor.length ? Math.max(...hs.sensor.map(topOf)) : 0],
+    [`${CONN_NAME[l.items.screen?.conn]} de l’écran`, hs.screen.length ? Math.max(...hs.screen.map(topOf)) : 0],
+    [`${CONN_NAME[l.items.sensor?.conn]} du capteur`, hs.sensor.length ? Math.max(...hs.sensor.map(topOf)) : 0],
     ['le condensateur', topOf(board.blocks.divider)],
   ].sort((a, b) => b[1] - a[1])[0];
   const dims = `${mm(size.x)} × ${mm(size.z)} × ${mm(dimBox.max.y)} mm`;
@@ -1066,18 +1073,21 @@ function changeLayout(fn) {
 }
 $('rng-cols').addEventListener('input', (e) => changeLayout((l) => (l.cols = Number(e.target.value))));
 $('rng-rows').addEventListener('input', (e) => changeLayout((l) => (l.rows = Number(e.target.value))));
-$('sel-esp').addEventListener('change', (e) => changeLayout((l) => (l.espMount = e.target.value)));
-$('sel-screen').addEventListener('change', (e) => changeLayout((l) => (l.screenConn = e.target.value)));
-$('sel-sensor').addEventListener('change', (e) => changeLayout((l) => (l.sensorConn = e.target.value)));
+const setItem = (id, opt) => (e) => changeLayout((l) => { l.items[id] = { ...(l.items[id] || {}), [opt]: e.target.value }; });
+$('sel-esp').addEventListener('change', setItem('esp', 'mount'));
+$('sel-screen').addEventListener('change', setItem('screen', 'conn'));
+$('sel-sensor').addEventListener('change', setItem('sensor', 'conn'));
 $('btn-proto').addEventListener('click', () => {
-  layout = PB.cloneLayout(INK.PROTO_LAYOUT);
+  const preset = BOARD_DEF.presets.prototype;
+  layout = PB.cloneLayout(preset.board);
   changeLayout(() => {});
-  log('Disposition « prototype » : grande carte, ESP amovible, fiches Dupont partout.', '');
+  log(preset.name, '');
 });
 $('btn-compact').addEventListener('click', () => {
-  layout = PB.cloneLayout(INK.COMPACT_LAYOUT);
+  const preset = BOARD_DEF.presets.compact;
+  layout = PB.cloneLayout(preset.board);
   changeLayout(() => {});
-  log('Proposition compacte : ESP soudé, barrette coudée pour l’écran, capteur soudé. Compare la hauteur !', 'ok');
+  log(`${preset.name}. Compare the height!`, 'ok');
 });
 
 // ---------- gizmo bar ----------
@@ -1309,14 +1319,18 @@ renderShapeList();
 // Configurations: save / load / export / import, undo / redo
 // =====================================================================
 const CONFIGS_KEY = 'inkstation-sim-configs-v1';
+// the scene as a variant (see js/project.js); angles in degrees
 function getConfig(name = $('cfg-name').value.trim() || 'Sans nom') {
+  const parts = {};
+  for (const [id, v] of Object.entries(layoutData())) parts[id] = { p: v.p, r: toDeg(v.r), ...(partOptions[id] || {}) };
   return {
-    format: 'inkstation-sim', version: 1, name, savedAt: new Date().toISOString().slice(0, 10),
-    board: PB.cloneLayout(layout), layout: layoutData(), shapes: shapesData(),
+    format: VARIANT_FORMAT, version: 1, name, savedAt: new Date().toISOString().slice(0, 10),
+    board: PB.cloneLayout(layout), parts, shapes: shapesData().map((s) => ({ ...s, r: toDeg(s.r) })),
   };
 }
-function applyConfig(cfg, { fromHistory = false, keepSelection = false } = {}) {
-  if (!cfg || cfg.format !== 'inkstation-sim' || !cfg.board?.blocks) throw new Error('fichier non reconnu');
+// load a variant, or an old inkstation config (migrated on the fly)
+function applyConfig(input, { fromHistory = false, keepSelection = false } = {}) {
+  const cfg = migrateConfig(input);
   const keep = keepSelection ? selected : null;
   hist.restoring = true;
   try {
@@ -1324,11 +1338,19 @@ function applyConfig(cfg, { fromHistory = false, keepSelection = false } = {}) {
     flipT = flipTarget = 0;
     document.querySelector('#toolbar [data-act="flip"]').classList.remove('on');
     layout = PB.cloneLayout(cfg.board);
+    const pose = {};
+    for (const k of Object.keys(partOptions)) delete partOptions[k];
+    for (const [id, v] of Object.entries(cfg.parts || {})) {
+      const { p, r, ...opts } = v;
+      if (p) pose[id] = { p, r: toRad(r) };
+      if (Object.keys(opts).length) partOptions[id] = opts;
+    }
     mountBoard();
     for (const c of Object.values(comps)) if (c.shape) removeShape(c.id);
     shapeSeq = 0;
-    for (const def of cfg.shapes || []) addShape(structuredClone(def));
-    applyLayout(cfg.layout || {});
+    for (const def of cfg.shapes || []) addShape({ ...structuredClone(def), r: toRad(def.r) });
+    applyLayout(pose);
+    applyPartOptions();
     saveBoard();
     saveLayout();
     saveShapes();
@@ -1407,7 +1429,7 @@ async function saveNamedConfig() {
       const r = await fetch('api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: getConfig(name) }) });
       if (!r.ok) throw new Error(r.status);
       const { file } = await r.json();
-      log(`Config « ${name} » enregistrée dans sim/configs/${file}.`, 'ok');
+      log(`Config « ${name} » enregistrée dans ${PROJECT_DIR}variants/${file}.`, 'ok');
       refreshProjectConfigs();
       return;
     } catch (err) {
@@ -1436,10 +1458,10 @@ $('cfg-export').addEventListener('click', () => {
   const slug = slugify(cfg.name);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' }));
-  a.download = `inkstation-${slug}.json`;
+  a.download = `${project.name}-${slug}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  log(`Fichier ${a.download} téléchargé. Range-le dans sim/configs pour le retrouver dans la liste du projet.`, 'ok');
+  log(`Fichier ${a.download} téléchargé. Range-le dans ${PROJECT_DIR}variants pour le retrouver dans la liste du projet.`, 'ok');
 });
 $('cfg-import').addEventListener('click', () => $('cfg-file').click());
 $('cfg-file').addEventListener('change', async (e) => {
@@ -1571,7 +1593,7 @@ function renderConfigLists() {
     : '<li class="empty">Rien d’enregistré pour l’instant.</li>';
   $('cfg-project').innerHTML = projectConfigs.length
     ? projectConfigs.map((c, i) => `<li data-project="${i}" title="Charger ${esc(c.file)}"><span>${esc(c.name)}</span><small>${esc(c.file)}</small></li>`).join('')
-    : '<li class="empty">Aucun fichier listé dans configs/index.json.</li>';
+    : `<li class="empty">Aucun fichier listé dans ${PROJECT_DIR}variants/index.json.</li>`;
 }
 $('cfg-local').addEventListener('click', (e) => {
   const del = e.target.closest('[data-dellocal]')?.dataset.dellocal;
@@ -1591,12 +1613,12 @@ $('cfg-project').addEventListener('click', async (e) => {
   if (i === undefined) return;
   const entry = projectConfigs[Number(i)];
   try {
-    const r = await fetch(`configs/${entry.file}`, { cache: 'no-store' });
+    const r = await fetch(`${PROJECT_DIR}variants/${entry.file}`, { cache: 'no-store' });
     loadConfig(await r.json(), entry.file);
-  } catch { log(`Impossible de lire configs/${entry.file}.`, 'warn'); }
+  } catch { log(`Impossible de lire ${PROJECT_DIR}variants/${entry.file}.`, 'warn'); }
 });
 function refreshProjectConfigs() {
-  fetch('configs/index.json', { cache: 'no-store' })
+  fetch(`${PROJECT_DIR}variants/index.json`, { cache: 'no-store' })
     .then((r) => r.json()).then((l) => { projectConfigs = l; renderConfigLists(); })
     .catch(() => renderConfigLists());
 }
@@ -1715,7 +1737,7 @@ setTimeout(() => $('toast').classList.add('hide'), 9000);
 window.__sim = { station, comps, wires, CAPACITY, linkDir };
 window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
-  wires, lib, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board.report,
+  wires, lib, project, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board.report,
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   select, setMode, setShowWires, log, undo, redo, setLabels, frameView,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },

@@ -1,4 +1,4 @@
-// WeAct 2.9" e-paper module, face up, on 6 mm bench standoffs.
+// WeAct 2.9" e-paper module, face up, on 6 mm bench standoffs (option mount).
 // params.texture: the canvas texture shown on the active area (the e-paper
 // simulation draws into it); a blank panel when missing.
 import { MAT, std, mesh, box, rbox, cyl, anchor, textPlane } from '../../common.js';
@@ -47,5 +47,8 @@ export function build({ texture } = {}) {
   for (let c = 0; c < 2; c++) for (let r = 0; r < 4; r++) {
     g.add(cyl(0.85, 1.3, MAT.tin, x0 + 3.3 + c * 2.54, H0 + 0.6, (r - 1.5) * 2.54, 12));
   }
-  return { group: g, anchors, standoffs };
+  // options a variant can set on this part: mount 'standoffs' (bench, default)
+  // or 'screws' (screwed by its corner holes in a case: no standoffs)
+  const options = { mount: (v) => standoffs.forEach((m) => { m.visible = v !== 'screws'; }) };
+  return { group: g, anchors, standoffs, options };
 }

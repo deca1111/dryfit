@@ -128,7 +128,7 @@ my-project/                anywhere on disk
 └─ exports/                STL, screenshots (later)
 ```
 
-`dryfit.json`:
+`dryfit.json` (see `projects/inkstation/dryfit.json`, shortened here):
 
 ```json
 {
@@ -136,26 +136,57 @@ my-project/                anywhere on disk
   "version": 1,
   "name": "inkstation",
   "parts": {
-    "esp":    { "part": "boards/esp32-c3-supermini" },
-    "screen": { "part": "displays/weact-epaper-2.9" },
-    "sensor": { "part": "sensors/aht20-bmp280" },
-    "board":  { "part": "prototyping/perfboard" }
+    "board": {
+      "part": "prototyping/perfboard", "label": "Perfboard", "home": { "p": [0, 6, 10], "r": [0, 0, 0] },
+      "items": {
+        "esp":    { "kind": "module", "part": "boards/esp32-c3-supermini", "label": "ESP32-C3" },
+        "sensor": { "kind": "header", "pins": ["SCL", "GND", "SDA", "VDD"], "dir": "z", "silkscreen": { "text": "SENSOR" } },
+        "power":  { "kind": "pads", "pins": { "VIN": [0, 0], "GND": [0, 2] }, "silkscreen": { "VIN": "BAT+", "GND": "GND" } }
+      },
+      "nets": [
+        { "net": "i2c", "name": "I²C SDA", "pins": ["sensor.SDA", "esp.GPIO20"] },
+        { "net": "gnd", "name": "Ground", "pins": ["power.GND", "esp.GND", "sensor.GND"] }
+      ],
+      "netColors": { "gnd": "#2b2d31", "i2c": "#2ecc71" },
+      "presets": { "prototype": { "name": "…", "board": { "cols": 27, "rows": 19, "items": { "esp": { "at": [2, 4], "mount": "socket" } } } } }
+    },
+    "screen": { "part": "displays/weact-epaper-2in9", "label": "E-paper screen", "home": { "p": [0, 0, -72], "r": [0, 0, 0] } },
+    "sensor": { "part": "sensors/aht20-bmp280", "label": "AHT20 + BMP280 sensor", "home": { "p": [95, 0, 22], "r": [0, -90, 0] } }
   },
-  "nets": {
-    "I2C_SDA": [["sensor", "SDA"], ["esp", "GPIO20"]],
-    "I2C_SCL": [["sensor", "SCL"], ["esp", "GPIO21"]],
-    "GND":     [["sensor", "GND"], ["esp", "GND"], ["screen", "GND"]]
-  },
-  "firmware": "firmware/stub.js",
-  "defaultVariant": "compact"
+  "wires": [
+    { "from": ["board", "sensor.SDA"], "to": ["sensor", "SDA"], "kind": "dupont", "color": "#2f80ed", "label": "Dupont F-F · sensor SDA → GPIO20" },
+    { "id": "usb", "from": ["tp", "USB"], "to": null, "kind": "usb", "color": "#2a2a2c" }
+  ],
+  "defaultVariant": "cube-compact-v3-claude"
 }
 ```
 
-A variant (`variants/compact.json`) holds the layout `{id: {p, r}}`, the
-perfboard layout (size in holes, what is mounted where), how each connection
-is made (`dupont`, `solder`, `ribbon`, `angle`), the enclosure (script + args,
-or frozen volumes) and saved views. Old `inkstation-sim` configs are migrated
-on load.
+- `parts`: one entry per part instance: the library part, its label and its
+  home position (`p` in mm, `r` in degrees). The perfboard also carries what
+  is mounted on it (`items`), its underside wiring (`nets`, as `<item>.<pin>`)
+  and a few ready-made layouts (`presets`).
+- `wires`: the cables between parts, ends as `[part, anchor]`; `kind` is the
+  default realisation (the board items' `conn` option of the variant can turn
+  a Dupont cable into a soldered wire). An `id` lets the simulation find a wire.
+
+A variant (`variants/<name>.json`) is one arrangement of those parts:
+
+```json
+{
+  "format": "dryfit-variant", "version": 1, "name": "Compact cube v3 (Claude)", "savedAt": "2026-12-19",
+  "board":  { "cols": 24, "rows": 10, "mm": [70, 30], "standoff": { "len": 4, "side": "under" },
+              "items": { "esp": { "at": [0, 2], "mount": "solder" }, "sensor": { "at": [23, 3], "conn": "solder" } } },
+  "parts":  { "screen": { "p": [0, 26.6, 5.5], "r": [60, 0, 0], "mount": "screws" } },
+  "shapes": [ { "type": "extrude", "name": "Shell", "wall": 2.5, "profile": [[26.5, 0], "…"], "p": [0, 0, 0], "r": [0, -90, 0] } ]
+}
+```
+
+`board` is the perfboard layout (size in holes, optional real size, standoffs,
+where each item sits and how it is mounted: `mount` socket / solder for a
+module, `conn` dupont / solder / angle for a header). `parts` holds each
+part's position and its options (keys a part's model declares in its
+`options`, such as the screen's `mount`). Old `inkstation-sim` configs are
+migrated on load (`js/project.js`).
 
 ## A part
 
@@ -282,7 +313,10 @@ every later step is checked against.
    mounted items (module on headers, N-pin connector, pads, reserved area)
    come from the variant.
 2. **Project format.** `dryfit.json` + variants; migration of the old
-   `inkstation-sim` configs.
+   `inkstation-sim` configs. *Done:* the scene's parts and wires are built
+   from `projects/inkstation/dryfit.json`, configs are variants, part options
+   (the screen's mount) replaced the board's `screenMount`. Still fixed: the
+   project path, the perfboard's id (`board`) and the simulation's ids.
 3. **Content-free engine.** The scene is built from the project instead of
    hard-coded parts and wires; the cable router reads the connection type
    from the variant; `ink.board` / `ink.block` become generic; `ink.add()`.

@@ -10,34 +10,46 @@
    "board": {
     "cols": 18,
     "rows": 11,
-    "espMount": "solder",
-    "screenConn": "dupont",
-    "sensorConn": "solder",
-    "blocks": {
-     "esp": [
-      0,
-      2
-     ],
-     "screen": [
-      9,
-      0
-     ],
-     "sensor": [
-      17,
-      3
-     ],
-     "divider": [
-      9,
-      4
-     ],
-     "power": [
-      9,
-      8
-     ],
-     "button": [
-      12,
-      8
-     ]
+    "items": {
+     "esp": {
+      "at": [
+       0,
+       2
+      ],
+      "mount": "solder"
+     },
+     "screen": {
+      "at": [
+       9,
+       0
+      ],
+      "conn": "dupont"
+     },
+     "sensor": {
+      "at": [
+       17,
+       3
+      ],
+      "conn": "solder"
+     },
+     "divider": {
+      "at": [
+       9,
+       4
+      ]
+     },
+     "power": {
+      "at": [
+       9,
+       8
+      ]
+     },
+     "button": {
+      "at": [
+       12,
+       8
+      ]
+     }
     }
    },
    "parts": {
@@ -287,7 +299,7 @@
      "problems": 5
     },
     {
-     "name": "accu + → TP4056 B+",
+     "name": "cell + → TP4056 B+",
      "ok": true,
      "length": 9,
      "buy": [
@@ -307,7 +319,7 @@
      "problems": 0
     },
     {
-     "name": "accu − → TP4056 B−",
+     "name": "cell − → TP4056 B−",
      "ok": true,
      "length": 7,
      "buy": [
@@ -327,7 +339,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT+ → interrupteur",
+     "name": "TP4056 OUT+ → switch",
      "ok": false,
      "length": 7.5,
      "buy": [
@@ -347,7 +359,7 @@
      "problems": 1
     },
     {
-     "name": "interrupteur → carte (BAT+)",
+     "name": "switch → board (BAT+)",
      "ok": false,
      "length": 7.8,
      "buy": [
@@ -367,7 +379,7 @@
      "problems": 2
     },
     {
-     "name": "TP4056 OUT− → masse de la carte",
+     "name": "TP4056 OUT− → board ground",
      "ok": false,
      "length": 5.6,
      "buy": [
@@ -387,7 +399,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → GPIO5",
+     "name": "button → GPIO5",
      "ok": false,
      "length": 8.1,
      "buy": [
@@ -407,7 +419,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → masse",
+     "name": "button → ground",
      "ok": false,
      "length": 9,
      "buy": [
@@ -437,34 +449,46 @@
    "board": {
     "cols": 18,
     "rows": 11,
-    "espMount": "solder",
-    "screenConn": "dupont",
-    "sensorConn": "solder",
-    "blocks": {
-     "esp": [
-      0,
-      2
-     ],
-     "screen": [
-      9,
-      0
-     ],
-     "sensor": [
-      17,
-      3
-     ],
-     "divider": [
-      9,
-      4
-     ],
-     "power": [
-      9,
-      8
-     ],
-     "button": [
-      12,
-      8
-     ]
+    "items": {
+     "esp": {
+      "at": [
+       0,
+       2
+      ],
+      "mount": "solder"
+     },
+     "screen": {
+      "at": [
+       9,
+       0
+      ],
+      "conn": "dupont"
+     },
+     "sensor": {
+      "at": [
+       17,
+       3
+      ],
+      "conn": "solder"
+     },
+     "divider": {
+      "at": [
+       9,
+       4
+      ]
+     },
+     "power": {
+      "at": [
+       9,
+       8
+      ]
+     },
+     "button": {
+      "at": [
+       12,
+       8
+      ]
+     }
     }
    },
    "parts": {
@@ -729,7 +753,7 @@
      "problems": 2
     },
     {
-     "name": "accu + → TP4056 B+",
+     "name": "cell + → TP4056 B+",
      "ok": true,
      "length": 9,
      "buy": [
@@ -749,7 +773,7 @@
      "problems": 0
     },
     {
-     "name": "accu − → TP4056 B−",
+     "name": "cell − → TP4056 B−",
      "ok": true,
      "length": 7,
      "buy": [
@@ -769,7 +793,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT+ → interrupteur",
+     "name": "TP4056 OUT+ → switch",
      "ok": false,
      "length": 7.5,
      "buy": [
@@ -789,7 +813,7 @@
      "problems": 1
     },
     {
-     "name": "interrupteur → carte (BAT+)",
+     "name": "switch → board (BAT+)",
      "ok": false,
      "length": 7.8,
      "buy": [
@@ -809,7 +833,7 @@
      "problems": 2
     },
     {
-     "name": "TP4056 OUT− → masse de la carte",
+     "name": "TP4056 OUT− → board ground",
      "ok": false,
      "length": 5.6,
      "buy": [
@@ -829,7 +853,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → GPIO5",
+     "name": "button → GPIO5",
      "ok": false,
      "length": 8.1,
      "buy": [
@@ -849,7 +873,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → masse",
+     "name": "button → ground",
      "ok": false,
      "length": 9,
      "buy": [
@@ -879,34 +903,46 @@
    "board": {
     "cols": 18,
     "rows": 11,
-    "espMount": "solder",
-    "screenConn": "dupont",
-    "sensorConn": "solder",
-    "blocks": {
-     "esp": [
-      0,
-      2
-     ],
-     "screen": [
-      9,
-      0
-     ],
-     "sensor": [
-      17,
-      3
-     ],
-     "divider": [
-      9,
-      4
-     ],
-     "power": [
-      9,
-      8
-     ],
-     "button": [
-      12,
-      8
-     ]
+    "items": {
+     "esp": {
+      "at": [
+       0,
+       2
+      ],
+      "mount": "solder"
+     },
+     "screen": {
+      "at": [
+       9,
+       0
+      ],
+      "conn": "dupont"
+     },
+     "sensor": {
+      "at": [
+       17,
+       3
+      ],
+      "conn": "solder"
+     },
+     "divider": {
+      "at": [
+       9,
+       4
+      ]
+     },
+     "power": {
+      "at": [
+       9,
+       8
+      ]
+     },
+     "button": {
+      "at": [
+       12,
+       8
+      ]
+     }
     }
    },
    "parts": {
@@ -1234,7 +1270,7 @@
      "problems": 2
     },
     {
-     "name": "accu + → TP4056 B+",
+     "name": "cell + → TP4056 B+",
      "ok": true,
      "length": 9,
      "buy": [
@@ -1254,7 +1290,7 @@
      "problems": 0
     },
     {
-     "name": "accu − → TP4056 B−",
+     "name": "cell − → TP4056 B−",
      "ok": true,
      "length": 7,
      "buy": [
@@ -1274,7 +1310,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT+ → interrupteur",
+     "name": "TP4056 OUT+ → switch",
      "ok": false,
      "length": 7.5,
      "buy": [
@@ -1294,7 +1330,7 @@
      "problems": 1
     },
     {
-     "name": "interrupteur → carte (BAT+)",
+     "name": "switch → board (BAT+)",
      "ok": false,
      "length": 7.8,
      "buy": [
@@ -1314,7 +1350,7 @@
      "problems": 2
     },
     {
-     "name": "TP4056 OUT− → masse de la carte",
+     "name": "TP4056 OUT− → board ground",
      "ok": false,
      "length": 5.6,
      "buy": [
@@ -1334,7 +1370,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → GPIO5",
+     "name": "button → GPIO5",
      "ok": false,
      "length": 8.1,
      "buy": [
@@ -1354,7 +1390,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → masse",
+     "name": "button → ground",
      "ok": false,
      "length": 9,
      "buy": [
@@ -1384,34 +1420,46 @@
    "board": {
     "cols": 18,
     "rows": 11,
-    "espMount": "solder",
-    "screenConn": "dupont",
-    "sensorConn": "solder",
-    "blocks": {
-     "esp": [
-      0,
-      2
-     ],
-     "screen": [
-      9,
-      0
-     ],
-     "sensor": [
-      17,
-      3
-     ],
-     "divider": [
-      9,
-      4
-     ],
-     "power": [
-      9,
-      8
-     ],
-     "button": [
-      12,
-      8
-     ]
+    "items": {
+     "esp": {
+      "at": [
+       0,
+       2
+      ],
+      "mount": "solder"
+     },
+     "screen": {
+      "at": [
+       9,
+       0
+      ],
+      "conn": "dupont"
+     },
+     "sensor": {
+      "at": [
+       17,
+       3
+      ],
+      "conn": "solder"
+     },
+     "divider": {
+      "at": [
+       9,
+       4
+      ]
+     },
+     "power": {
+      "at": [
+       9,
+       8
+      ]
+     },
+     "button": {
+      "at": [
+       12,
+       8
+      ]
+     }
     }
    },
    "parts": {
@@ -1727,7 +1775,7 @@
      "problems": 2
     },
     {
-     "name": "accu + → TP4056 B+",
+     "name": "cell + → TP4056 B+",
      "ok": true,
      "length": 8.8,
      "buy": [
@@ -1747,7 +1795,7 @@
      "problems": 0
     },
     {
-     "name": "accu − → TP4056 B−",
+     "name": "cell − → TP4056 B−",
      "ok": true,
      "length": 5.3,
      "buy": [
@@ -1767,7 +1815,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT+ → interrupteur",
+     "name": "TP4056 OUT+ → switch",
      "ok": false,
      "length": 3.7,
      "buy": [
@@ -1787,7 +1835,7 @@
      "problems": 1
     },
     {
-     "name": "interrupteur → carte (BAT+)",
+     "name": "switch → board (BAT+)",
      "ok": true,
      "length": 6.3,
      "buy": [
@@ -1807,7 +1855,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT− → masse de la carte",
+     "name": "TP4056 OUT− → board ground",
      "ok": true,
      "length": 3.6,
      "buy": [
@@ -1827,7 +1875,7 @@
      "problems": 0
     },
     {
-     "name": "bouton → GPIO5",
+     "name": "button → GPIO5",
      "ok": false,
      "length": 9.5,
      "buy": [
@@ -1847,7 +1895,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → masse",
+     "name": "button → ground",
      "ok": true,
      "length": 9.5,
      "buy": [
@@ -1877,34 +1925,46 @@
    "board": {
     "cols": 18,
     "rows": 11,
-    "espMount": "solder",
-    "screenConn": "dupont",
-    "sensorConn": "solder",
-    "blocks": {
-     "esp": [
-      0,
-      2
-     ],
-     "screen": [
-      9,
-      0
-     ],
-     "sensor": [
-      17,
-      3
-     ],
-     "divider": [
-      9,
-      4
-     ],
-     "power": [
-      9,
-      8
-     ],
-     "button": [
-      12,
-      8
-     ]
+    "items": {
+     "esp": {
+      "at": [
+       0,
+       2
+      ],
+      "mount": "solder"
+     },
+     "screen": {
+      "at": [
+       9,
+       0
+      ],
+      "conn": "dupont"
+     },
+     "sensor": {
+      "at": [
+       17,
+       3
+      ],
+      "conn": "solder"
+     },
+     "divider": {
+      "at": [
+       9,
+       4
+      ]
+     },
+     "power": {
+      "at": [
+       9,
+       8
+      ]
+     },
+     "button": {
+      "at": [
+       12,
+       8
+      ]
+     }
     }
    },
    "parts": {
@@ -2220,7 +2280,7 @@
      "problems": 2
     },
     {
-     "name": "accu + → TP4056 B+",
+     "name": "cell + → TP4056 B+",
      "ok": true,
      "length": 8.8,
      "buy": [
@@ -2240,7 +2300,7 @@
      "problems": 0
     },
     {
-     "name": "accu − → TP4056 B−",
+     "name": "cell − → TP4056 B−",
      "ok": true,
      "length": 5.3,
      "buy": [
@@ -2260,7 +2320,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT+ → interrupteur",
+     "name": "TP4056 OUT+ → switch",
      "ok": false,
      "length": 3.7,
      "buy": [
@@ -2280,7 +2340,7 @@
      "problems": 1
     },
     {
-     "name": "interrupteur → carte (BAT+)",
+     "name": "switch → board (BAT+)",
      "ok": true,
      "length": 6.3,
      "buy": [
@@ -2300,7 +2360,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT− → masse de la carte",
+     "name": "TP4056 OUT− → board ground",
      "ok": true,
      "length": 3.6,
      "buy": [
@@ -2320,7 +2380,7 @@
      "problems": 0
     },
     {
-     "name": "bouton → GPIO5",
+     "name": "button → GPIO5",
      "ok": false,
      "length": 9.5,
      "buy": [
@@ -2340,7 +2400,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → masse",
+     "name": "button → ground",
      "ok": true,
      "length": 9.5,
      "buy": [
@@ -2370,34 +2430,46 @@
    "board": {
     "cols": 18,
     "rows": 11,
-    "espMount": "solder",
-    "screenConn": "dupont",
-    "sensorConn": "solder",
-    "blocks": {
-     "esp": [
-      0,
-      2
-     ],
-     "screen": [
-      9,
-      0
-     ],
-     "sensor": [
-      17,
-      3
-     ],
-     "divider": [
-      9,
-      4
-     ],
-     "power": [
-      9,
-      8
-     ],
-     "button": [
-      12,
-      8
-     ]
+    "items": {
+     "esp": {
+      "at": [
+       0,
+       2
+      ],
+      "mount": "solder"
+     },
+     "screen": {
+      "at": [
+       9,
+       0
+      ],
+      "conn": "dupont"
+     },
+     "sensor": {
+      "at": [
+       17,
+       3
+      ],
+      "conn": "solder"
+     },
+     "divider": {
+      "at": [
+       9,
+       4
+      ]
+     },
+     "power": {
+      "at": [
+       9,
+       8
+      ]
+     },
+     "button": {
+      "at": [
+       12,
+       8
+      ]
+     }
     },
     "standoff": {
      "len": 6,
@@ -2696,7 +2768,7 @@
      "problems": 0
     },
     {
-     "name": "accu + → TP4056 B+",
+     "name": "cell + → TP4056 B+",
      "ok": true,
      "length": 8.3,
      "buy": [
@@ -2716,7 +2788,7 @@
      "problems": 0
     },
     {
-     "name": "accu − → TP4056 B−",
+     "name": "cell − → TP4056 B−",
      "ok": true,
      "length": 4.4,
      "buy": [
@@ -2736,7 +2808,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT+ → interrupteur",
+     "name": "TP4056 OUT+ → switch",
      "ok": true,
      "length": 3.5,
      "buy": [
@@ -2756,7 +2828,7 @@
      "problems": 0
     },
     {
-     "name": "interrupteur → carte (BAT+)",
+     "name": "switch → board (BAT+)",
      "ok": true,
      "length": 4.1,
      "buy": [
@@ -2776,7 +2848,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT− → masse de la carte",
+     "name": "TP4056 OUT− → board ground",
      "ok": true,
      "length": 6.5,
      "buy": [
@@ -2796,7 +2868,7 @@
      "problems": 0
     },
     {
-     "name": "bouton → GPIO5",
+     "name": "button → GPIO5",
      "ok": true,
      "length": 6.4,
      "buy": [
@@ -2816,7 +2888,7 @@
      "problems": 0
     },
     {
-     "name": "bouton → masse",
+     "name": "button → ground",
      "ok": true,
      "length": 6.4,
      "buy": [
@@ -2846,44 +2918,55 @@
    "board": {
     "cols": 24,
     "rows": 10,
-    "espMount": "solder",
-    "screenConn": "dupont",
-    "sensorConn": "solder",
-    "blocks": {
-     "esp": [
-      0,
-      2
-     ],
-     "screen": [
-      9,
-      0
-     ],
-     "divider": [
-      9,
-      3
-     ],
-     "power": [
-      9,
-      7
-     ],
-     "button": [
-      12,
-      7
-     ],
-     "sensor": [
-      23,
-      3
-     ]
+    "items": {
+     "esp": {
+      "at": [
+       0,
+       2
+      ],
+      "mount": "solder"
+     },
+     "screen": {
+      "at": [
+       9,
+       0
+      ],
+      "conn": "dupont"
+     },
+     "divider": {
+      "at": [
+       9,
+       3
+      ]
+     },
+     "power": {
+      "at": [
+       9,
+       7
+      ]
+     },
+     "button": {
+      "at": [
+       12,
+       7
+      ]
+     },
+     "sensor": {
+      "at": [
+       23,
+       3
+      ],
+      "conn": "solder"
+     }
     },
-    "standoff": {
-     "len": 4,
-     "side": "under"
-    },
-    "screenMount": "screws",
     "mm": [
      70,
      30
-    ]
+    ],
+    "standoff": {
+     "len": 4,
+     "side": "under"
+    }
    },
    "parts": {
     "board": {
@@ -3752,7 +3835,7 @@
      "problems": 0
     },
     {
-     "name": "accu + → TP4056 B+",
+     "name": "cell + → TP4056 B+",
      "ok": true,
      "length": 8,
      "buy": [
@@ -3772,7 +3855,7 @@
      "problems": 0
     },
     {
-     "name": "accu − → TP4056 B−",
+     "name": "cell − → TP4056 B−",
      "ok": true,
      "length": 6.3,
      "buy": [
@@ -3792,7 +3875,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT+ → interrupteur",
+     "name": "TP4056 OUT+ → switch",
      "ok": true,
      "length": 3.5,
      "buy": [
@@ -3812,7 +3895,7 @@
      "problems": 0
     },
     {
-     "name": "interrupteur → carte (BAT+)",
+     "name": "switch → board (BAT+)",
      "ok": true,
      "length": 4.4,
      "buy": [
@@ -3832,7 +3915,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT− → masse de la carte",
+     "name": "TP4056 OUT− → board ground",
      "ok": true,
      "length": 5.6,
      "buy": [
@@ -3852,7 +3935,7 @@
      "problems": 0
     },
     {
-     "name": "bouton → GPIO5",
+     "name": "button → GPIO5",
      "ok": true,
      "length": 6.6,
      "buy": [
@@ -3872,7 +3955,7 @@
      "problems": 0
     },
     {
-     "name": "bouton → masse",
+     "name": "button → ground",
      "ok": true,
      "length": 7.9,
      "buy": [
@@ -3902,34 +3985,46 @@
    "board": {
     "cols": 27,
     "rows": 19,
-    "espMount": "socket",
-    "screenConn": "dupont",
-    "sensorConn": "dupont",
-    "blocks": {
-     "esp": [
-      2,
-      4
-     ],
-     "screen": [
-      10,
-      1
-     ],
-     "sensor": [
-      25,
-      6
-     ],
-     "divider": [
-      11,
-      13
-     ],
-     "power": [
-      0,
-      16
-     ],
-     "button": [
-      24,
-      16
-     ]
+    "items": {
+     "esp": {
+      "at": [
+       2,
+       4
+      ],
+      "mount": "socket"
+     },
+     "screen": {
+      "at": [
+       10,
+       1
+      ],
+      "conn": "dupont"
+     },
+     "sensor": {
+      "at": [
+       25,
+       6
+      ],
+      "conn": "dupont"
+     },
+     "divider": {
+      "at": [
+       11,
+       13
+      ]
+     },
+     "power": {
+      "at": [
+       0,
+       16
+      ]
+     },
+     "button": {
+      "at": [
+       24,
+       16
+      ]
+     }
     }
    },
    "parts": {
@@ -4255,7 +4350,7 @@
      "problems": 4
     },
     {
-     "name": "accu + → TP4056 B+",
+     "name": "cell + → TP4056 B+",
      "ok": true,
      "length": 10,
      "buy": [
@@ -4275,7 +4370,7 @@
      "problems": 0
     },
     {
-     "name": "accu − → TP4056 B−",
+     "name": "cell − → TP4056 B−",
      "ok": true,
      "length": 5.4,
      "buy": [
@@ -4295,7 +4390,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT+ → interrupteur",
+     "name": "TP4056 OUT+ → switch",
      "ok": true,
      "length": 3.8,
      "buy": [
@@ -4315,7 +4410,7 @@
      "problems": 0
     },
     {
-     "name": "interrupteur → carte (BAT+)",
+     "name": "switch → board (BAT+)",
      "ok": true,
      "length": 4,
      "buy": [
@@ -4335,7 +4430,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT− → masse de la carte",
+     "name": "TP4056 OUT− → board ground",
      "ok": false,
      "length": 2.5,
      "buy": [
@@ -4355,7 +4450,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → GPIO5",
+     "name": "button → GPIO5",
      "ok": false,
      "length": 11.7,
      "buy": [
@@ -4375,7 +4470,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → masse",
+     "name": "button → ground",
      "ok": false,
      "length": 11.5,
      "buy": [
@@ -4405,34 +4500,46 @@
    "board": {
     "cols": 18,
     "rows": 11,
-    "espMount": "solder",
-    "screenConn": "angle",
-    "sensorConn": "solder",
-    "blocks": {
-     "esp": [
-      0,
-      2
-     ],
-     "screen": [
-      9,
-      0
-     ],
-     "sensor": [
-      17,
-      3
-     ],
-     "divider": [
-      9,
-      4
-     ],
-     "power": [
-      9,
-      8
-     ],
-     "button": [
-      12,
-      8
-     ]
+    "items": {
+     "esp": {
+      "at": [
+       0,
+       2
+      ],
+      "mount": "solder"
+     },
+     "screen": {
+      "at": [
+       9,
+       0
+      ],
+      "conn": "angle"
+     },
+     "sensor": {
+      "at": [
+       17,
+       3
+      ],
+      "conn": "solder"
+     },
+     "divider": {
+      "at": [
+       9,
+       4
+      ]
+     },
+     "power": {
+      "at": [
+       9,
+       8
+      ]
+     },
+     "button": {
+      "at": [
+       12,
+       8
+      ]
+     }
     }
    },
    "parts": {
@@ -4748,7 +4855,7 @@
      "problems": 2
     },
     {
-     "name": "accu + → TP4056 B+",
+     "name": "cell + → TP4056 B+",
      "ok": true,
      "length": 8.8,
      "buy": [
@@ -4768,7 +4875,7 @@
      "problems": 0
     },
     {
-     "name": "accu − → TP4056 B−",
+     "name": "cell − → TP4056 B−",
      "ok": true,
      "length": 5.3,
      "buy": [
@@ -4788,7 +4895,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT+ → interrupteur",
+     "name": "TP4056 OUT+ → switch",
      "ok": false,
      "length": 3.7,
      "buy": [
@@ -4808,7 +4915,7 @@
      "problems": 1
     },
     {
-     "name": "interrupteur → carte (BAT+)",
+     "name": "switch → board (BAT+)",
      "ok": true,
      "length": 6.3,
      "buy": [
@@ -4828,7 +4935,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT− → masse de la carte",
+     "name": "TP4056 OUT− → board ground",
      "ok": true,
      "length": 3.6,
      "buy": [
@@ -4848,7 +4955,7 @@
      "problems": 0
     },
     {
-     "name": "bouton → GPIO5",
+     "name": "button → GPIO5",
      "ok": false,
      "length": 9.5,
      "buy": [
@@ -4868,7 +4975,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → masse",
+     "name": "button → ground",
      "ok": true,
      "length": 9.5,
      "buy": [
@@ -4898,34 +5005,46 @@
    "board": {
     "cols": 18,
     "rows": 11,
-    "espMount": "socket",
-    "screenConn": "solder",
-    "sensorConn": "angle",
-    "blocks": {
-     "esp": [
-      0,
-      2
-     ],
-     "screen": [
-      9,
-      0
-     ],
-     "sensor": [
-      17,
-      3
-     ],
-     "divider": [
-      9,
-      4
-     ],
-     "power": [
-      9,
-      8
-     ],
-     "button": [
-      12,
-      8
-     ]
+    "items": {
+     "esp": {
+      "at": [
+       0,
+       2
+      ],
+      "mount": "socket"
+     },
+     "screen": {
+      "at": [
+       9,
+       0
+      ],
+      "conn": "solder"
+     },
+     "sensor": {
+      "at": [
+       17,
+       3
+      ],
+      "conn": "angle"
+     },
+     "divider": {
+      "at": [
+       9,
+       4
+      ]
+     },
+     "power": {
+      "at": [
+       9,
+       8
+      ]
+     },
+     "button": {
+      "at": [
+       12,
+       8
+      ]
+     }
     }
    },
    "parts": {
@@ -5241,7 +5360,7 @@
      "problems": 2
     },
     {
-     "name": "accu + → TP4056 B+",
+     "name": "cell + → TP4056 B+",
      "ok": true,
      "length": 8.7,
      "buy": [
@@ -5261,7 +5380,7 @@
      "problems": 0
     },
     {
-     "name": "accu − → TP4056 B−",
+     "name": "cell − → TP4056 B−",
      "ok": true,
      "length": 5.3,
      "buy": [
@@ -5281,7 +5400,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT+ → interrupteur",
+     "name": "TP4056 OUT+ → switch",
      "ok": true,
      "length": 3.4,
      "buy": [
@@ -5301,7 +5420,7 @@
      "problems": 0
     },
     {
-     "name": "interrupteur → carte (BAT+)",
+     "name": "switch → board (BAT+)",
      "ok": true,
      "length": 5.9,
      "buy": [
@@ -5321,7 +5440,7 @@
      "problems": 0
     },
     {
-     "name": "TP4056 OUT− → masse de la carte",
+     "name": "TP4056 OUT− → board ground",
      "ok": true,
      "length": 3.6,
      "buy": [
@@ -5341,7 +5460,7 @@
      "problems": 0
     },
     {
-     "name": "bouton → GPIO5",
+     "name": "button → GPIO5",
      "ok": false,
      "length": 9.5,
      "buy": [
@@ -5361,7 +5480,7 @@
      "problems": 1
     },
     {
-     "name": "bouton → masse",
+     "name": "button → ground",
      "ok": true,
      "length": 9.5,
      "buy": [
