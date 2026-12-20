@@ -96,13 +96,15 @@ dryfit/
 ├─ dryfit.py               server + launcher (was serve.py)
 ├─ app/                    index.html, style.css, js/ (engine, ink API, router, live sync, storage)
 ├─ parts/                  the library
-│  ├─ index.json           catalogue: id, name, category, tags (generated)
-│  ├─ common.js            shared materials and helpers (MAT, textPlane, PITCH…)
+│  ├─ index.json           the list of part ids
+│  ├─ library.js           loads every part: lib.build(id, params), lib.meta(id)
+│  ├─ common.js            shared materials and helpers (MAT, box, cyl, textPlane, PITCH…)
 │  ├─ _template/           starting point for a new part
 │  ├─ boards/esp32-c3-supermini/
 │  ├─ sensors/aht20-bmp280/
-│  ├─ displays/weact-epaper-2.9/
-│  ├─ power/tp4056-usb-c/, power/18650-holder/
+│  ├─ displays/weact-epaper-2in9/
+│  ├─ power/tp4056-usb-c/, power/18650-cell-holder/
+│  ├─ switches/kcd11-rocker/, switches/pbs110-push-button/
 │  ├─ prototyping/perfboard/
 │  └─ reference/mug/
 ├─ examples/               demo projects
@@ -174,7 +176,6 @@ parts/sensors/aht20-bmp280/
   "name": "AHT20 + BMP280 module",
   "category": "sensors",
   "tags": ["temperature", "humidity", "pressure", "i2c"],
-  "size": [14, 10.7, 14],
   "pins": {
     "SCL": { "role": "i2c-scl" },
     "GND": { "role": "ground" },
@@ -187,14 +188,20 @@ parts/sensors/aht20-bmp280/
 }
 ```
 
-`model.js` exports one function:
+`model.js` exports one function, and takes its helpers from `parts/common.js`:
 
 ```js
-export function build(params, lib) {
-  // lib: THREE, MAT, PITCH, box(), cyl(), rbox(), textPlane()…
-  return { group, anchors };   // anchors keyed by pin name: { SDA: {p, d, housing}, … }
+import { MAT, PITCH, box, cyl, anchor, textPlane } from '../../common.js';
+export function build(params, lib) {   // lib: the library, for parts made of other parts
+  return { group, anchors };            // anchors keyed by pin name: { SDA: {p, d, housing}, … }
 }
 ```
+
+A module that can sit on a perfboard declares a `footprint` in its
+`part.json` (pin rows on the 2.54 mm grid, size in holes, body position);
+see `boards/esp32-c3-supermini`. The perfboard itself is a parametric part:
+the layout and the mounted items (module, header, passives, pads) come from
+the project, and its anchors are named `<item>.<pin>`.
 
 - **Geometry is JavaScript only, for now.** Parts are built from primitives
   (boxes, cylinders, rounded boxes, text planes). Parametric parts (a

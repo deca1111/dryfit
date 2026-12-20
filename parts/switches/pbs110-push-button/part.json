@@ -1,0 +1,13 @@
+{
+  "id": "switches/pbs110-push-button",
+  "name": "PBS-110 push button (7 mm)",
+  "category": "switches",
+  "tags": ["button", "momentary", "push", "panel-mount", "pbs-110"],
+  "description": "7 mm threaded momentary push button with a red cap, for a 7 mm panel hole; two solder tabs.",
+  "pins": {
+    "1": { "role": "switch" },
+    "2": { "role": "switch" }
+  },
+  "license": "MIT",
+  "references": []
+}

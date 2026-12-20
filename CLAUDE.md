@@ -36,10 +36,16 @@ hardware (in the spirit of Wokwi).
 - `js/main.js` (~1700 lines): scene, cutting mat, camera, gizmo, undo, modes
   (Prototypage / Conception), parts placement, wires, perfboard layout,
   display prefs (`localStorage` key `inkstation-sim-prefs-v1`). **Still
-  hard-codes the inkstation parts and wiring.**
-- `js/parts.js`: part models at real size with their anchors (ESP32-C3 Super
-  Mini, WeAct 2.9" e-paper, AHT20+BMP280, TP4056, 18650 holder, switch,
-  button, perfboard, mug for scale).
+  hard-codes the inkstation parts placement and wiring.**
+- `parts/`: the parts library (migration step 1 done). One folder per part,
+  `parts/<category>/<name>/` with `part.json` (metadata, pins) and `model.js`
+  (`build(params, lib)` → `{group, anchors}`, anchors keyed by pin name);
+  `common.js` (materials, primitives), `library.js` (loader), `index.json`
+  (list of ids). The perfboard (`prototyping/perfboard`) is generic: items
+  (module / header / passives / pads) and nets are passed in, its anchors are
+  `<item>.<pin>`.
+- `js/inkstation.js`: inkstation content not yet moved to a project
+  (perfboard items, nets, net colours, board presets).
 - `js/shapes.js`: design volumes (box, cylinder, extrude with wall).
 - `js/agent.js`: the `window.ink` API (state/describe/set/move/turn, shape,
   collisions (OBB SAT), fits, measure, view, section, run, save, board, block,

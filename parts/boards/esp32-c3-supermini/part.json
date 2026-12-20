@@ -1,0 +1,36 @@
+{
+  "id": "boards/esp32-c3-supermini",
+  "name": "ESP32-C3 Super Mini",
+  "category": "boards",
+  "tags": ["esp32", "esp32-c3", "risc-v", "wifi", "bluetooth", "usb-c", "microcontroller"],
+  "description": "22.5 × 18 mm ESP32-C3 board with USB-C, two rows of 8 pins at 2.54 mm.",
+  "pins": {
+    "5V": { "role": "power" },
+    "GND": { "role": "ground" },
+    "3V3": { "role": "power" },
+    "GPIO0": { "role": "gpio" },
+    "GPIO1": { "role": "gpio" },
+    "GPIO2": { "role": "gpio" },
+    "GPIO3": { "role": "gpio" },
+    "GPIO4": { "role": "gpio" },
+    "GPIO5": { "role": "gpio" },
+    "GPIO6": { "role": "gpio" },
+    "GPIO7": { "role": "gpio" },
+    "GPIO8": { "role": "gpio" },
+    "GPIO9": { "role": "gpio" },
+    "GPIO10": { "role": "gpio" },
+    "GPIO20": { "role": "gpio" },
+    "GPIO21": { "role": "gpio" }
+  },
+  "footprint": {
+    "comment": "Where the pins fall on a 2.54 mm grid, in holes, seen from above with USB toward -X; body: where the model origin sits, in holes plus an offset in mm.",
+    "size": [8, 7],
+    "rows": [
+      { "at": [0, 0], "dir": "x", "pins": ["GPIO5", "GPIO6", "GPIO7", "GPIO8", "GPIO9", "GPIO10", "GPIO20", "GPIO21"] },
+      { "at": [0, 6], "dir": "x", "pins": ["5V", "GND", "3V3", "GPIO4", "GPIO3", "GPIO2", "GPIO1", "GPIO0"] }
+    ],
+    "body": { "at": [3.5, 3], "offsetMm": [-1.2, 0] }
+  },
+  "license": "MIT",
+  "references": []
+}

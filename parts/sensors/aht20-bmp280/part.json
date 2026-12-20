@@ -1,0 +1,15 @@
+{
+  "id": "sensors/aht20-bmp280",
+  "name": "AHT20 + BMP280 module",
+  "category": "sensors",
+  "tags": ["temperature", "humidity", "pressure", "i2c", "aht20", "bmp280"],
+  "description": "14 × 14 mm purple I²C module, 4-pin header along one edge, both chips on the back near the opposite edge.",
+  "pins": {
+    "SCL": { "role": "i2c-scl" },
+    "GND": { "role": "ground" },
+    "SDA": { "role": "i2c-sda" },
+    "VDD": { "role": "power" }
+  },
+  "license": "MIT",
+  "references": []
+}

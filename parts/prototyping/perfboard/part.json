@@ -1,0 +1,17 @@
+{
+  "id": "prototyping/perfboard",
+  "name": "Perfboard",
+  "category": "prototyping",
+  "tags": ["perfboard", "protoboard", "2.54 mm", "stripboard", "pcb"],
+  "description": "Single-sided 2.54 mm perfboard of any size, on brass standoffs, with what is mounted on it (modules on headers, cable headers, passives, pads) and the wiring underneath computed from the nets.",
+  "params": {
+    "layout": "size in holes (cols, rows) or in mm, standoffs, position of each item in holes (blocks) and the mount options the items read",
+    "items": "what can be mounted, by id: module, header, passives or pads (see model.js)",
+    "nets": "pins tied together under the board, as '<item>.<pin>'",
+    "netColors": "colour of each net kind"
+  },
+  "pins": {},
+  "anchors": "named '<item>.<pin>' after what is mounted",
+  "license": "MIT",
+  "references": []
+}

@@ -1,0 +1,22 @@
+{
+  "id": "displays/weact-epaper-2in9",
+  "name": "WeAct 2.9\" e-paper module",
+  "category": "displays",
+  "tags": ["e-paper", "e-ink", "epd", "spi", "296x128", "weact"],
+  "description": "92 × 40 mm module, 296 × 128 px panel (66.9 × 29.1 mm active area), 8-wire side-entry connector on the back.",
+  "params": {
+    "texture": "optional canvas texture shown on the active area"
+  },
+  "pins": {
+    "BUSY": { "role": "gpio" },
+    "RES": { "role": "gpio" },
+    "D/C": { "role": "gpio" },
+    "CS": { "role": "spi-cs" },
+    "SCL": { "role": "spi-sck" },
+    "SDA": { "role": "spi-mosi" },
+    "GND": { "role": "ground" },
+    "VCC": { "role": "power" }
+  },
+  "license": "MIT",
+  "references": []
+}

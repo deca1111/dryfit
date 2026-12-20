@@ -321,14 +321,12 @@ export function installAgent(ctx) {
   function endOf(ref) {
     const c = comps[ref[0]], a = c.anchors[ref[1]];
     c.group.updateMatrixWorld(true);
-    return { c, p: a.p.clone().applyMatrix4(c.group.matrixWorld), d: a.d.clone().transformDirection(c.group.matrixWorld).normalize() };
+    return { c, ref, p: a.p.clone().applyMatrix4(c.group.matrixWorld), d: a.d.clone().transformDirection(c.group.matrixWorld).normalize() };
   }
-  // the meshes a plug or cable is allowed to touch: its own header on the board, or its own module
-  const ownedBy = (end, w) => (o) => {
-    if (end.c.id === 'board' || end.c.dragRoot === 'board') {
-      const blk = w.kind === 'ribbon' ? 'screen' : w.kind === 'dupont' ? 'sensor' : w.from[1] === 'btn' || w.to?.[1]?.startsWith('btn') ? 'button' : 'power';
-      return o.userData.blockId === blk;
-    }
+  // the meshes a plug or cable is allowed to touch: its own item on the board
+  // (board anchors are named '<item>.<pin>'), or its own module
+  const ownedBy = (end) => (o) => {
+    if (end.c.id === 'board' || end.c.dragRoot === 'board') return o.userData.blockId === end.ref[1].split('.')[0];
     for (let p = o; p; p = p.parent) if (p === end.c.group) return true;
     return false;
   };
@@ -577,7 +575,7 @@ export function installAgent(ctx) {
     return {
       screenMount: l.screenMount || 'standoffs', cols: l.cols, rows: l.rows, size: `${r1(r.w)} × ${r1(r.d)} mm`, espMount: l.espMount, screenConn: l.screenConn, sensorConn: l.sensorConn,
       standoff: l.standoff || { len: 6, side: 'under' },
-      blocks: Object.fromEntries(Object.entries(l.blocks).map(([k, v]) => [k, { at: v, size: [ctx.P.BLOCKS[k].w, ctx.P.BLOCKS[k].h] }])),
+      blocks: Object.fromEntries(Object.entries(l.blocks).map(([k, v]) => [k, { at: v, size: r.items[k] ? [r.items[k].w, r.items[k].h] : null }])),
       warnings: r.warnings,
     };
   }

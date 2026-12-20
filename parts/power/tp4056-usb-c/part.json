@@ -1,0 +1,16 @@
+{
+  "id": "power/tp4056-usb-c",
+  "name": "TP4056 USB-C charger (with protection)",
+  "category": "power",
+  "tags": ["charger", "li-ion", "18650", "tp4056", "dw01", "usb-c"],
+  "description": "28 × 17 mm single-cell Li-ion charger with DW01 + 8205A protection; solder pads OUT+, B+, B-, OUT- at the end opposite the USB-C socket.",
+  "pins": {
+    "OUT+": { "role": "power-out" },
+    "B+": { "role": "battery+" },
+    "B-": { "role": "battery-" },
+    "OUT-": { "role": "ground" },
+    "USB": { "role": "usb-c" }
+  },
+  "license": "MIT",
+  "references": []
+}

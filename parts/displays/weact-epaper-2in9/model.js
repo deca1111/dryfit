@@ -1,0 +1,51 @@
+// WeAct 2.9" e-paper module, face up, on 6 mm bench standoffs.
+// params.texture: the canvas texture shown on the active area (the e-paper
+// simulation draws into it); a blank panel when missing.
+import { MAT, std, mesh, box, rbox, cyl, anchor, textPlane } from '../../common.js';
+import * as THREE from 'three';
+
+// order of the 8 wires of the side-entry connector, from -z to +z
+export const PINS = ['BUSY', 'RES', 'D/C', 'CS', 'SCL', 'SDA', 'GND', 'VCC'];
+
+export function build({ texture } = {}) {
+  const g = new THREE.Group();
+  const H0 = 6;
+  const W = 92, D = 40; // measured on the real WeAct module
+  g.add(rbox(W, 1.2, D, 0.8, MAT.pcbBlack, 0, H0 + 0.6, 0));
+  const standoffs = []; // only for the bench: in a case, the module is screwed by its corner holes
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * (W / 2 - 3.2), z = sz * (D / 2 - 3.2);
+    const so = mesh(new THREE.CylinderGeometry(1.9, 1.9, H0, 6), MAT.brass, x, H0 / 2, z);
+    standoffs.push(so);
+    g.add(so);
+    g.add(cyl(2.1, 1.0, MAT.silver, x, H0 + 1.7, z, 16));
+  }
+  g.add(rbox(77, 1.0, 36.6, 0.5, MAT.glass, 0.5, H0 + 1.2 + 0.5, 0)); // panel stops before the 2 × 4 pads
+  const active = new THREE.Mesh(
+    new THREE.PlaneGeometry(66.9, 29.1),
+    texture
+      ? new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: 0.28 })
+      : new THREE.MeshStandardMaterial({ color: 0xe9e7df, roughness: 0.9 })
+  );
+  active.rotation.x = -Math.PI / 2;
+  active.position.set(-3.5, H0 + 2.21, 0);
+  active.receiveShadow = true;
+  g.add(active);
+  g.add(box(3.5, 0.25, 15, MAT.kapton, 39.6, H0 + 1.35, 0)); // flex tail of the panel
+  const t = textPlane(['WeAct', '2.9″ EPD'], 6.5, 4.6, { size: 1.1, color: '#cfcfcf' }); // stays on the PCB
+  t.rotation.z = Math.PI / 2;
+  t.position.set(43.6, H0 + 1.22, 0);
+  g.add(t);
+  // back side, at the end opposite the panel flex (as on the real module):
+  // 8-pin side-entry connector (2 mm pitch) whose wires leave flat along the
+  // back toward the middle, and the 2 × 4 through-hole pads (2.54 mm) at the very end
+  const x0 = -W / 2, white = std(0xf2efe6, { roughness: 0.6 });
+  g.add(box(5, 4.5, 18, white, x0 + 21.5, H0 - 2.25, 0)); // connector body
+  g.add(box(6, 3.6, 16.4, white, x0 + 27, H0 - 2.1, 0)); // plug, wires out toward +x
+  const anchors = {};
+  PINS.forEach((pin, k) => { anchors[pin] = { ...anchor(x0 + 30, H0 - 2.1, (k - 3.5) * 2, 1, 0, 0), housing: false }; });
+  for (let c = 0; c < 2; c++) for (let r = 0; r < 4; r++) {
+    g.add(cyl(0.85, 1.3, MAT.tin, x0 + 3.3 + c * 2.54, H0 + 0.6, (r - 1.5) * 2.54, 12));
+  }
+  return { group: g, anchors, standoffs };
+}

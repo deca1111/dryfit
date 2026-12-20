@@ -4,7 +4,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import * as P from './parts.js';
+import { loadLibrary } from '../parts/library.js';
+import { MAT } from '../parts/common.js';
+import * as INK from './inkstation.js';
 import { Station, WAKE_S, REFRESH_S, CAPACITY } from './sim.js';
 import { createEpaper } from './epaper.js';
 import { INFO, WIRE_KIND } from './info.js';
@@ -12,6 +14,8 @@ import { buildShape, dimsText, SHAPE_COLORS, SHAPE_TYPES, DESK_PROFILE } from '.
 import { installAgent } from './agent.js';
 import { installLive } from './live.js';
 
+const lib = await loadLibrary();
+const PB = lib.module('prototyping/perfboard');
 const MAT_W = 400, MAT_D = 300;
 const $ = (id) => document.getElementById(id);
 const fr = (x, d = 1) => x.toFixed(d).replace('.', ',');
@@ -163,19 +167,19 @@ function addComp(id, built, { pos = [0, 0], ry = 0, dragRoot = null, label, labe
 
 // ---------- the perfboard is rebuilt whenever its layout changes ----------
 const BOARD_KEY = 'inkstation-sim-board-v1';
-const BOARD_HOME = { x: 0, z: 10, ry: 0, y: P.BOARD_LIFT };
+const BOARD_HOME = { x: 0, z: 10, ry: 0, y: PB.BOARD_LIFT };
 let layout = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(BOARD_KEY) || 'null');
     if (s && s.blocks) return s;
   } catch { /* ignore */ }
-  return P.cloneLayout(P.PROTO_LAYOUT);
+  return PB.cloneLayout(INK.PROTO_LAYOUT);
 })();
 let board = null;
 let screenBuilt = null;
 const applyScreenMount = () => screenBuilt?.standoffs.forEach((m) => { m.visible = layout.screenMount !== 'screws'; });
 let xray = false;
-const sharedMats = new Set(Object.values(P.MAT));
+const sharedMats = new Set(Object.values(MAT));
 function disposeTree(obj) {
   obj.traverse((o) => {
     if (o.isCSS2DObject) o.element.remove();
@@ -183,11 +187,6 @@ function disposeTree(obj) {
     o.geometry.dispose();
     for (const m of [].concat(o.material)) if (!sharedMats.has(m)) { m.map?.dispose(); m.dispose(); }
   });
-}
-function syncSensorEnds() {
-  if (!comps.sensor) return;
-  // male pins are soldered on the sensor module: its cable end is always a Dupont plug
-  for (let k = 0; k < 4; k++) comps.sensor.anchors['p' + k].housing = true;
 }
 function mountBoard() {
   let prev = null;
@@ -198,19 +197,18 @@ function mountBoard() {
     pickRoots.splice(pickRoots.indexOf(g), 1);
     disposeTree(g);
   }
-  board = P.buildBoard(layout);
+  board = lib.build('prototyping/perfboard', INK.boardParams(layout));
   addComp('board', board, {
     pos: prev ? [prev.x, prev.z] : [BOARD_HOME.x, BOARD_HOME.z], ry: prev ? prev.ry : 0,
-    label: 'Carte perforée', labelY: 2, labelZ: board.report.d / 2 + 5,
+    label: 'Perfboard', labelY: 2, labelZ: board.report.d / 2 + 5,
   });
   comps.board.home = BOARD_HOME;
   if (prev) { board.group.rotation.x = prev.rx; board.group.rotation.z = prev.rz; board.group.position.y = prev.y; }
   if (ready && selected && comps[selected]?.dragRoot === 'board') attachGizmo();
-  addComp('esp', board.esp, { dragRoot: 'board', label: 'ESP32-C3', labelY: 12 });
-  addComp('divider', { group: board.divider, anchors: {} }, { dragRoot: 'board' });
+  addComp('esp', board.modules.esp, { dragRoot: 'board', label: 'ESP32-C3', labelY: 12 });
+  addComp('divider', { group: board.blocks.divider, anchors: {} }, { dragRoot: 'board' });
   board.xray.traverse((o) => { if (o.isMesh) o.userData.compId = 'board'; });
   board.setXray(xray);
-  syncSensorEnds();
   // screen mount (stored with the board settings): bench standoffs or screwed in a case
   applyScreenMount();
   if (!ready) return;
@@ -222,16 +220,15 @@ function mountBoard() {
 function saveBoard() { localStorage.setItem(BOARD_KEY, JSON.stringify(layout)); recordHistory(); }
 mountBoard();
 
-screenBuilt = P.buildScreen(epTex);
-addComp('screen', screenBuilt, { pos: [0, -72], label: 'Écran e-paper', labelY: 22 });
+screenBuilt = lib.build('displays/weact-epaper-2in9', { texture: epTex });
+addComp('screen', screenBuilt, { pos: [0, -72], label: 'E-paper screen', labelY: 22 });
 applyScreenMount();
-addComp('sensor', P.buildSensor(), { pos: [95, 22], ry: -Math.PI / 2, label: 'Capteur AHT20 + BMP280', labelY: 22 });
-syncSensorEnds();
-addComp('tp', P.buildCharger(), { pos: [-92, -12], label: 'Chargeur TP4056', labelY: 14 });
-addComp('battery', P.buildBattery(), { pos: [-88, 62], label: 'Accu 18650', labelY: 28 });
-addComp('switch', P.buildSwitch(), { pos: [-50, 22], label: 'Interrupteur', labelY: 30 });
-addComp('button', P.buildButton(), { pos: [58, 66], label: 'Bouton réveil', labelY: 28 });
-const mug = addComp('mug', P.buildMug(), { pos: [165, -95], label: 'Tasse', labelY: 112 });
+addComp('sensor', lib.build('sensors/aht20-bmp280'), { pos: [95, 22], ry: -Math.PI / 2, label: 'AHT20 + BMP280 sensor', labelY: 22 });
+addComp('tp', lib.build('power/tp4056-usb-c'), { pos: [-92, -12], label: 'TP4056 charger', labelY: 14 });
+addComp('battery', lib.build('power/18650-cell-holder'), { pos: [-88, 62], label: '18650 cell', labelY: 28 });
+addComp('switch', lib.build('switches/kcd11-rocker'), { pos: [-50, 22], label: 'Switch', labelY: 30 });
+addComp('button', lib.build('switches/pbs110-push-button'), { pos: [58, 66], label: 'Wake button', labelY: 28 });
+const mug = addComp('mug', lib.build('reference/mug'), { pos: [165, -95], label: 'Mug', labelY: 112 });
 
 // =====================================================================
 // Wires
@@ -265,37 +262,36 @@ function addWire(def) {
   return w;
 }
 
-const SCREEN_PINS = ['BUSY', 'RES', 'D/C', 'CS', 'SCL', 'SDA', 'GND', 'VCC'];
-const SCREEN_TO = ['GPIO10', 'GPIO3', 'GPIO1', 'GPIO7', 'GPIO4 (horloge SPI)', 'GPIO6 (données SPI)', 'masse', '3,3 V'];
+const { SCREEN_PINS, SENSOR_PINS } = INK;
+const SCREEN_TO = ['GPIO10', 'GPIO3', 'GPIO1', 'GPIO7', 'GPIO4 (SPI clock)', 'GPIO6 (SPI data)', 'ground', '3.3 V'];
 const SCREEN_COL = [0x8e44ad, 0xf2f2f2, 0x27ae60, 0xe67e22, 0xf1c40f, 0x2f80ed, BLACK, RED];
 for (let k = 0; k < 8; k++) {
   addWire({
-    from: ['screen', 'c' + k], to: ['board', 'scr' + k], kind: 'ribbon', color: SCREEN_COL[k],
+    from: ['screen', SCREEN_PINS[k]], to: ['board', `screen.${SCREEN_PINS[k]}`], kind: 'ribbon', color: SCREEN_COL[k],
     radius: 0.48, housingB: true, lift: 4, sag: 0.1,
-    label: `Nappe écran · ${SCREEN_PINS[k]} → ${SCREEN_TO[k]}`,
+    label: `Screen ribbon · ${SCREEN_PINS[k]} → ${SCREEN_TO[k]}`,
   });
 }
-const SENSOR_PINS = ['SCL', 'GND', 'SDA', 'VDD'];
-const SENSOR_TO = ['GPIO21', 'masse', 'GPIO20', '3,3 V'];
+const SENSOR_TO = ['GPIO21', 'ground', 'GPIO20', '3.3 V'];
 const SENSOR_COL = [0xf1c40f, BLACK, 0x2f80ed, RED];
 for (let k = 0; k < 4; k++) {
   addWire({
-    from: ['board', 'sen' + k], to: ['sensor', 'p' + k], kind: 'dupont', color: SENSOR_COL[k],
+    from: ['board', `sensor.${SENSOR_PINS[k]}`], to: ['sensor', SENSOR_PINS[k]], kind: 'dupont', color: SENSOR_COL[k],
     radius: 0.62, housingA: true, housingB: true, lift: 6, sag: 0.16,
-    label: `Dupont F-F · capteur ${SENSOR_PINS[k]} → ${SENSOR_TO[k]}`,
+    label: `Dupont F-F · sensor ${SENSOR_PINS[k]} → ${SENSOR_TO[k]}`,
   });
 }
-const flowBat = addWire({ from: ['battery', 'plus'], to: ['tp', 'bplus'], kind: 'solder', color: RED, style: 'floor', label: 'Fil soudé · accu + → TP4056 B+' });
-addWire({ from: ['battery', 'minus'], to: ['tp', 'bminus'], kind: 'solder', color: BLACK, style: 'floor', label: 'Fil soudé · accu − → TP4056 B−' });
-const flowOut = addWire({ from: ['tp', 'outplus'], to: ['switch', 't1'], kind: 'solder', color: RED, style: 'floor', label: 'Fil soudé · TP4056 OUT+ → interrupteur' });
-const flowSw = addWire({ from: ['switch', 't2'], to: ['board', 'vin'], kind: 'solder', color: RED, style: 'floor', label: 'Fil soudé · interrupteur → carte (BAT+)' });
-addWire({ from: ['tp', 'outminus'], to: ['board', 'gnd'], kind: 'solder', color: BLACK, style: 'floor', label: 'Fil soudé · TP4056 OUT− → masse de la carte' });
-addWire({ from: ['button', 't1'], to: ['board', 'btn'], kind: 'solder', color: 0x3d8bfd, style: 'floor', label: 'Fil soudé · bouton → GPIO5' });
-addWire({ from: ['button', 't2'], to: ['board', 'btngnd'], kind: 'solder', color: BLACK, style: 'floor', label: 'Fil soudé · bouton → masse' });
-const usbCable = addWire({ from: ['tp', 'usb'], to: null, kind: 'usb', color: 0x2a2a2c, radius: 1.8, style: 'floor', lead: 14, label: 'Câble USB-C' });
+const flowBat = addWire({ from: ['battery', '+'], to: ['tp', 'B+'], kind: 'solder', color: RED, style: 'floor', label: 'Soldered wire · cell + → TP4056 B+' });
+addWire({ from: ['battery', '-'], to: ['tp', 'B-'], kind: 'solder', color: BLACK, style: 'floor', label: 'Soldered wire · cell − → TP4056 B−' });
+const flowOut = addWire({ from: ['tp', 'OUT+'], to: ['switch', '1'], kind: 'solder', color: RED, style: 'floor', label: 'Soldered wire · TP4056 OUT+ → switch' });
+const flowSw = addWire({ from: ['switch', '2'], to: ['board', 'power.VIN'], kind: 'solder', color: RED, style: 'floor', label: 'Soldered wire · switch → board (BAT+)' });
+addWire({ from: ['tp', 'OUT-'], to: ['board', 'power.GND'], kind: 'solder', color: BLACK, style: 'floor', label: 'Soldered wire · TP4056 OUT− → board ground' });
+addWire({ from: ['button', '1'], to: ['board', 'button.BTN'], kind: 'solder', color: 0x3d8bfd, style: 'floor', label: 'Soldered wire · button → GPIO5' });
+addWire({ from: ['button', '2'], to: ['board', 'button.GND'], kind: 'solder', color: BLACK, style: 'floor', label: 'Soldered wire · button → ground' });
+const usbCable = addWire({ from: ['tp', 'USB'], to: null, kind: 'usb', color: 0x2a2a2c, radius: 1.8, style: 'floor', lead: 14, label: 'USB-C cable' });
 const usbPlug = new THREE.Group();
 usbPlug.add(new THREE.Mesh(new THREE.BoxGeometry(14, 5.5, 11), new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.5 })));
-const plugMetal = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.4, 8.2), P.MAT.silver);
+const plugMetal = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.4, 8.2), MAT.silver);
 plugMetal.position.x = 10;
 usbPlug.add(plugMetal);
 usbPlug.traverse((o) => { o.castShadow = true; o.userData.wireId = wires.indexOf(usbCable); });
@@ -439,7 +435,7 @@ function layoutData() {
     const g = c.group;
     const flipped = c.id === 'board' && flipT > 0;
     data[c.id] = {
-      p: [g.position.x, flipped ? P.BOARD_LIFT : g.position.y, g.position.z],
+      p: [g.position.x, flipped ? PB.BOARD_LIFT : g.position.y, g.position.z],
       r: [flipped ? 0 : g.rotation.x, g.rotation.y, g.rotation.z],
     };
   }
@@ -510,7 +506,7 @@ function boardPoint(e) {
   raycaster.setFromCamera(pointer, camera);
   board.group.updateMatrixWorld(true);
   const n = new THREE.Vector3(0, 1, 0).transformDirection(board.group.matrixWorld);
-  const o = new THREE.Vector3(0, P.BOARD_T, 0).applyMatrix4(board.group.matrixWorld);
+  const o = new THREE.Vector3(0, PB.BOARD_T, 0).applyMatrix4(board.group.matrixWorld);
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, o);
   const p = raycaster.ray.intersectPlane(plane, new THREE.Vector3());
   return p ? board.group.worldToLocal(p) : null;
@@ -534,7 +530,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const blockId = hit.object.userData.blockId;
   if (mode === 'design' && blockId && flipT === 0) {
     const lp = boardPoint(e);
-    const [hi, hj] = lp ? P.holeAt(layout, lp.x, lp.z) : layout.blocks[blockId];
+    const [hi, hj] = lp ? PB.holeAt(layout, lp.x, lp.z) : layout.blocks[blockId];
     const [bi, bj] = layout.blocks[blockId];
     drag = { block: blockId, grab: [hi - bi, hj - bj], hit, x: e.clientX, y: e.clientY, moved: false };
     return;
@@ -553,7 +549,7 @@ canvas.addEventListener('pointermove', (e) => {
     canvas.style.cursor = 'grabbing';
     const lp = boardPoint(e);
     if (!lp) return;
-    const [hi, hj] = P.holeAt(layout, lp.x, lp.z);
+    const [hi, hj] = PB.holeAt(layout, lp.x, lp.z);
     const ni = hi - drag.grab[0], nj = hj - drag.grab[1];
     const cur = layout.blocks[drag.block];
     if (ni !== cur[0] || nj !== cur[1]) {
@@ -809,7 +805,7 @@ function selectWire(i) {
 function selectUnderside(o) {
   select(null);
   if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
-  const hex = `#${P.NET_COLOR[o.userData.net].toString(16).padStart(6, '0')}`;
+  const hex = `#${INK.NET_COLOR[o.userData.net].toString(16).padStart(6, '0')}`;
   $('info-body').innerHTML = `
     <h2><span class="swatch" style="background:${hex}"></span>${o.userData.underside}</h2>
     <p class="sub">${o.userData.bare
@@ -1043,14 +1039,14 @@ function updateDesignUi() {
   [...hs.screen, ...hs.sensor].forEach((h) => dimBox.expandByObject(h));
   const size = dimBox.getSize(new THREE.Vector3());
   const tallest = [
-    ['l’ESP32-C3', topOf(board.esp.group)],
+    ['l’ESP32-C3', topOf(board.modules.esp.group)],
     [`${CONN_NAME[l.screenConn]} de l’écran`, hs.screen.length ? Math.max(...hs.screen.map(topOf)) : 0],
     [`${CONN_NAME[l.sensorConn]} du capteur`, hs.sensor.length ? Math.max(...hs.sensor.map(topOf)) : 0],
-    ['le condensateur', topOf(board.divider)],
+    ['le condensateur', topOf(board.blocks.divider)],
   ].sort((a, b) => b[1] - a[1])[0];
   const dims = `${mm(size.x)} × ${mm(size.z)} × ${mm(dimBox.max.y)} mm`;
   $('v-box').textContent = dims;
-  $('v-tallest').textContent = `Le plus haut : ${tallest[0]} (${mm(tallest[1])} mm au-dessus du tapis, entretoises de ${l.standoff?.len ?? P.BOARD_LIFT} mm comprises)`;
+  $('v-tallest').textContent = `Le plus haut : ${tallest[0]} (${mm(tallest[1])} mm au-dessus du tapis, entretoises de ${l.standoff?.len ?? PB.BOARD_LIFT} mm comprises)`;
   dimEl.textContent = dims;
   dimLabel.position.set(dimBox.max.x, dimBox.max.y + 3, dimBox.max.z);
   dimBox.expandByScalar(0.4); // drawn just outside the parts, so its lines don't flicker against the board edges
@@ -1074,12 +1070,12 @@ $('sel-esp').addEventListener('change', (e) => changeLayout((l) => (l.espMount =
 $('sel-screen').addEventListener('change', (e) => changeLayout((l) => (l.screenConn = e.target.value)));
 $('sel-sensor').addEventListener('change', (e) => changeLayout((l) => (l.sensorConn = e.target.value)));
 $('btn-proto').addEventListener('click', () => {
-  layout = P.cloneLayout(P.PROTO_LAYOUT);
+  layout = PB.cloneLayout(INK.PROTO_LAYOUT);
   changeLayout(() => {});
   log('Disposition « prototype » : grande carte, ESP amovible, fiches Dupont partout.', '');
 });
 $('btn-compact').addEventListener('click', () => {
-  layout = P.cloneLayout(P.COMPACT_LAYOUT);
+  layout = PB.cloneLayout(INK.COMPACT_LAYOUT);
   changeLayout(() => {});
   log('Proposition compacte : ESP soudé, barrette coudée pour l’écran, capteur soudé. Compare la hauteur !', 'ok');
 });
@@ -1316,7 +1312,7 @@ const CONFIGS_KEY = 'inkstation-sim-configs-v1';
 function getConfig(name = $('cfg-name').value.trim() || 'Sans nom') {
   return {
     format: 'inkstation-sim', version: 1, name, savedAt: new Date().toISOString().slice(0, 10),
-    board: P.cloneLayout(layout), layout: layoutData(), shapes: shapesData(),
+    board: PB.cloneLayout(layout), layout: layoutData(), shapes: shapesData(),
   };
 }
 function applyConfig(cfg, { fromHistory = false, keepSelection = false } = {}) {
@@ -1327,7 +1323,7 @@ function applyConfig(cfg, { fromHistory = false, keepSelection = false } = {}) {
     select(null);
     flipT = flipTarget = 0;
     document.querySelector('#toolbar [data-act="flip"]').classList.remove('on');
-    layout = P.cloneLayout(cfg.board);
+    layout = PB.cloneLayout(cfg.board);
     mountBoard();
     for (const c of Object.values(comps)) if (c.shape) removeShape(c.id);
     shapeSeq = 0;
@@ -1659,7 +1655,7 @@ function frame(now) {
     flipT = flipTarget > flipT ? Math.min(flipTarget, flipT + dt / 0.9) : Math.max(flipTarget, flipT - dt / 0.9);
     const e = flipT < 0.5 ? 4 * flipT ** 3 : 1 - Math.pow(-2 * flipT + 2, 3) / 2;
     board.group.rotation.x = Math.PI * e;
-    board.group.position.y = P.BOARD_LIFT + 40 * e;
+    board.group.position.y = PB.BOARD_LIFT + 40 * e;
     rebuildWiresFor('board');
     updateFootprint();
     updateDesignUi();
@@ -1719,7 +1715,7 @@ setTimeout(() => $('toast').classList.add('hide'), 9000);
 window.__sim = { station, comps, wires, CAPACITY, linkDir };
 window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
-  wires, P, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board.report,
+  wires, lib, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board.report,
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   select, setMode, setShowWires, log, undo, redo, setLabels, frameView,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },

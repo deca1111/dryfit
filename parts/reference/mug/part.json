@@ -1,0 +1,10 @@
+{
+  "id": "reference/mug",
+  "name": "Mug",
+  "category": "reference",
+  "tags": ["scale", "reference", "heat source"],
+  "description": "An 80 mm wide, 95 mm tall mug: gives a sense of scale, and a hot or cold drink near a sensor.",
+  "pins": {},
+  "license": "MIT",
+  "references": []
+}
