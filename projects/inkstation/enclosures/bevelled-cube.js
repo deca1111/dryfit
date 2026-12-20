@@ -1,6 +1,6 @@
 // Bevelled cube: a nearly cubic box (depth ≈ height) whose top front edge is
 // cut at an angle to carry the screen.
-// Run in the page:  await ink.run('projects/inkstation/enclosures/bevelled-cube.js', { ang: 45 })
+// Run in the page:  await ink.run('enclosures/bevelled-cube.js', { ang: 45 })
 // mm; x = width, y = height, z+ = toward the front.
 //
 // How it is packed (with the cables in mind):

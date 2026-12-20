@@ -5,7 +5,7 @@
 //   await ink.run('tests/baseline/check.js', { update: true })   // record a new baseline
 //
 // Only update the baseline on purpose, after checking that every difference
-// is wanted (needs serve.py: it writes tests/baseline/baseline.json).
+// is wanted (needs dryfit.py: it writes tests/baseline/baseline.json).
 //
 // Numbers may differ by `tol` (mm, default 0.15: values are rounded to 0.1).
 // Every other difference (a part that appears or disappears, a collision, a

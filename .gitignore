@@ -1,3 +1,4 @@
-# shared live state written by serve.py
+# local state written by dryfit.py: recent projects, live sync
+user/
 .live.json
 __pycache__/

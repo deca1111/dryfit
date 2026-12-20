@@ -4,7 +4,12 @@
     {
       "name": "dryfit",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["serve.py", "8123"],
+      "runtimeArgs": [
+        "dryfit.py",
+        "--port",
+        "8123",
+        "--no-browser"
+      ],
       "port": 8123
     }
   ]

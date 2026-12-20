@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>inkstation · simulateur du montage</title>
+  <title>dryfit</title>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     {
@@ -17,7 +17,7 @@
 <body>
   <div id="scene"></div>
 
-  <header class="brand"><span class="name"><b>ink</b>station</span>
+  <header class="brand"><span class="name"><b>dry</b>fit</span><span id="brand-project" class="project"></span>
     <nav id="modes"><button data-mode="proto" class="on">Prototypage</button><button data-mode="design">Conception</button></nav>
     <button id="live-pill" hidden><i></i><span>En direct</span></button>
   </header>
@@ -90,6 +90,14 @@
     <div id="design-content">
       <details open>
         <summary>Projet</summary>
+        <div class="project-head"><b id="prj-name">—</b><small id="prj-path" class="muted mono"></small></div>
+        <div class="row presets">
+          <button id="prj-open" title="Ouvrir un dossier de projet (chemin complet)">Ouvrir…</button>
+          <button id="prj-new" title="Créer un projet dans un dossier vide ou nouveau">Nouveau…</button>
+          <button id="prj-saveas" title="Copier ce projet (pièces, câbles, variantes, boîtiers) dans un autre dossier et l’ouvrir">Enregistrer sous…</button>
+        </div>
+        <div class="cfg-group" id="prj-recent-group"><span class="muted">Projets récents</span><ul id="prj-recent" class="cfg-list"></ul></div>
+        <h4>Variantes</h4>
         <div class="row">
           <input id="cfg-name" class="text" placeholder="Nom de la config" spellcheck="false">
           <button id="cfg-save" title="Enregistrer (Ctrl+S)">Enregistrer</button>

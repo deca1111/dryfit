@@ -696,17 +696,19 @@ export function installAgent(ctx) {
     clearMarks: () => clearMarks(), view, clean, say, showBanner, setMarks, section,
     select: (id) => ctx.select(id), mode: (m) => ctx.setMode(m), wires: (on) => ctx.setShowWires(on),
     config: (name) => ctx.getConfig(name),
-    // run an enclosure script from the site with `ink` and `args` in scope
-    // (e.g. 'projects/inkstation/enclosures/desk.js')
+    // run a script with `ink` and `args` in scope: a path of the project first
+    // (ink.run('enclosures/compact-cube.js')), else of the app (tests/baseline/check.js)
     async run(path, args = {}) {
-      const code = await (await fetch(path, { cache: 'no-store' })).text();
+      let code = await ctx.store.readText(path);
+      if (code === null) {
+        const r = await fetch(path, { cache: 'no-store' });
+        if (!r.ok) throw new Error(`${path}: not found in the project nor in the app`);
+        code = await r.text();
+      }
       return new Function('ink', 'args', `return (async () => {\n${code}\n})()`)(ink, args);
     },
-    // save the current scene as a variant of the project (needs serve.py)
-    async save(name) {
-      const r = await fetch('api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: ctx.projectDir, config: ctx.getConfig(name) }) });
-      return r.ok ? (await r.json()).file : `error ${r.status}`;
-    }, load: (cfg) => ctx.applyConfig(cfg), undo: ctx.undo, redo: ctx.redo,
+    // save the current scene as a variant of the project (needs dryfit.py)
+    async save(name) { return ctx.store.writeVariant(ctx.getConfig(name)); }, load: (cfg) => ctx.applyConfig(cfg), undo: ctx.undo, redo: ctx.redo,
     project: () => ctx.getProject(),
     // the parts library: ids, or one part's metadata (pins, description)
     library: (id) => (id ? ctx.lib.meta(id) : ctx.lib.ids),
@@ -773,7 +775,7 @@ export function installAgent(ctx) {
   project() · library(id?)       the project (parts, wires) · the parts library
   add(id, part, {p, r, label}) · removePart(id)    add / remove a part (saved in dryfit.json)
   wire(from, to, {kind, color, label}) · unwire(index|id) · unwire(partA, partB)   cables, ends as [part, anchor]
-  run('projects/inkstation/enclosures/desk.js', {D: 42})   run a parametric enclosure script
+  run('enclosures/desk.js', {D: 42})   run a script of the project (or of the app)
   save('Name')                    save the scene as a variant of the project`;
     },
   };

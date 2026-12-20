@@ -1,0 +1,382 @@
+"""dryfit: local server and launcher (Python standard library only).
+
+    python dryfit.py [folder] [--port 8123] [--no-browser]
+
+Opens the browser on the workbench. With a folder, that project is opened: a
+folder holding a dryfit.json, or a new or empty folder, which becomes a new
+project (dryfit.json, variants/, enclosures/, firmware/). Without one, the
+inkstation project of this repository opens (a home screen comes later).
+
+The app is served from this folder; a project's files are reached through the
+API, so a project can live anywhere on disk:
+
+  GET  /api/session        {root, default, current, recent}
+  POST /api/open {path}    check a project folder, add it to the recent list
+  POST /api/new {path, name}           create a project in a new or empty folder
+  POST /api/saveas {project, to, name} copy a project to a new or empty folder
+  GET  /api/file?project=&path=[&optional=1]   read a file of a project
+                           (optional: 204 instead of 404 when it is missing)
+  POST /api/configs {project, config}  save a variant as variants/<name>.json
+  PUT  /api/project {project, data}    save the project file dryfit.json
+  GET/PUT /api/live        shared state of the scene, so several browsers stay
+                           in step (GET waits up to 25 s: "long polling")
+  PUT  /api/baseline       the regression baseline (tests/baseline)
+
+A project path is absolute, or relative to this folder. The server only
+listens on 127.0.0.1, only answers requests addressed to localhost, and only
+accepts writes sent as JSON from its own pages: another web page open in the
+browser cannot use it to read or write files.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
+import threading
+import unicodedata
+import webbrowser
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, quote, urlparse
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+USER = os.path.join(ROOT, "user")  # recent projects, live state: git-ignored
+LIVE_FILE = os.path.join(USER, "live.json")
+RECENT_FILE = os.path.join(USER, "recent.json")
+BASELINE = os.path.join(ROOT, "tests", "baseline", "baseline.json")
+DEFAULT_PROJECT = os.path.realpath(os.path.join(ROOT, "projects", "inkstation"))
+PORT = 8123
+CURRENT = DEFAULT_PROJECT  # the project opened by a page without ?project=
+
+changed = threading.Condition()
+live = {"version": 0, "author": None, "client": None, "state": {}}
+for old in (LIVE_FILE, os.path.join(ROOT, ".live.json")):  # .live.json: before user/
+    try:
+        with open(old, encoding="utf-8") as f:
+            live.update(json.load(f))
+        break
+    except (OSError, ValueError):
+        pass
+
+
+def slugify(text):
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "variant"
+
+
+def pretty_json(obj):
+    """Two-space JSON, with short arrays of plain values kept on one line."""
+    text = json.dumps(obj, ensure_ascii=False, indent=2)
+    return re.sub(r"\[\s+([^\[\]{}]*?)\s+\]", lambda m: "[" + re.sub(r",\s+", ", ", m.group(1)) + "]", text)
+
+
+def write_json(path, data):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(pretty_json(data) + "\n")
+
+
+def read_json_file(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+# ---------------------------------------------------------------- projects
+def resolve(path):
+    """An absolute, normalised folder path (relative paths are taken from ROOT)."""
+    if not path or not isinstance(path, str):
+        raise ValueError("no project given")
+    return os.path.realpath(os.path.join(ROOT, os.path.expanduser(path)))
+
+
+def project_dir(path):
+    """The folder of an existing project; ValueError if it holds no dryfit.json."""
+    folder = resolve(path)
+    if not os.path.isfile(os.path.join(folder, "dryfit.json")):
+        raise ValueError("not a dryfit project: no dryfit.json in " + folder)
+    return folder
+
+
+def project_name(folder):
+    return str(read_json_file(os.path.join(folder, "dryfit.json"), {}).get("name") or os.path.basename(folder))
+
+
+def usable_new(folder):
+    """A folder a project can be created in: missing, or empty."""
+    if os.path.exists(folder) and (not os.path.isdir(folder) or os.listdir(folder)):
+        raise ValueError("the folder is not empty: " + folder)
+
+
+def create_project(folder, name):
+    usable_new(folder)
+    os.makedirs(os.path.join(folder, "variants"), exist_ok=True)
+    os.makedirs(os.path.join(folder, "enclosures"), exist_ok=True)
+    os.makedirs(os.path.join(folder, "firmware"), exist_ok=True)
+    write_json(os.path.join(folder, "dryfit.json"), {
+        "format": "dryfit-project", "version": 1, "name": name or os.path.basename(folder),
+        "description": "", "parts": {}, "wires": [],
+    })
+    write_json(os.path.join(folder, "variants", "index.json"), [])
+
+
+def copy_project(src, dest, name):
+    usable_new(dest)
+    os.makedirs(dest, exist_ok=True)
+    for entry in ("dryfit.json", "variants", "enclosures", "firmware"):
+        p = os.path.join(src, entry)
+        if os.path.isdir(p):
+            shutil.copytree(p, os.path.join(dest, entry))
+        elif os.path.isfile(p):
+            shutil.copy2(p, os.path.join(dest, entry))
+    if name:
+        data = read_json_file(os.path.join(dest, "dryfit.json"), {})
+        data["name"] = name
+        write_json(os.path.join(dest, "dryfit.json"), data)
+
+
+def remember(folder):
+    """Put a project at the top of the recent list (user/recent.json)."""
+    os.makedirs(USER, exist_ok=True)
+    recent = [p for p in read_json_file(RECENT_FILE, []) if isinstance(p, str) and p != folder]
+    write_json(RECENT_FILE, [folder] + recent[:9])
+
+
+def recent_projects():
+    out = []
+    for p in read_json_file(RECENT_FILE, []):
+        if isinstance(p, str) and os.path.isfile(os.path.join(p, "dryfit.json")):
+            out.append({"path": p, "name": project_name(p)})
+    return out
+
+
+def inside(folder, rel):
+    """A file path inside a project folder; ValueError if it would leave it."""
+    path = os.path.realpath(os.path.join(folder, rel or ""))
+    if not path.startswith(folder + os.sep):
+        raise ValueError("outside the project")
+    return path
+
+
+def save_variant(folder, cfg):
+    name = str(cfg.get("name") or "variant")
+    file = slugify(name) + ".json"
+    variants = os.path.join(folder, "variants")
+    os.makedirs(variants, exist_ok=True)
+    write_json(os.path.join(variants, file), cfg)
+    index_path = os.path.join(variants, "index.json")
+    index = read_json_file(index_path, [])
+    index = [e for e in index if e.get("file") != file] + [{"file": file, "name": name}]
+    with open(index_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(index, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    return file
+
+
+# ---------------------------------------------------------------- HTTP
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=ROOT, **kwargs)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def log_message(self, fmt, *args):
+        if "/api/live" not in self.path:  # the polling would flood the log
+            super().log_message(fmt, *args)
+
+    def send_json(self, data, status=200):
+        body = json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def read_json(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(length) or b"{}")
+
+    # -- who may talk to us
+    def local_host(self):
+        # a page from another site reaching us through its own domain name
+        # ("DNS rebinding") still sends that name: answer localhost only
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
+        return host in ("localhost", "127.0.0.1", "::1")
+
+    def writable(self):
+        # writes come as JSON (a cross-site page cannot send that without a
+        # CORS preflight, which this server never grants) from our own origin
+        origin = self.headers.get("Origin")
+        if origin and urlparse(origin).hostname not in ("localhost", "127.0.0.1", "::1"):
+            return False
+        return (self.headers.get("Content-Type") or "").startswith("application/json")
+
+    def refuse(self):
+        self.send_json({"error": "forbidden"}, 403)
+
+    def do_GET(self):
+        if not self.local_host():
+            return self.refuse()
+        url = urlparse(self.path)
+        q = parse_qs(url.query)
+        if url.path == "/api/live":
+            since = int(q.get("since", ["-1"])[0])
+            with changed:
+                changed.wait_for(lambda: live["version"] != since, timeout=25)
+                snapshot = json.loads(json.dumps(live))
+            return self.send_json(snapshot)
+        if url.path == "/api/session":
+            return self.send_json({
+                "root": os.path.realpath(ROOT), "default": DEFAULT_PROJECT,
+                "current": CURRENT, "recent": recent_projects(),
+            })
+        if url.path == "/api/file":
+            try:
+                folder = project_dir(q.get("project", [""])[0])
+                path = inside(folder, q.get("path", [""])[0])
+            except ValueError as err:
+                return self.send_json({"error": str(err)}, 400)
+            if not os.path.isfile(path):
+                if q.get("optional"):  # probing (ink.run looks in the project first): no error
+                    self.send_response(204)
+                    self.end_headers()
+                    return None
+                return self.send_json({"error": "not found"}, 404)
+            with open(path, "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            kind = "application/json" if path.endswith(".json") else "text/javascript" if path.endswith(".js") else "text/plain"
+            self.send_header("Content-Type", kind + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return None
+        return super().do_GET()
+
+    def do_HEAD(self):
+        if not self.local_host():
+            return self.refuse()
+        return super().do_HEAD()
+
+    def do_POST(self):
+        if not self.local_host() or not self.writable():
+            return self.refuse()
+        path = urlparse(self.path).path
+        try:
+            body = self.read_json()
+            if path == "/api/open":
+                folder = project_dir(body.get("path"))
+                remember(folder)
+                return self.send_json({"path": folder, "name": project_name(folder)})
+            if path == "/api/new":
+                folder = resolve(body.get("path"))
+                create_project(folder, str(body.get("name") or "").strip())
+                remember(folder)
+                return self.send_json({"path": folder, "name": project_name(folder)})
+            if path == "/api/saveas":
+                src = project_dir(body.get("project"))
+                dest = resolve(body.get("to"))
+                copy_project(src, dest, str(body.get("name") or "").strip())
+                remember(dest)
+                return self.send_json({"path": dest, "name": project_name(dest)})
+            if path == "/api/configs":
+                folder = project_dir(body.get("project"))
+                cfg = body["config"]
+                if cfg.get("format") != "dryfit-variant" or not isinstance(cfg.get("board", {}), dict):
+                    raise ValueError("not a dryfit variant")
+                return self.send_json({"file": save_variant(folder, cfg)})
+        except (KeyError, TypeError, AttributeError):
+            return self.send_json({"error": "bad request"}, 400)
+        except (ValueError, OSError) as err:
+            return self.send_json({"error": str(err)}, 400)
+        return self.send_json({"error": "not found"}, 404)
+
+    def do_PUT(self):
+        if not self.local_host() or not self.writable():
+            return self.refuse()
+        path = urlparse(self.path).path
+        if path == "/api/baseline":
+            return self.save_baseline()
+        if path == "/api/project":
+            try:
+                body = self.read_json()
+                folder = project_dir(body.get("project"))
+                data = body["data"]
+                if data.get("format") != "dryfit-project" or not isinstance(data.get("parts"), dict):
+                    raise ValueError("not a dryfit project")
+            except (ValueError, KeyError, TypeError, AttributeError) as err:
+                return self.send_json({"error": str(err) or "bad request"}, 400)
+            write_json(os.path.join(folder, "dryfit.json"), data)
+            return self.send_json({"file": "dryfit.json"})
+        if path != "/api/live":
+            return self.send_json({"error": "not found"}, 404)
+        try:
+            body = self.read_json()
+            patch = body["patch"]
+        except (ValueError, KeyError, TypeError):
+            return self.send_json({"error": "bad request"}, 400)
+        with changed:
+            live["state"].update(patch)
+            live["version"] += 1
+            live["author"] = body.get("author")
+            live["client"] = body.get("client")
+            version = live["version"]
+            changed.notify_all()
+            try:
+                os.makedirs(USER, exist_ok=True)
+                with open(LIVE_FILE, "w", encoding="utf-8") as f:
+                    json.dump(live, f, ensure_ascii=False)
+            except OSError:
+                pass
+        self.send_json({"version": version})
+
+    def save_baseline(self):
+        # regression baseline written by tests/baseline/check.js with {update: true}
+        try:
+            snap = self.read_json()
+            if not isinstance(snap.get("configs"), dict):
+                raise ValueError
+        except (ValueError, AttributeError):
+            return self.send_json({"error": "bad request"}, 400)
+        with open(BASELINE, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(snap, f, ensure_ascii=False, indent=1)
+            f.write("\n")
+        self.send_json({"file": "tests/baseline/baseline.json"})
+
+
+def main():
+    global CURRENT, PORT
+    ap = argparse.ArgumentParser(description="dryfit: dry-fit real hardware in an enclosure, in the browser.")
+    ap.add_argument("folder", nargs="?", help="project folder to open (a new or empty folder becomes a new project)")
+    ap.add_argument("--port", type=int, default=8123)
+    ap.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    args = ap.parse_args()
+    PORT = args.port
+    url = f"http://localhost:{PORT}/"
+    if args.folder:
+        folder = os.path.realpath(os.path.expanduser(args.folder))  # from the current directory
+        if not os.path.isfile(os.path.join(folder, "dryfit.json")):
+            try:
+                create_project(folder, os.path.basename(folder))
+                print(f"New project in {folder}")
+            except ValueError as err:
+                sys.exit(f"dryfit: {err} (and it holds no dryfit.json)")
+        CURRENT = folder
+        remember(folder)
+        url += "?project=" + quote(folder)
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server.daemon_threads = True
+    print(f"dryfit: {url}  (Ctrl+C to stop)")
+    if not args.no_browser:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

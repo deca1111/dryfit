@@ -175,7 +175,7 @@ my-project/                anywhere on disk
 - `simulation`: `"inkstation"` runs the legacy inkstation simulation (wake
   cycle, battery, e-paper); without it the workbench only places and checks.
 - Parts and wires are added with `ink.add()` / `ink.wire()` (and removed with
-  `ink.removePart()` / `ink.unwire()`); serve.py writes the file.
+  `ink.removePart()` / `ink.unwire()`); dryfit.py writes the file.
 
 A variant (`variants/<name>.json`) is one arrangement of those parts:
 
@@ -277,11 +277,13 @@ open a pull request. `CONTRIBUTING.md` will walk through it.
 
 - `dryfit.py` (Python standard library only) serves the app and the library,
   reads and writes project folders, keeps the list of recent projects in
-  `user/`, opens the native folder picker, and runs the live sync (one state
-  per project, in `user/live/`).
-- The browser code never calls the server directly: it goes through a small
-  **storage interface** (`open`, `save`, `list`, `pickFolder`, `sync`). The
-  only implementation today talks to `dryfit.py`. A static-site backend
+  `user/`, opens the native folder picker (step 5), and runs the live sync
+  (`user/live.json`, scenes tagged with their project).
+- The browser code reaches project files only through a small **storage
+  interface**, `js/storage.js` (`readProject`, `writeProject`, `listVariants`,
+  `readVariant`, `writeVariant`, `readText`, `recent`, `openProject`,
+  `createProject`, `saveProjectAs`). It talks to `dryfit.py`, or reads a
+  project below the site read-only when served by a plain static server. A static-site backend
   (online demo with the File System Access API) or a desktop shell (Electron,
   Tauri) could be added later without touching the rest.
 
@@ -334,8 +336,19 @@ every later step is checked against.
    below the server root (`tests/projects/no-board` has no perfboard and no
    simulation). Modules get anchors from their footprint. Still inkstation:
    the help panel text and the info texts of `js/info.js`.
-4. **Projects anywhere.** `dryfit.py <folder>`, storage interface, open / save
-   / save as, scripts resolved relative to the project, recent projects.
+4. **Projects anywhere.** *Done:* `python dryfit.py [folder] [--port]` (was
+   serve.py) opens the browser on a project anywhere on disk, or creates one
+   in a new or empty folder; `?project=` takes an absolute path. The page
+   reaches the project's files only through `js/storage.js` (`api/file`,
+   `api/project`, `api/configs`); Projet panel: Open / New / Save as (a copy
+   with its variants, enclosures and the scene on screen) / recent projects
+   (`user/recent.json`). `ink.run('enclosures/x.js')` looks in the project
+   first, then in the app. The server answers only requests addressed to
+   localhost and takes writes only as JSON from its own pages (no DNS
+   rebinding, no cross-site writes). Served by a plain static server, the app
+   opens a project below its folder read-only. Still: folder paths are typed
+   (native picker with the home screen, step 5); one live-sync state shared by
+   all projects, each page ignoring the scenes of other projects.
 5. **Home screen and library browser**, generated thumbnails.
 6. **Behaviours.** Part physics into `behavior.js`; the inkstation wake cycle
    into a firmware stub.

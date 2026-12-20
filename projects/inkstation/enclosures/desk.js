@@ -1,5 +1,5 @@
 // Desk: a sloped-desk enclosure after Léo's sketch (front, side, back).
-// Run in the page:  await ink.run('projects/inkstation/enclosures/desk.js', { D: 40 })
+// Run in the page:  await ink.run('enclosures/desk.js', { D: 40 })
 // All sizes in mm; x = width, y = height, z+ = toward the front.
 //
 //   t     wall                                W     width (92 mm screen board + clearance)

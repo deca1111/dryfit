@@ -5,7 +5,7 @@
 //   BOTTOM (a plate screwed from below into 4 corner bosses of the body, with M3
 //   inserts): the board on its standoffs, the TP4056 lying flat (USB-C through a
 //   notch in the left side).
-// Run:  await ink.run('projects/inkstation/enclosures/compact-cube.js', { D: 53, H: 52 })
+// Run:  await ink.run('enclosures/compact-cube.js', { D: 53, H: 52 })
 // mm; x = width, y = height, z+ = toward the front.
 const P = {
   // 53 × 52: below 52 mm of height the screen touches the bosses and the screen

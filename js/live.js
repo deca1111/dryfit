@@ -1,4 +1,4 @@
-// Live sync between browsers through serve.py (/api/live).
+// Live sync between browsers through dryfit.py (/api/live).
 // The server keeps one shared state made of fields:
 //   config  the scene (the variant: board layout, part positions, volumes),
 //           tagged with its project folder; a browser on another project ignores it
@@ -130,7 +130,7 @@ export function installLive(ctx) {
     pill.querySelector('span').textContent = !online ? 'Hors ligne' : prefs.sync ? 'En direct' : 'En pause';
     pill.title = online
       ? `Synchronisé avec les autres navigateurs ouverts sur ce serveur${lastAuthor ? ` · dernier changement : ${lastAuthor}` : ''}`
-      : 'Serveur de synchro injoignable (lance python serve.py)';
+      : 'Serveur de synchro injoignable (lance python dryfit.py)';
     $('live-sync').checked = prefs.sync;
     $('live-follow').checked = prefs.follow;
     $('live-who').value = who;
@@ -146,7 +146,7 @@ export function installLive(ctx) {
   $('live-follow').addEventListener('change', (e) => { prefs.follow = e.target.checked; savePrefs(); });
   $('live-who').addEventListener('change', (e) => { who = e.target.value.trim() || 'Léo'; localStorage.setItem(WHO_KEY, who); });
 
-  // only when the page is served by serve.py (plain http.server has no /api)
+  // only when the page is served by dryfit.py (plain http.server has no /api)
   fetch('api/live?since=-1', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : Promise.reject()))
     .then(() => { updatePill(); loop(); })
