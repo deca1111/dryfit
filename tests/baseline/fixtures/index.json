@@ -1,0 +1,14 @@
+[
+  {
+    "file": "preset-prototype.json",
+    "name": "preset-prototype"
+  },
+  {
+    "file": "preset-compact.json",
+    "name": "preset-compact"
+  },
+  {
+    "file": "mixed-mounts.json",
+    "name": "mixed-mounts"
+  }
+]
