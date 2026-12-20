@@ -1,0 +1,294 @@
+# dryfit architecture
+
+This document describes where dryfit is going: a standalone app with its own
+parts library, used by many hardware projects that live elsewhere on disk. It
+is the reference for the migration away from the inkstation prototype. The
+code does not match it yet; the [migration plan](#migration-plan) at the end
+says in which order we get there.
+
+## Principles
+
+- **Ship first.** Keep what works, pick the simple option, leave the hard
+  features for later as issues. A good tool that exists beats a perfect one
+  that does not.
+- **One app, one library, many projects.** Like any desktop software (a CAD
+  tool, an IDE): the app and its parts library live in one place, the dryfit
+  clone. A project is a folder the user puts anywhere, usually inside the repo
+  of the hardware it describes. A project only *references* library parts; it
+  never ships its own copy of a part.
+- **No build step.** Plain ES modules, Three.js from a CDN, a Python server
+  that uses the standard library only.
+- **English everywhere** in the repo: UI, code, comments, docs, file names,
+  commit messages. Translations may come later; until then, avoid building
+  sentences by concatenation so that extracting strings stays easy.
+- **Agent friendly.** Everything the UI does is also reachable from
+  `window.ink`, so an AI agent can drive the scene while a human watches.
+
+## The user journey
+
+Someone finds dryfit on GitHub. They know git and a terminal; the README must
+be enough.
+
+```
+git clone https://github.com/deca1111/dryfit
+cd dryfit
+python dryfit.py            # opens the browser on http://localhost:8123
+python dryfit.py path/to/my-project    # same, straight into a project
+```
+
+The browser opens on the **home screen**:
+
+```
+┌ HOME ────────────────────────────────────────────────┐
+│  dryfit                                              │
+│  [+ New project]   [Open…]   [Library]               │
+│                                                      │
+│  Recent                      Examples                │
+│  ▸ inkstation   D:/…         ▸ demo weather station  │
+│  ▸ rocket-v2    D:/…                                 │
+└──────────────────────────────────────────────────────┘
+```
+
+- **New project**: name + location, creates the project folder skeleton, then
+  opens the workspace on an empty scene.
+- **Open…**: native folder picker (Python `tkinter`, standard library).
+- **Recent**: projects opened before.
+- **Examples**: small projects shipped with dryfit, to see what it does.
+- **Library**: browse every part with its thumbnail, open a part sheet (3D
+  view, size, pinout, references) without opening a project.
+
+Inside a project, the **workspace**:
+
+```
+┌ WORKSPACE ───────────────────────────────────────────┐
+│ inkstation ▸ cube-compact ▾       Prototype | Design │
+├─────────────┬──────────────────────────┬─────────────┤
+│ Library     │                          │ Properties  │
+│ Project     │        3D scene          │ of the      │
+│  · parts    │                          │ selection   │
+│  · wiring   │                          │             │
+│  · variants │                          │             │
+└─────────────┴──────────────────────────┴─────────────┘
+```
+
+The UI itself will be designed later; this only fixes what screens exist.
+
+## Concepts
+
+| Concept | What it is | Where it lives |
+|---|---|---|
+| **Part** | a real module at real size: model, pins, anchors, optional behaviour | `dryfit/parts/` |
+| **Project** | *what* is built: the parts used (bill of materials) and their logical connections (netlist) | `<project>/dryfit.json` |
+| **Variant** | *how* it is arranged: part positions, perfboard layout, physical realisation of each connection (Dupont, soldered wire, ribbon), enclosure, saved views | `<project>/variants/*.json` |
+| **Enclosure script** | a parametric script that builds design volumes with `ink.shape()` | `<project>/enclosures/*.js` |
+| **Part behaviour** | the physics of a module, true in every project (a cell discharges, a charger charges, an e-paper shows what it is sent, a sensor reads its surroundings) | `dryfit/parts/<part>/behavior.js` |
+| **Firmware stub** | what *this* build does (wake every 10 min, measure, refresh the screen), until real firmware emulation replaces it | `<project>/firmware/` |
+
+The project / variant split is the schematic / PCB split of an electronics
+CAD tool. All inkstation layouts (v1, desk, bevelled cube, compact cube) share
+the same parts and the same logical wiring; only the arrangement differs, so a
+new variant never restates the wiring.
+
+## Repository layout
+
+```
+dryfit/
+├─ dryfit.py               server + launcher (was serve.py)
+├─ app/                    index.html, style.css, js/ (engine, ink API, router, live sync, storage)
+├─ parts/                  the library
+│  ├─ index.json           catalogue: id, name, category, tags (generated)
+│  ├─ common.js            shared materials and helpers (MAT, textPlane, PITCH…)
+│  ├─ _template/           starting point for a new part
+│  ├─ boards/esp32-c3-supermini/
+│  ├─ sensors/aht20-bmp280/
+│  ├─ displays/weact-epaper-2.9/
+│  ├─ power/tp4056-usb-c/, power/18650-holder/
+│  ├─ prototyping/perfboard/
+│  └─ reference/mug/
+├─ examples/               demo projects
+├─ docs/                   ARCHITECTURE.md, agent.md (guide for an AI agent coming from another repo)
+├─ CONTRIBUTING.md         how to add a part
+└─ user/                   recent projects, preferences, live-sync state (git-ignored)
+```
+
+## A project on disk
+
+```
+my-project/                anywhere on disk
+├─ dryfit.json             marks the folder as a dryfit project
+├─ variants/
+│  ├─ desk.json
+│  └─ compact.json
+├─ enclosures/
+│  └─ compact-cube.js
+├─ firmware/
+│  └─ stub.js              optional
+└─ exports/                STL, screenshots (later)
+```
+
+`dryfit.json`:
+
+```json
+{
+  "format": "dryfit-project",
+  "version": 1,
+  "name": "inkstation",
+  "parts": {
+    "esp":    { "part": "boards/esp32-c3-supermini" },
+    "screen": { "part": "displays/weact-epaper-2.9" },
+    "sensor": { "part": "sensors/aht20-bmp280" },
+    "board":  { "part": "prototyping/perfboard" }
+  },
+  "nets": {
+    "I2C_SDA": [["sensor", "SDA"], ["esp", "GPIO20"]],
+    "I2C_SCL": [["sensor", "SCL"], ["esp", "GPIO21"]],
+    "GND":     [["sensor", "GND"], ["esp", "GND"], ["screen", "GND"]]
+  },
+  "firmware": "firmware/stub.js",
+  "defaultVariant": "compact"
+}
+```
+
+A variant (`variants/compact.json`) holds the layout `{id: {p, r}}`, the
+perfboard layout (size in holes, what is mounted where), how each connection
+is made (`dupont`, `solder`, `ribbon`, `angle`), the enclosure (script + args,
+or frozen volumes) and saved views. Old `inkstation-sim` configs are migrated
+on load.
+
+## A part
+
+```
+parts/sensors/aht20-bmp280/
+├─ part.json       metadata
+├─ model.js        geometry
+├─ behavior.js     optional
+├─ thumb.png       generated, never drawn by hand
+└─ refs/           photos with a ruler, datasheet: the modelling reference
+```
+
+`part.json`:
+
+```json
+{
+  "id": "sensors/aht20-bmp280",
+  "name": "AHT20 + BMP280 module",
+  "category": "sensors",
+  "tags": ["temperature", "humidity", "pressure", "i2c"],
+  "size": [14, 10.7, 14],
+  "pins": {
+    "SCL": { "role": "i2c-scl" },
+    "GND": { "role": "ground" },
+    "SDA": { "role": "i2c-sda" },
+    "VDD": { "role": "power-in" }
+  },
+  "params": {},
+  "license": "MIT",
+  "references": ["refs/top.jpg", "https://…/datasheet.pdf"]
+}
+```
+
+`model.js` exports one function:
+
+```js
+export function build(params, lib) {
+  // lib: THREE, MAT, PITCH, box(), cyl(), rbox(), textPlane()…
+  return { group, anchors };   // anchors keyed by pin name: { SDA: {p, d, housing}, … }
+}
+```
+
+- **Geometry is JavaScript only, for now.** Parts are built from primitives
+  (boxes, cylinders, rounded boxes, text planes). Parametric parts (a
+  perfboard of N × M holes, a header of N pins) use `params`.
+- **Collisions come from the primitives**: one oriented box per mesh, tested
+  with the separating axis theorem. Because each primitive is a box or close
+  to one, the collision body matches what you see, with no extra data. Keep
+  modelling a part as several primitives, not one merged mesh.
+- **Anchors are keyed by pin name**, so the netlist and the cable router
+  speak the same language as the datasheet.
+- **Thumbnails** are rendered by the app (same camera, light and background
+  for every part) with a "regenerate thumbnails" action, and committed.
+- **Model from the real module** (photos with a ruler, datasheet), never from
+  memory. The photos go in `refs/`.
+
+Adding a part, for now: copy `parts/_template/`, fill `part.json`, write
+`model.js`, check the size with `ink.describe()`, regenerate the thumbnails,
+open a pull request. `CONTRIBUTING.md` will walk through it.
+
+## Behaviours and simulation
+
+- A part's `behavior.js` exports a small object driven by the simulation
+  clock: state, inputs (supply voltage, pin levels, environment), outputs
+  (current drawn, LED states, what is displayed). The battery, charger,
+  e-paper and sensor models of the inkstation prototype move there.
+- A project's `firmware/stub.js` plays the firmware: it reads and drives pins
+  through the same interface. It is a stand-in; the long-term goal is to run
+  the real firmware (e.g. ESP32-C3 under Espressif's QEMU) against the
+  simulated parts, at which point the stub goes away.
+- The time bar (simulated clock, speed) belongs to the engine. It is hidden
+  when the project has no behaviour to run.
+
+## Server and storage
+
+- `dryfit.py` (Python standard library only) serves the app and the library,
+  reads and writes project folders, keeps the list of recent projects in
+  `user/`, opens the native folder picker, and runs the live sync (one state
+  per project, in `user/live/`).
+- The browser code never calls the server directly: it goes through a small
+  **storage interface** (`open`, `save`, `list`, `pickFolder`, `sync`). The
+  only implementation today talks to `dryfit.py`. A static-site backend
+  (online demo with the File System Access API) or a desktop shell (Electron,
+  Tauri) could be added later without touching the rest.
+
+## For AI agents
+
+A session working in another repo (say, a rocket) needs only:
+
+1. the path of the dryfit clone, and `docs/agent.md` there;
+2. `python <dryfit>/dryfit.py <project folder>`;
+3. the `window.ink` API: `ink.add(part, opts)`, `ink.move`, `ink.collisions()`,
+   `ink.fits()`, `ink.cables()`, `ink.run(script, args)`…
+
+A missing part is added to the dryfit library (and committed there), never to
+the project.
+
+## Not now
+
+Tracked as issues, not part of the migration:
+
+- importing existing 3D models (STEP, GLB, STL) and their collision bodies;
+- keep-out zones (room for a USB plug, button travel, ribbon bend radius);
+- a part editor in the UI;
+- test scenarios (environment and events over time);
+- running the real firmware;
+- a desktop package (Electron or Tauri) and an online demo;
+- translations (French first).
+
+## Migration plan
+
+Each step leaves the app working. Step 0 records a numerical baseline that
+every later step is checked against.
+
+0. **Baseline.** Record `ink.state()`, `ink.cables()`, `ink.collisions()` and
+   `ink.fits()` for a few saved configs.
+1. **Library.** One folder per part with `part.json` + `model.js`; anchors
+   renamed by pin; the perfboard becomes a generic parametric part whose
+   mounted items (module on headers, N-pin connector, pads, reserved area)
+   come from the variant.
+2. **Project format.** `dryfit.json` + variants; migration of the old
+   `inkstation-sim` configs.
+3. **Content-free engine.** The scene is built from the project instead of
+   hard-coded parts and wires; the cable router reads the connection type
+   from the variant; `ink.board` / `ink.block` become generic; `ink.add()`.
+4. **Projects anywhere.** `dryfit.py <folder>`, storage interface, open / save
+   / save as, scripts resolved relative to the project, recent projects.
+5. **Home screen and library browser**, generated thumbnails.
+6. **Behaviours.** Part physics into `behavior.js`; the inkstation wake cycle
+   into a firmware stub.
+7. **English.** Every UI string, comment and storage key (old
+   `inkstation-sim-*` keys read once); done file by file during the steps
+   above, finished here.
+8. **Move inkstation out.** Its project folder goes to the inkstation repo
+   (`hardware/dryfit/`), its README points to dryfit, `inkstation/sim` is
+   removed there.
+9. **Public release.** README, `docs/agent.md`, `CONTRIBUTING.md`, an example
+   project.

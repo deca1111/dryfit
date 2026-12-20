@@ -11,14 +11,21 @@
 - Git: commit straight on `main`, push without asking. Ask before rewriting
   history, deleting, merging or changing the repo visibility. Public repo:
   never commit personal data.
+- **Everything in the repo is in English** (UI, code, comments, docs, file
+  names, commit messages), even though the conversation is in French.
+  Translate French strings as the migration touches each file.
+- Stay pragmatic: ship the simple version, put hard features in GitHub issues.
 
 ## What dryfit is
 
 A local 3D workbench in the browser (Three.js r0.170, no build step, plain ES
 modules) to dry-fit real hardware in an enclosure: positions, collisions,
 cable routing and assembly order, driven by an AI agent through `window.ink`.
-Extracted from `inkstation/sim` (history kept). Later idea: run the real
-ESP32 firmware against the simulated hardware (in the spirit of Wokwi).
+Extracted from `inkstation/sim` (history kept). It is becoming a standalone
+app with its own parts library, used by hardware projects that live in their
+own folders and repos: see `docs/ARCHITECTURE.md` (target design, decided
+2026-12-20). Later idea: run the real ESP32 firmware against the simulated
+hardware (in the spirit of Wokwi).
 
 ## Files
 
@@ -58,17 +65,11 @@ ESP32 firmware against the simulated hardware (in the spirit of Wokwi).
   current scene matters.
 - Model parts from the real module (photos with a ruler), not from memory.
 
-## Next steps (agreed direction, not started)
+## Next steps
 
-1. Split the engine from the inkstation content: a generic engine, a parts
-   library (`parts/`), and **per-project folders that live in each hardware
-   project's own repo** (parts used, wiring/netlist, project-specific
-   simulation modules, `designs/`, `configs/`). `serve.py` takes the project
-   folder as an argument, e.g. `python serve.py ../inkstation/sim-projet`.
-2. Move the inkstation content out: e-paper and deep-sleep simulation, its
-   parts list and wiring, its designs and configs become the inkstation
-   project folder; then `inkstation/sim` can be replaced by that folder.
-3. Rename the user-facing strings and storage keys from inkstation to dryfit
-   (keep reading the old `localStorage` keys once).
-4. Later, as needs come: STL import for parts, mass and centre of gravity,
-   solids of revolution (tubes, nose cones) for rockets, firmware simulation.
+Migration to the architecture of `docs/ARCHITECTURE.md`, following its
+"Migration plan" section (steps 0 to 9, not started). Decisions already taken:
+Python standard-library server kept (behind a JS storage interface), part
+geometry in JavaScript only (imported 3D models are a later issue), project =
+`dryfit.json` (parts + netlist) + `variants/` (layouts) + `enclosures/` +
+`firmware/` stub, home screen with New / Open / Recent / Library.
