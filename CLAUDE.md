@@ -30,16 +30,23 @@ hardware (in the spirit of Wokwi).
 ## Files
 
 - `serve.py`: static server + `/api/live` (long-poll live sync between all
-  open browsers, state in `.live.json`, not committed) + `/api/configs` (POST
-  a variant: writes `projects/inkstation/variants/<slug>.json` and updates
-  its `index.json`) + `PUT /api/baseline`. Port 8123.
+  open browsers, state in `.live.json`, not committed; configs are tagged with
+  their project) + `POST /api/configs {project, config}` (writes
+  `<project>/variants/<slug>.json`, updates its `index.json`) +
+  `PUT /api/project {project, data}` (writes `<project>/dryfit.json`) +
+  `PUT /api/baseline`. The project is always named and must be a folder below
+  the server root holding a `dryfit.json`. Port 8123.
 - `index.html`, `style.css`: the page and its side panels.
 - `js/main.js` (~1700 lines): scene, cutting mat, camera, gizmo, undo, modes
   (Prototypage / Conception), parts placement, wires, perfboard layout,
-  display prefs (`localStorage` key `inkstation-sim-prefs-v1`). Builds the
-  parts and wires from `projects/inkstation/dryfit.json` (path still fixed);
-  part options (`c.options`, e.g. the screen's `mount`) are applied from the
-  variant.
+  display prefs. Opens `?project=<folder>` (default `projects/inkstation/`)
+  and builds everything from its `dryfit.json`: parts, wires, the perfboard
+  (the part with `items`, zero or one; id in `BOARD_ID`) and its options
+  panel and presets. Part options (`c.options`, e.g. the screen's `mount`)
+  come from the variant. The inkstation simulation runs only when the project
+  says `"simulation": "inkstation"`. Browser storage keys get `@<project>`
+  for any project other than the inkstation. `editProject(fn)` /
+  `syncProject` apply project edits (from `ink.add`… or another browser).
 - `parts/`: the parts library (migration step 1 done). One folder per part,
   `parts/<category>/<name>/` with `part.json` (metadata, pins) and `model.js`
   (`build(params, lib)` → `{group, anchors}`, anchors keyed by pin name);
@@ -52,9 +59,10 @@ hardware (in the spirit of Wokwi).
 - `js/shapes.js`: design volumes (box, cylinder, extrude with wall).
 - `js/agent.js`: the `window.ink` API (state/describe/set/move/turn, shape,
   collisions (OBB SAT), fits, measure, view, section, run, save, board, block,
-  route, cables). Cable router: 2.5 mm voxel grid inside the thickest-walled
+  route, cables, project, library, add/removePart, wire/unwire). Cable router: 2.5 mm voxel grid inside the thickest-walled
   volume, A* on 26 neighbours, then string pulling.
-- `js/live.js`: client side of the live sync.
+- `js/live.js`: client side of the live sync (ignores the scenes of other
+  projects; reloads `dryfit.json` when another browser changed it).
 - `js/epaper.js`, `js/sim.js`, `js/info.js`: inkstation-specific simulation
   (e-paper refresh, deep-sleep cycle, battery) and info panel.
 - `projects/inkstation/`: the inkstation project, until it moves to its own
@@ -64,6 +72,9 @@ hardware (in the spirit of Wokwi).
   standoff?, items:{id:{at, mount|conn}}}, parts:{id:{p, r°, ...options}},
   shapes}`), `enclosures/*.js` (parametric scripts, run with
   `ink.run(path, args)`; `compact-cube.js` is the current proposal, v3).
+- `tests/projects/no-board/`: a project without perfboard or simulation, to
+  check the engine holds no inkstation content
+  (`http://localhost:8123/?project=tests/projects/no-board`).
 - `tests/baseline/`: regression baseline for the migration. `capture.js`
   loads every variant of `projects/inkstation/variants/index.json` and the
   old-format fixtures of `tests/baseline/fixtures/`, and records positions, sizes,
@@ -89,7 +100,7 @@ hardware (in the spirit of Wokwi).
 ## Next steps
 
 Migration to the architecture of `docs/ARCHITECTURE.md`, following its
-"Migration plan" section (steps 0 to 9; 0, 1 and 2 done). Decisions already taken:
+"Migration plan" section (steps 0 to 9; 0 to 3 done). Decisions already taken:
 Python standard-library server kept (behind a JS storage interface), part
 geometry in JavaScript only (imported 3D models are a later issue), project =
 `dryfit.json` (parts + netlist) + `variants/` (layouts) + `enclosures/` +

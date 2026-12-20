@@ -18,8 +18,9 @@ export function installAgent(ctx) {
   scene.add(marks);
 
   // ---------------------------------------------------------------- parts
-  const roots = ({ shapes = false, mug = false } = {}) => Object.values(comps)
-    .filter((c) => c.dragRoot === c.id && (shapes || !c.shape) && (mug || c.id !== 'mug') && c.group.visible);
+  // the movable things of the scene; reference objects (the mug) only when asked
+  const roots = ({ shapes = false, reference = false } = {}) => Object.values(comps)
+    .filter((c) => c.dragRoot === c.id && (shapes || !c.shape) && (reference || !c.reference) && c.group.visible);
   const root = (id) => {
     const c = comps[id];
     if (!c) throw new Error(`pièce inconnue : ${id} (voir ink.state().parts)`);
@@ -335,7 +336,7 @@ export function installAgent(ctx) {
   // the meshes a plug or cable is allowed to touch: its own item on the board
   // (board anchors are named '<item>.<pin>'), or its own module
   const ownedBy = (end) => (o) => {
-    if (end.c.id === 'board' || end.c.dragRoot === 'board') return o.userData.blockId === end.ref[1].split('.')[0];
+    if (ctx.boardId && end.c.id === ctx.boardId) return o.userData.blockId === end.ref[1].split('.')[0];
     for (let p = o; p; p = p.parent) if (p === end.c.group) return true;
     return false;
   };
@@ -461,18 +462,26 @@ export function installAgent(ctx) {
     return n;
   }
 
+  // the cables to check and buy: the wires of a ribbon or Dupont harness between
+  // the same two parts make one cable; every other wire is a cable of its own
+  const HARNESS = new Set(['ribbon', 'dupont']);
   function cableGroups() {
     const groups = new Map();
     for (const w of ctx.wires) {
       if (w.kind === 'usb' || !w.curve) continue;
-      const key = w.kind === 'ribbon' ? 'screen' : w.kind === 'dupont' ? 'sensor' : w.label;
+      const ends = [w.from[0], w.to[0]];
+      const key = HARNESS.has(w.kind) ? `${w.kind}:${[...ends].sort().join('|')}` : `wire:${ctx.wires.indexOf(w)}`;
       if (!groups.has(key)) {
-        const name = w.kind === 'ribbon' ? 'Écran · 8 fils' : w.kind === 'dupont' ? 'Capteur · 4 fils' : w.label.split('·').pop().trim();
+        // a harness is named after the part at its far end from the perfboard
+        const far = comps[ends.find((id) => id !== ctx.boardId) ?? ends[0]];
+        const name = HARNESS.has(w.kind) ? nameOf(comps[far.dragRoot]) : (w.label || `${w.from.join('.')} → ${w.to.join('.')}`).split('·').pop().trim();
         groups.set(key, { key, name, wires: [] });
       }
       groups.get(key).wires.push(w);
     }
-    return [...groups.values()];
+    const out = [...groups.values()];
+    for (const g of out) if (g.wires.length > 1) g.name += ` · ${g.wires.length} fils`;
+    return out;
   }
   function cables({ show = false } = {}) {
     const encl = enclosure();
@@ -499,7 +508,7 @@ export function installAgent(ctx) {
             const need = plug ? HOUSING + BEND : 3;
             const c = clearance(e, w, inside);
             const prev = endsInfo[i];
-            if (!prev || c.free < prev.free) endsInfo[i] = { side: nameOf(e.c.dragRoot === 'board' ? comps.board : e.c), plug, need, ...c, p: e.p, d: e.d };
+            if (!prev || c.free < prev.free) endsInfo[i] = { side: nameOf(comps[e.c.dragRoot]), plug, need, ...c, p: e.p, d: e.d };
           });
         }
         // path: samples away from the plugs, against the other parts
@@ -577,7 +586,9 @@ export function installAgent(ctx) {
   // read or change the perfboard: size in holes (cols, rows), real size (mm),
   // standoffs, and its items: { items: { esp: { at: [0, 2], mount: 'solder' } } }.
   // The old keys (blocks, espMount, screenConn, sensorConn, screenMount) still work.
+  function needBoard() { if (!ctx.boardId) throw new Error('this project has no perfboard'); }
   function board(opts) {
+    needBoard();
     if (opts) {
       let screenMount;
       ctx.changeLayout((l) => {
@@ -598,6 +609,7 @@ export function installAgent(ctx) {
   }
   // move an item on the board, in holes: block('sensor', [25, 6])
   function block(id, at) {
+    needBoard();
     const items = ctx.getLayout().items;
     if (!items[id]) throw new Error(`unknown board item: ${id} (${Object.keys(items).join(', ')})`);
     ctx.changeLayout((l) => { l.items[id].at = [...at]; });
@@ -626,7 +638,7 @@ export function installAgent(ctx) {
   // hide the panels for clean screenshots (labels stay unless asked)
   function clean(on = true, { labels = true } = {}) {
     document.body.classList.toggle('ink-clean', on);
-    if (comps.mug) comps.mug.group.visible = !on && ($('chk-mug')?.checked ?? true);
+    for (const c of Object.values(comps)) if (c.reference) c.group.visible = !on && ($('chk-mug')?.checked ?? true);
     ctx.setLabels(on ? labels : true);
     ctx.frameView();
   }
@@ -692,10 +704,52 @@ export function installAgent(ctx) {
     },
     // save the current scene as a variant of the project (needs serve.py)
     async save(name) {
-      const r = await fetch('api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: ctx.getConfig(name) }) });
+      const r = await fetch('api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: ctx.projectDir, config: ctx.getConfig(name) }) });
       return r.ok ? (await r.json()).file : `error ${r.status}`;
     }, load: (cfg) => ctx.applyConfig(cfg), undo: ctx.undo, redo: ctx.redo,
-    project: () => ctx.project,
+    project: () => ctx.getProject(),
+    // the parts library: ids, or one part's metadata (pins, description)
+    library: (id) => (id ? ctx.lib.meta(id) : ctx.lib.ids),
+    // add a library part to the project (saved in dryfit.json):
+    // add('sensor2', 'sensors/aht20-bmp280', { p: [60, 0, 40], r: [0, 90, 0], label: 'Outside sensor' })
+    async add(id, part, { p = [0, 0, 0], r = [0, 0, 0], label, params } = {}) {
+      if (comps[id]) throw new Error(`${id} already exists`);
+      if (!/^[A-Za-z][\w-]*$/.test(id)) throw new Error('an id is a letter followed by letters, digits, - or _');
+      if (!ctx.lib.meta(part)) throw new Error(`unknown part ${part} (see ink.library())`);
+      if (ctx.lib.meta(part).category === 'prototyping') throw new Error('a perfboard is set up in dryfit.json by hand');
+      await ctx.editProject((pr) => {
+        pr.parts[id] = { part, ...(label ? { label } : {}), ...(params ? { params } : {}), home: { p, r } };
+      });
+      return set(id, { p, r }); // the home keeps only a turn about y: place it exactly
+    },
+    // remove a part and the wires that end on it
+    async removePart(id) {
+      if (id === ctx.boardId) throw new Error('the perfboard is set up in dryfit.json by hand');
+      if (!ctx.getProject().parts[id]) throw new Error(`no part ${id} in the project`);
+      await ctx.editProject((pr) => {
+        delete pr.parts[id];
+        pr.wires = pr.wires.filter((w) => w.from[0] !== id && w.to?.[0] !== id);
+      });
+      return Object.keys(ctx.getProject().parts);
+    },
+    // add a wire between two anchors: wire(['board', 'sensor.SDA'], ['sensor2', 'SDA'], { kind: 'dupont', color: '#2f80ed' })
+    // kind: dupont | ribbon | solder; anchors: ink.describe(id) lists none, ink.library(part).pins does
+    async wire(from, to, { kind = 'dupont', color = '#888888', label, id, ...rest } = {}) {
+      const def = { ...(id ? { id } : {}), from, to, kind, color, ...(label ? { label } : {}), ...rest };
+      if (kind === 'dupont') Object.assign(def, { radius: 0.62, housingA: true, housingB: true, lift: 6, sag: 0.16, ...rest });
+      if (kind === 'solder') Object.assign(def, { style: 'floor', ...rest });
+      await ctx.editProject((pr) => { pr.wires.push(def); });
+      return ctx.getProject().wires.length - 1;
+    },
+    // remove wires: by index in project().wires, by id, or every wire between two parts
+    async unwire(which, other) {
+      const match = (w, i) => (other !== undefined
+        ? [w.from[0], w.to?.[0]].sort().join('|') === [which, other].sort().join('|')
+        : typeof which === 'number' ? i === which : w.id === which);
+      let n = 0;
+      await ctx.editProject((pr) => { pr.wires = pr.wires.filter((w, i) => !(match(w, i) && ++n)); });
+      return n;
+    },
     three: { THREE, scene, camera, controls, comps },
     help() {
       return `ink — drive dryfit (units: mm and degrees)
@@ -715,7 +769,10 @@ export function installAgent(ctx) {
   measure([x,y,z],[x,y,z], {label}) · markBox(min, max, text) · clearMarks()
   view('iso'|'iso2'|'front'|'back'|'left'|'right'|'top'|[x,y,z], {ids})
   clean(true|false) · say('text') · select(id) · mode('design') · wires(false)
-  config() (the scene as a variant) · load(variant) · undo() · redo() · project()
+  config() (the scene as a variant) · load(variant) · undo() · redo()
+  project() · library(id?)       the project (parts, wires) · the parts library
+  add(id, part, {p, r, label}) · removePart(id)    add / remove a part (saved in dryfit.json)
+  wire(from, to, {kind, color, label}) · unwire(index|id) · unwire(partA, partB)   cables, ends as [part, anchor]
   run('projects/inkstation/enclosures/desk.js', {D: 42})   run a parametric enclosure script
   save('Name')                    save the scene as a variant of the project`;
     },

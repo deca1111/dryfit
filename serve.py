@@ -6,9 +6,13 @@ On top of serving the files it offers a few small JSON endpoints:
 
   /api/live      shared state of the scene, so several browsers stay in step
                  (GET waits up to 25 s for a change: "long polling")
-  /api/configs   POST a variant to save it as <project>/variants/<name>.json
-                 and list it in <project>/variants/index.json
+  /api/configs   POST {project, config}: save a variant as
+                 <project>/variants/<name>.json and list it in its index.json
+  /api/project   PUT {project, data}: save the project file <project>/dryfit.json
   /api/baseline  PUT the regression baseline (tests/baseline)
+
+<project> is a folder below this one that holds a dryfit.json, always given
+(e.g. projects/inkstation/); opening any folder on disk comes with migration step 4.
 
 It only listens on 127.0.0.1: nothing is reachable from the network.
 """
@@ -22,8 +26,6 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-# the open project (opening any folder comes with the home screen, migration step 4)
-VARIANTS = os.path.join(ROOT, "projects", "inkstation", "variants")
 LIVE_FILE = os.path.join(ROOT, ".live.json")  # survives a server restart; not committed
 BASELINE = os.path.join(ROOT, "tests", "baseline", "baseline.json")
 
@@ -47,13 +49,32 @@ def pretty_json(obj):
     return re.sub(r"\[\s+([^\[\]{}]*?)\s+\]", lambda m: "[" + re.sub(r",\s+", ", ", m.group(1)) + "]", text)
 
 
-def save_config(cfg):
+def project_dir(rel):
+    """The absolute folder of a project given relative to ROOT; ValueError if it
+    is outside ROOT or holds no dryfit.json."""
+    if not rel:
+        raise ValueError("no project given")
+    rel = str(rel).strip("/\\")
+    root = os.path.realpath(ROOT)
+    path = os.path.realpath(os.path.join(root, rel))
+    if not path.startswith(root + os.sep) or not os.path.isfile(os.path.join(path, "dryfit.json")):
+        raise ValueError("not a project")
+    return path
+
+
+def save_project(folder, data):
+    with open(os.path.join(folder, "dryfit.json"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(pretty_json(data) + "\n")
+
+
+def save_config(folder, cfg):
     name = str(cfg.get("name") or "variant")
     file = slugify(name) + ".json"
-    os.makedirs(VARIANTS, exist_ok=True)
-    with open(os.path.join(VARIANTS, file), "w", encoding="utf-8", newline="\n") as f:
+    variants = os.path.join(folder, "variants")
+    os.makedirs(variants, exist_ok=True)
+    with open(os.path.join(variants, file), "w", encoding="utf-8", newline="\n") as f:
         f.write(pretty_json(cfg) + "\n")
-    index_path = os.path.join(VARIANTS, "index.json")
+    index_path = os.path.join(variants, "index.json")
     try:
         with open(index_path, encoding="utf-8") as f:
             index = json.load(f)
@@ -103,6 +124,17 @@ class Handler(SimpleHTTPRequestHandler):
     def do_PUT(self):
         if urlparse(self.path).path == "/api/baseline":
             return self.save_baseline()
+        if urlparse(self.path).path == "/api/project":
+            try:
+                body = self.read_json()
+                folder = project_dir(body.get("project"))
+                data = body["data"]
+                if data.get("format") != "dryfit-project" or not isinstance(data.get("parts"), dict):
+                    raise ValueError
+            except (ValueError, KeyError, TypeError, AttributeError):
+                return self.send_json({"error": "not a dryfit project"}, 400)
+            save_project(folder, data)
+            return self.send_json({"file": "dryfit.json"})
         if urlparse(self.path).path != "/api/live":
             return self.send_json({"error": "not found"}, 404)
         try:
@@ -141,12 +173,14 @@ class Handler(SimpleHTTPRequestHandler):
         if urlparse(self.path).path != "/api/configs":
             return self.send_json({"error": "not found"}, 404)
         try:
-            cfg = self.read_json()["config"]
-            if cfg.get("format") != "dryfit-variant" or not isinstance(cfg.get("board"), dict):
+            body = self.read_json()
+            folder = project_dir(body.get("project"))
+            cfg = body["config"]
+            if cfg.get("format") != "dryfit-variant" or not isinstance(cfg.get("board", {}), dict):
                 raise ValueError
         except (ValueError, KeyError, TypeError, AttributeError):
             return self.send_json({"error": "not a dryfit variant"}, 400)
-        self.send_json({"file": save_config(cfg)})
+        self.send_json({"file": save_config(folder, cfg)})
 
 
 if __name__ == "__main__":

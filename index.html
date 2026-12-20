@@ -30,6 +30,7 @@
 
   <aside id="sim" class="panel">
     <div id="sim-content">
+      <p class="nosim-note muted">Pas de simulation pour ce projet : passe en mode Conception pour placer les pièces, la carte et les volumes.</p>
       <details open>
         <summary>Station</summary>
         <div class="status"><span id="st-dot" class="dot"></span><span id="st-label">—</span><span id="st-current" class="mono"></span></div>
@@ -105,33 +106,28 @@
           <input type="file" id="cfg-file" accept=".json,application/json" hidden>
         </div>
         <div class="cfg-group" id="cfg-dir-group" hidden><span class="muted" id="cfg-dir-title">Dans le dossier</span><ul id="cfg-folder" class="cfg-list"></ul></div>
-        <div class="cfg-group" id="cfg-project-group"><span class="muted">Fichiers du projet (sim/configs)</span><ul id="cfg-project" class="cfg-list"></ul></div>
+        <div class="cfg-group" id="cfg-project-group"><span class="muted">Variantes du projet</span><ul id="cfg-project" class="cfg-list"></ul></div>
         <div class="cfg-group"><span class="muted">Dans ce navigateur</span><ul id="cfg-local" class="cfg-list"></ul></div>
       </details>
 
-      <details open>
+      <details open id="board-card">
         <summary>Carte perforée</summary>
         <div class="row"><span>Largeur</span><span id="v-cols" class="muted mono"></span></div>
         <input type="range" id="rng-cols" min="10" max="30">
         <div class="row"><span>Profondeur</span><span id="v-rows" class="muted mono"></span></div>
         <input type="range" id="rng-rows" min="6" max="20">
         <h4>Montage</h4>
-        <div class="row"><span>ESP32-C3</span>
-          <select id="sel-esp"><option value="socket">sur barrettes femelles</option><option value="solder">soudé directement</option></select></div>
-        <div class="row"><span>Câble de l’écran</span>
-          <select id="sel-screen"><option value="dupont">Dupont droit</option><option value="angle">barrette coudée 90°</option><option value="solder">fils soudés</option></select></div>
-        <div class="row"><span>Câble du capteur</span>
-          <select id="sel-sensor"><option value="dupont">Dupont droit</option><option value="angle">barrette coudée 90°</option><option value="solder">fils soudés</option></select></div>
-        <h4>Dispositions toutes faites</h4>
-        <div class="row presets"><button id="btn-proto">Prototype</button><button id="btn-compact">Compacte</button></div>
+        <div id="item-opts"></div>
+        <h4 id="board-presets-title">Dispositions toutes faites</h4>
+        <div id="board-presets" class="row presets"></div>
       </details>
 
       <details open>
         <summary>Mesures</summary>
         <div class="grid2">
-          <div class="full"><label>Carte et connecteurs (L × l × h)</label><b id="v-box" class="mono">—</b></div>
-          <div class="full"><label id="v-tallest" class="tallest"></label></div>
-          <div><label>Câblage sous la carte</label><b id="v-under" class="mono">—</b></div>
+          <div class="full board-only"><label>Carte et connecteurs (L × l × h)</label><b id="v-box" class="mono">—</b></div>
+          <div class="full board-only"><label id="v-tallest" class="tallest"></label></div>
+          <div class="board-only"><label>Câblage sous la carte</label><b id="v-under" class="mono">—</b></div>
           <div><label>Tout le montage, vu de dessus</label><b id="v-total" class="mono">—</b></div>
         </div>
         <ul id="warnings" class="warnings"></ul>
@@ -154,7 +150,7 @@
       <details>
         <summary>Affichage</summary>
         <label class="check"><input type="checkbox" id="chk-wires" checked> Câbles</label>
-        <label class="check"><input type="checkbox" id="chk-mug" checked> Tasse</label>
+        <label class="check"><input type="checkbox" id="chk-mug" checked> Objets de référence (tasse…)</label>
       </details>
     </div>
   </aside>

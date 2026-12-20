@@ -3,7 +3,7 @@
 //
 // A variant (variants/<name>.json) is one arrangement of the project's parts:
 //   { format: 'dryfit-variant', version: 1, name, savedAt,
-//     board:  { cols, rows, mm?, standoff?: {len, side},
+//     board?: { cols, rows, mm?, standoff?: {len, side},   (the project's perfboard, if any)
 //               items: { <item>: { at: [col, row], mount?|conn? } } },
 //     parts:  { <id>: { p: [x, y, z], r: [rx, ry, rz] (degrees), ...options } },
 //     shapes: [ { id, type, name, dims, p, r (degrees), wall?, profile?, color, opacity, ... } ],
@@ -57,7 +57,7 @@ export function migrateBoard(old) {
 export function migrateConfig(cfg) {
   if (!cfg || typeof cfg !== 'object') throw new Error('not a dryfit file');
   if (cfg.format === VARIANT_FORMAT) {
-    if (!cfg.board?.items) throw new Error('variant without a board');
+    if (cfg.board && !cfg.board.items) throw new Error('variant board without items');
     return cfg;
   }
   if (cfg.format !== LEGACY_FORMAT || !cfg.board?.blocks) throw new Error('not a dryfit file');

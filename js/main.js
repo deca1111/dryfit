@@ -16,14 +16,28 @@ import { installLive } from './live.js';
 
 const lib = await loadLibrary();
 const PB = lib.module('prototyping/perfboard');
-// the open project (step 4 of the migration lets the user open any folder)
-const PROJECT_DIR = 'projects/inkstation/';
-const project = await (await fetch(`${PROJECT_DIR}dryfit.json`, { cache: 'no-store' })).json();
-const BOARD_DEF = project.parts.board; // the engine still expects its perfboard under the id 'board'
+// the open project: ?project=<folder below the server root> (default inkstation;
+// opening any folder on disk comes with migration step 4)
+const DEFAULT_PROJECT = 'projects/inkstation/';
+const PROJECT_DIR = (new URLSearchParams(location.search).get('project') || DEFAULT_PROJECT).replace(/^\/+|\/+$/g, '') + '/';
+let project = await (await fetch(`${PROJECT_DIR}dryfit.json`, { cache: 'no-store' })).json();
+if (project.format !== 'dryfit-project') throw new Error(`${PROJECT_DIR}dryfit.json is not a dryfit project`);
+document.title = `${project.name} · dryfit`;
+// browser storage is per project (the inkstation keeps the keys it always had)
+const skey = (k) => (PROJECT_DIR === DEFAULT_PROJECT ? k : `${k}@${PROJECT_DIR}`);
+// the project's perfboard, if it has one: the part that carries board items
+const BOARD_ID = Object.keys(project.parts).find((id) => project.parts[id].items) ?? null;
+let BOARD_DEF = BOARD_ID ? project.parts[BOARD_ID] : null;
+// the inkstation simulation (wake cycle, battery, e-paper) runs only for a project
+// that asks for it; part behaviours replace it in migration step 6
+const SIM = project.simulation === 'inkstation';
+if (!SIM) document.body.classList.add('nosim');
+if (!BOARD_ID) document.body.classList.add('noboard');
 const D2R = Math.PI / 180;
 const MAT_W = 400, MAT_D = 300;
 const $ = (id) => document.getElementById(id);
 const fr = (x, d = 1) => x.toFixed(d).replace('.', ',');
+const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
 // =====================================================================
 // Renderer, scene, camera
@@ -106,7 +120,7 @@ const matTex = canvasTex(2000, 1500, (ctx, w, h) => {
   ctx.font = 'bold 22px system-ui, Arial';
   for (let x = 50; x < MAT_W; x += 50) ctx.fillText(`${x / 10}`, x * s + 6, 26);
   ctx.font = 'bold 26px system-ui, Arial';
-  ctx.fillText('inkstation · 1 carreau = 1 cm', 24, h - 24);
+  ctx.fillText(`${project.name} · 1 carreau = 1 cm`, 24, h - 24);
 });
 const mat = new THREE.Mesh(new THREE.BoxGeometry(MAT_W, 2, MAT_D), [
   ...Array(2).fill(new THREE.MeshStandardMaterial({ color: 0x1f4337 })),
@@ -138,7 +152,7 @@ const hist = { list: [], idx: -1, timer: 0, restoring: false };
 const liveBus = { publish() {}, publishConfig() {} }; // filled in by live.js when serve.py is running
 let mode = 'proto';
 // display preferences (mode, cables, mug, labels, open panels, camera…) survive a reload
-const PREFS_KEY = 'inkstation-sim-prefs-v1';
+const PREFS_KEY = skey('inkstation-sim-prefs-v1');
 let prefsReady = false;
 let ready = false; // set once the whole scene exists
 
@@ -171,21 +185,26 @@ function addComp(id, built, { pos = [0, 0], ry = 0, dragRoot = null, label, labe
 }
 
 // ---------- the perfboard is rebuilt whenever its layout changes ----------
-const BOARD_KEY = 'inkstation-sim-board-v1';
-const OPTIONS_KEY = 'inkstation-sim-options-v1';
+const BOARD_KEY = skey('inkstation-sim-board-v1');
+const OPTIONS_KEY = skey('inkstation-sim-options-v1');
 const homeOf = (h = {}) => ({ x: h.p?.[0] ?? 0, z: h.p?.[2] ?? 0, ry: (h.r?.[1] ?? 0) * D2R, y: h.p?.[1] ?? 0 });
-const BOARD_HOME = homeOf(BOARD_DEF.home);
+const BOARD_HOME = homeOf(BOARD_DEF?.home);
 // options a variant sets on a part (e.g. the screen's mount), applied by the part itself
 const partOptions = (() => {
   try { return JSON.parse(localStorage.getItem(OPTIONS_KEY) || '{}') || {}; } catch { return {}; }
 })();
-let layout = (() => {
+// the perfboard layout (variant side): null when the project has no perfboard
+const defaultLayout = () => {
+  const first = Object.values(BOARD_DEF.presets || {})[0]?.board;
+  return PB.cloneLayout(first || { cols: 20, rows: 12, items: Object.fromEntries(Object.keys(BOARD_DEF.items).map((id, k) => [id, { at: [0, k * 2] }])) });
+};
+let layout = !BOARD_ID ? null : (() => {
   try {
     const { board: b, screenMount } = migrateBoard(JSON.parse(localStorage.getItem(BOARD_KEY) || 'null'));
     if (screenMount && screenMount !== 'standoffs') partOptions.screen = { ...(partOptions.screen || {}), mount: screenMount };
     if (b?.items) return b;
   } catch { /* ignore */ }
-  return PB.cloneLayout(BOARD_DEF.presets.prototype.board);
+  return defaultLayout();
 })();
 let board = null;
 function applyPartOptions() {
@@ -209,6 +228,7 @@ function disposeTree(obj) {
   });
 }
 function mountBoard() {
+  if (!BOARD_ID) return;
   let prev = null;
   if (board) {
     const g = board.group;
@@ -217,44 +237,63 @@ function mountBoard() {
     pickRoots.splice(pickRoots.indexOf(g), 1);
     disposeTree(g);
   }
-  for (const c of Object.values(comps)) if (c.dragRoot === 'board' && c.id !== 'board') delete comps[c.id];
+  for (const c of Object.values(comps)) if (c.dragRoot === BOARD_ID && c.id !== BOARD_ID) delete comps[c.id];
   board = lib.build(BOARD_DEF.part, { layout, items: BOARD_DEF.items, nets: BOARD_DEF.nets, netColors: BOARD_DEF.netColors });
-  addComp('board', board, {
+  addComp(BOARD_ID, board, {
     pos: prev ? [prev.x, prev.z] : [BOARD_HOME.x, BOARD_HOME.z], ry: prev ? prev.ry : BOARD_HOME.ry,
     label: BOARD_DEF.label, labelY: BOARD_DEF.labelY ?? 2, labelZ: board.report.d / 2 + 5,
   });
-  comps.board.home = BOARD_HOME;
+  comps[BOARD_ID].home = BOARD_HOME;
   if (prev) { board.group.rotation.x = prev.rx; board.group.rotation.z = prev.rz; board.group.position.y = prev.y; }
-  if (ready && selected && comps[selected]?.dragRoot === 'board') attachGizmo();
+  if (ready && selected && comps[selected]?.dragRoot === BOARD_ID) attachGizmo();
   // what is mounted on the board can be picked too (modules, passives); it moves with the board
   for (const [id, it] of Object.entries(BOARD_DEF.items)) {
-    if (board.modules[id]) addComp(id, board.modules[id], { dragRoot: 'board', label: it.label, labelY: it.labelY ?? 12 });
-    else if (it.kind === 'passives' && board.blocks[id]) addComp(id, { group: board.blocks[id], anchors: {} }, { dragRoot: 'board' });
+    if (board.modules[id]) addComp(id, board.modules[id], { dragRoot: BOARD_ID, label: it.label, labelY: it.labelY ?? 12 });
+    else if (it.kind === 'passives' && board.blocks[id]) addComp(id, { group: board.blocks[id], anchors: {} }, { dragRoot: BOARD_ID });
   }
-  board.xray.traverse((o) => { if (o.isMesh) o.userData.compId = 'board'; });
+  board.xray.traverse((o) => { if (o.isMesh) o.userData.compId = BOARD_ID; });
   board.setXray(xray);
   applyPartOptions();
   if (!ready) return;
-  rebuildWiresFor('board');
+  rebuildWiresFor(BOARD_ID);
   if (selected && comps[selected]?.labelEl) comps[selected].labelEl.classList.add('sel');
   updateFootprint();
   updateDesignUi();
 }
-function saveBoard() { localStorage.setItem(BOARD_KEY, JSON.stringify(layout)); recordHistory(); }
+function saveBoard() { if (layout) localStorage.setItem(BOARD_KEY, JSON.stringify(layout)); recordHistory(); }
 mountBoard();
 
 // the project's parts, at their home position
 // (runtime params: the inkstation simulation draws the e-paper; moves out in step 6)
-const runtimeParams = { screen: { texture: epTex } };
-for (const [id, def] of Object.entries(project.parts)) {
-  if (id === 'board') continue;
+const runtimeParams = SIM ? { screen: { texture: epTex } } : {};
+function addPart(id, def) {
+  if (!lib.parts[def.part]) throw new Error(`unknown part ${def.part} (see ink.library())`);
   const h = homeOf(def.home);
-  addComp(id, lib.build(def.part, { ...(def.params || {}), ...(runtimeParams[id] || {}) }), {
-    pos: [h.x, h.z], ry: h.ry, label: def.label, labelY: def.labelY ?? 20,
+  const c = addComp(id, lib.build(def.part, { ...(def.params || {}), ...(runtimeParams[id] || {}) }), {
+    pos: [h.x, h.z], ry: h.ry, label: def.label ?? lib.meta(def.part).name, labelY: def.labelY ?? 20,
   });
+  if (def.home?.p?.[1]) c.group.position.y = def.home.p[1];
+  c.home.y = c.group.position.y;
+  c.part = def.part;
+  // reference objects (a mug…) give a sense of scale: not counted in the measures
+  c.reference = lib.meta(def.part).category === 'reference';
+  if (c.reference) c.group.visible = $('chk-mug').checked;
+  return c;
 }
+function removePart(id) {
+  const c = comps[id];
+  if (!c) return;
+  if (tc.object === c.group) tc.detach();
+  if (selected === id) select(null);
+  scene.remove(c.group);
+  pickRoots.splice(pickRoots.indexOf(c.group), 1);
+  disposeTree(c.group);
+  delete comps[id];
+  delete partOptions[id];
+}
+for (const [id, def] of Object.entries(project.parts)) if (id !== BOARD_ID) addPart(id, def);
 applyPartOptions();
-const mug = comps.mug;
+const mug = SIM ? comps.mug : null;
 
 // =====================================================================
 // Wires
@@ -288,17 +327,43 @@ function addWire(def) {
   return w;
 }
 
-for (const def of project.wires) addWire(def);
+// a wire end must name a part of the scene and one of its anchors
+function checkEnd(ref, what) {
+  const c = ref && comps[ref[0]];
+  if (!c) throw new Error(`${what}: unknown part ${ref?.[0]}`);
+  if (!c.anchors[ref[1]]) throw new Error(`${what}: ${ref[0]} has no anchor ${ref[1]} (anchors: ${Object.keys(c.anchors).join(', ')})`);
+}
+function addProjectWires() {
+  for (const def of project.wires || []) {
+    try {
+      checkEnd(def.from, 'wire');
+      if (def.to || def.kind !== 'usb') checkEnd(def.to, 'wire');
+      addWire(def);
+    } catch (err) { console.warn(`${PROJECT_DIR}dryfit.json: ${err.message}`, def); }
+  }
+}
+function clearWires() {
+  for (const w of wires) {
+    scene.remove(w.mesh);
+    w.mesh.geometry.dispose();
+    for (const h of w.housings) if (h) scene.remove(h);
+  }
+  wires.length = 0;
+  hovered = null;
+}
+addProjectWires();
 const wireById = (id) => wires.find((w) => w.id === id);
-// wires the inkstation simulation animates (current sparks, USB cable); step 6 makes this generic
-const flowBat = wireById('cell-plus'), flowOut = wireById('charger-out'), flowSw = wireById('switch-out');
-const usbCable = wireById('usb');
+// the board item a wire plugs into ('<item>.<pin>' anchors of the perfboard), or null
+const boardItemOf = (w) => [w.from, w.to].find((r) => r && r[0] === BOARD_ID)?.[1].split('.')[0] ?? null;
+// wires the inkstation simulation animates (current sparks, USB cable), found by id
+const FLOW_IDS = SIM ? ['cell-plus', 'charger-out', 'switch-out'] : [];
 const usbPlug = new THREE.Group();
 usbPlug.add(new THREE.Mesh(new THREE.BoxGeometry(14, 5.5, 11), new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.5 })));
 const plugMetal = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.4, 8.2), MAT.silver);
 plugMetal.position.x = 10;
 usbPlug.add(plugMetal);
-usbPlug.traverse((o) => { o.castShadow = true; o.userData.wireId = wires.indexOf(usbCable); });
+usbPlug.traverse((o) => { o.castShadow = true; });
+usbPlug.visible = false;
 scene.add(usbPlug);
 
 function endPoint(ref) {
@@ -319,6 +384,7 @@ function buildWire(w) {
     const far = A.p.clone().add(new THREE.Vector3(-90, 0, 40));
     far.y = 2;
     B = { p: far, d: new THREE.Vector3(1, 0, 0) };
+    usbPlug.traverse((o) => { o.userData.wireId = wires.indexOf(w); });
     usbPlug.position.copy(A.p).addScaledVector(A.d, 3);
     usbPlug.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), A.d.clone().negate());
     A.p.addScaledVector(A.d, 10);
@@ -389,7 +455,7 @@ function rebuildWiresFor(rootId) {
 // ---------- current flow: little sparks on the red power wires ----------
 const sparkGeo = new THREE.SphereGeometry(0.9, 10, 8);
 const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, toneMapped: false });
-const flows = [flowBat, flowOut, flowSw].map((w) => {
+const flows = FLOW_IDS.map((id) => {
   const sparks = [];
   for (let k = 0; k < 6; k++) {
     const s = new THREE.Mesh(sparkGeo, sparkMat);
@@ -397,7 +463,7 @@ const flows = [flowBat, flowOut, flowSw].map((w) => {
     scene.add(s);
     sparks.push(s);
   }
-  return { w, sparks };
+  return { id, sparks };
 });
 
 // =====================================================================
@@ -428,7 +494,7 @@ function updateFootprint() {
   footprint.visible = true;
 }
 
-const LAYOUT_KEY = 'inkstation-sim-layout-v1';
+const LAYOUT_KEY = skey('inkstation-sim-layout-v1');
 function saveLayout() {
   localStorage.setItem(LAYOUT_KEY, JSON.stringify(layoutData()));
   localStorage.setItem(OPTIONS_KEY, JSON.stringify(partOptions));
@@ -438,7 +504,7 @@ function layoutData() {
   const data = {};
   for (const c of Object.values(comps)) if (c.dragRoot === c.id && !c.shape) {
     const g = c.group;
-    const flipped = c.id === 'board' && flipT > 0;
+    const flipped = c.id === BOARD_ID && flipT > 0;
     data[c.id] = {
       p: [g.position.x, flipped ? PB.BOARD_LIFT : g.position.y, g.position.z],
       r: [flipped ? 0 : g.rotation.x, g.rotation.y, g.rotation.z],
@@ -601,7 +667,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (d.hit.object.userData.underside) { selectUnderside(d.hit.object); return; }
   const id = d.hit.compId;
   select(id);
-  if (mode === 'design') return;
+  if (mode === 'design' || !SIM) return;
   if (id === 'switch') toggleSwitch();
   if (id === 'button') pressButton();
 });
@@ -761,6 +827,7 @@ $('sel-interval').addEventListener('change', (e) => station.setInterval(Number(e
 $('chk-change').addEventListener('change', (e) => { station.onlyOnChange = e.target.checked; });
 function setMug(T) {
   mugT = T;
+  if (!mug) return;
   mug.setTemp(T);
   const kind = T < 10 ? 'eau glacée 🧊' : T < 40 ? 'eau tiède' : 'café chaud ☕';
   $('mug-val').textContent = `${T} °C · ${kind}`;
@@ -780,11 +847,11 @@ function select(id) {
   if (!id) { $('info-body').innerHTML = DEFAULT_INFO; return; }
   if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
   if (comps[id]?.shape) { shapeEditor(id); return; }
-  const inf = INFO[id];
+  const inf = (SIM && INFO[id]) || genericInfo(id);
   const actions = [];
   if (inf.action === 'toggle') actions.push('<button data-act="switch">Basculer l’interrupteur</button>');
   if (inf.action === 'press') actions.push('<button data-act="press">Appuyer</button>');
-  if (id === 'tp') actions.push(`<button data-act="usb">${station.usb ? 'Débrancher' : 'Brancher'} l’USB-C</button>`);
+  if (SIM && id === 'tp') actions.push(`<button data-act="usb">${station.usb ? 'Débrancher' : 'Brancher'} l’USB-C</button>`);
   if (comps[id].dragRoot === id) actions.push('<button data-act="rotate">Pivoter de 90° (R)</button>');
   $('info-body').innerHTML = `
     <h2>${inf.title}</h2><p class="sub">${inf.sub}</p>
@@ -793,19 +860,42 @@ function select(id) {
     <div class="actions">${actions.join('')}</div>
     <p class="back">Clique dans le vide pour revenir à l’aide.</p>`;
 }
+// what the info panel says about a part that has no hand-written text: its library entry
+function genericInfo(id) {
+  const c = comps[id], it = BOARD_DEF?.items?.[id];
+  const meta = (c?.part && lib.meta(c.part)) || (it?.part && lib.meta(it.part)) || {};
+  const pins = Object.keys(meta.pins || {});
+  return {
+    title: c?.labelEl?.textContent || it?.label || it?.name || id,
+    sub: meta.name || (it ? `${it.kind} on the perfboard` : ''),
+    rows: [
+      ...(meta.description ? [['Description', meta.description]] : []),
+      ...(pins.length ? [['Pins', pins.join(' · ')]] : []),
+      ...(meta.id ? [['Library part', meta.id]] : []),
+    ],
+    tip: 'Part from the dryfit library (parts/).',
+  };
+}
+// how a cable is really made: a Dupont or ribbon cable ending on a board header
+// becomes a right-angle plug or soldered wires, after that header's 'conn' option
+function wireRealisation(w) {
+  const item = boardItemOf(w);
+  const conn = (item && layout?.items[item]?.conn) || 'dupont';
+  if (w.kind === 'ribbon' && conn !== 'dupont') return conn === 'angle' ? 'ribbonAngle' : 'ribbonSolder';
+  if (w.kind === 'dupont' && conn !== 'dupont') return conn === 'angle' ? 'dupontAngle' : 'solder';
+  return w.kind;
+}
 function selectWire(i) {
   select(null);
   if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
   const w = wires[i];
   const hex = `#${w.color.toString(16).padStart(6, '0')}`;
-  let kind = w.kind, label = w.label;
-  const sc = layout.items.screen?.conn ?? 'dupont', nc = layout.items.sensor?.conn ?? 'dupont';
-  if (w.kind === 'ribbon' && sc !== 'dupont') kind = sc === 'angle' ? 'ribbonAngle' : 'ribbonSolder';
-  if (w.kind === 'dupont' && nc !== 'dupont') kind = nc === 'angle' ? 'dupontAngle' : 'solder';
+  const kind = wireRealisation(w);
+  let label = w.label || `${w.from.join('.')} → ${w.to ? w.to.join('.') : ''}`;
   if (kind === 'solder') label = label.replace('Dupont F-F', 'Fil soudé');
   $('info-body').innerHTML = `
     <h2><span class="swatch" style="background:${hex}"></span>${label}</h2>
-    <p class="sub">${WIRE_KIND[kind]}</p>
+    <p class="sub">${WIRE_KIND[kind] || kind}</p>
     <p class="back">Clique dans le vide pour revenir à l’aide.</p>`;
 }
 function selectUnderside(o) {
@@ -855,6 +945,7 @@ $('toolbar').addEventListener('click', (e) => {
   const a = b.dataset.act;
   if (a === 'view3d') goView(VIEW_3D);
   if (a === 'top') goView(VIEW_TOP);
+  if ((a === 'xray' || a === 'flip') && !board) return;
   if (a === 'xray') {
     xray = !xray;
     b.classList.toggle('on', xray);
@@ -1007,30 +1098,62 @@ function setMode(m) {
 }
 $('modes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
 
+// the Dupont housings plugged on the board, by board item
 function boardEndHousings() {
-  const out = { screen: [], sensor: [] };
+  const out = new Map();
   for (const w of wires) {
     [w.from, w.to].forEach((ref, i) => {
       const h = w.housings[i];
-      if (ref && ref[0] === 'board' && h && h.userData.needed) (w.kind === 'ribbon' ? out.screen : out.sensor).push(h);
+      if (!ref || ref[0] !== BOARD_ID || !h || !h.userData.needed) return;
+      const item = ref[1].split('.')[0];
+      if (!out.has(item)) out.set(item, []);
+      out.get(item).push(h);
     });
   }
   return out;
 }
 const topOf = (o) => new THREE.Box3().setFromObject(o).max.y;
 const mm = (x) => fr(x, 0);
-const CONN_NAME = { dupont: 'les fiches Dupont', angle: 'les fiches coudées' };
+const CONN_NAME = { dupont: 'fiches Dupont', angle: 'fiches coudées' };
+const itemName = (id) => BOARD_DEF.items[id]?.label || BOARD_DEF.items[id]?.name || id;
+
+// the mounting options of the board items, generated from the project:
+// a module sits on female headers or is soldered, a header takes straight
+// Dupont plugs, a right-angle header or soldered wires
+const ITEM_OPTIONS = {
+  module: ['mount', [['socket', 'sur barrettes femelles'], ['solder', 'soudé directement']]],
+  header: ['conn', [['dupont', 'Dupont droit'], ['angle', 'barrette coudée 90°'], ['solder', 'fils soudés']]],
+};
+function renderBoardPanel() {
+  if (!BOARD_ID) return;
+  $('item-opts').innerHTML = Object.entries(BOARD_DEF.items).filter(([, it]) => ITEM_OPTIONS[it.kind]).map(([id, it]) => {
+    const [opt, values] = ITEM_OPTIONS[it.kind];
+    return `<div class="row"><span>${esc(itemName(id))}</span><select data-item="${esc(id)}" data-opt="${opt}">${
+      values.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>`;
+  }).join('');
+  const presets = Object.entries(BOARD_DEF.presets || {});
+  $('board-presets-title').hidden = $('board-presets').hidden = !presets.length;
+  $('board-presets').innerHTML = presets.map(([k, p]) => `<button data-preset="${esc(k)}" title="${esc(p.name || k)}">${esc(k[0].toUpperCase() + k.slice(1))}</button>`).join('');
+}
 
 function updateDesignUi() {
-  if (!board) return;
+  if (!board) {
+    const all = new THREE.Box3();
+    for (const c of Object.values(comps)) if (c.dragRoot === c.id && !c.shape && !c.reference) all.expandByObject(c.group);
+    const as = all.getSize(new THREE.Vector3());
+    $('v-total').textContent = all.isEmpty() ? '—' : `${mm(as.x)} × ${mm(as.z)} mm`;
+    window.ink?.refreshCables?.();
+    return;
+  }
   const l = layout, r = board.report;
   $('rng-cols').value = l.cols;
   $('rng-rows').value = l.rows;
   $('v-cols').textContent = `${l.cols} trous · ${mm(r.w)} mm`;
   $('v-rows').textContent = `${l.rows} trous · ${mm(r.d)} mm`;
-  $('sel-esp').value = l.items.esp?.mount ?? 'socket';
-  $('sel-screen').value = l.items.screen?.conn ?? 'dupont';
-  $('sel-sensor').value = l.items.sensor?.conn ?? 'dupont';
+  for (const sel of document.querySelectorAll('#item-opts select')) {
+    const [opt, values] = ITEM_OPTIONS[BOARD_DEF.items[sel.dataset.item].kind];
+    sel.value = l.items[sel.dataset.item]?.[opt] ?? values[0][0];
+  }
   $('warnings').innerHTML = r.warnings.length
     ? r.warnings.map((w) => `<li>${w}</li>`).join('')
     : '<li class="ok">Tout tient sur la carte, sans chevauchement.</li>';
@@ -1043,14 +1166,16 @@ function updateDesignUi() {
   board.group.updateMatrixWorld(true);
   dimBox.setFromObject(board.group);
   const hs = boardEndHousings();
-  [...hs.screen, ...hs.sensor].forEach((h) => dimBox.expandByObject(h));
+  for (const list of hs.values()) list.forEach((h) => dimBox.expandByObject(h));
   const size = dimBox.getSize(new THREE.Vector3());
-  const tallest = [
-    ['l’ESP32-C3', topOf(board.modules.esp.group)],
-    [`${CONN_NAME[l.items.screen?.conn]} de l’écran`, hs.screen.length ? Math.max(...hs.screen.map(topOf)) : 0],
-    [`${CONN_NAME[l.items.sensor?.conn]} du capteur`, hs.sensor.length ? Math.max(...hs.sensor.map(topOf)) : 0],
-    ['le condensateur', topOf(board.blocks.divider)],
-  ].sort((a, b) => b[1] - a[1])[0];
+  // the highest thing on the board: a module, a passive block, or the plugs of a header
+  const tops = [['la carte', dimBox.isEmpty() ? 0 : topOf(board.group)]];
+  for (const [id, it] of Object.entries(BOARD_DEF.items)) {
+    if (board.modules[id]) tops.push([itemName(id), topOf(board.modules[id].group)]);
+    else if (it.kind === 'passives' && board.blocks[id]) tops.push([itemName(id), topOf(board.blocks[id])]);
+  }
+  for (const [id, list] of hs) tops.push([`${CONN_NAME[l.items[id]?.conn] || 'fiches'} · ${itemName(id)}`, Math.max(...list.map(topOf))]);
+  const tallest = tops.sort((a, b) => b[1] - a[1])[0];
   const dims = `${mm(size.x)} × ${mm(size.z)} × ${mm(dimBox.max.y)} mm`;
   $('v-box').textContent = dims;
   $('v-tallest').textContent = `Le plus haut : ${tallest[0]} (${mm(tallest[1])} mm au-dessus du tapis, entretoises de ${l.standoff?.len ?? PB.BOARD_LIFT} mm comprises)`;
@@ -1059,7 +1184,7 @@ function updateDesignUi() {
   dimBox.expandByScalar(0.4); // drawn just outside the parts, so its lines don't flicker against the board edges
 
   const all = new THREE.Box3();
-  for (const id of ['board', 'screen', 'sensor', 'tp', 'battery', 'switch', 'button']) all.expandByObject(comps[id].group);
+  for (const c of Object.values(comps)) if (c.dragRoot === c.id && !c.shape && !c.reference) all.expandByObject(c.group);
   const as = all.getSize(new THREE.Vector3());
   $('v-total').textContent = `${mm(as.x)} × ${mm(as.z)} mm`;
   window.ink?.refreshCables?.();
@@ -1073,22 +1198,18 @@ function changeLayout(fn) {
 }
 $('rng-cols').addEventListener('input', (e) => changeLayout((l) => (l.cols = Number(e.target.value))));
 $('rng-rows').addEventListener('input', (e) => changeLayout((l) => (l.rows = Number(e.target.value))));
-const setItem = (id, opt) => (e) => changeLayout((l) => { l.items[id] = { ...(l.items[id] || {}), [opt]: e.target.value }; });
-$('sel-esp').addEventListener('change', setItem('esp', 'mount'));
-$('sel-screen').addEventListener('change', setItem('screen', 'conn'));
-$('sel-sensor').addEventListener('change', setItem('sensor', 'conn'));
-$('btn-proto').addEventListener('click', () => {
-  const preset = BOARD_DEF.presets.prototype;
+$('item-opts').addEventListener('change', (e) => {
+  const { item, opt } = e.target.dataset;
+  if (item) changeLayout((l) => { l.items[item] = { ...(l.items[item] || {}), [opt]: e.target.value }; });
+});
+$('board-presets').addEventListener('click', (e) => {
+  const preset = BOARD_DEF.presets?.[e.target.closest('[data-preset]')?.dataset.preset];
+  if (!preset) return;
   layout = PB.cloneLayout(preset.board);
   changeLayout(() => {});
-  log(preset.name, '');
+  log(preset.name || 'Disposition chargée.', 'ok');
 });
-$('btn-compact').addEventListener('click', () => {
-  const preset = BOARD_DEF.presets.compact;
-  layout = PB.cloneLayout(preset.board);
-  changeLayout(() => {});
-  log(`${preset.name}. Compare the height!`, 'ok');
-});
+renderBoardPanel();
 
 // ---------- gizmo bar ----------
 function attachGizmo() {
@@ -1163,10 +1284,11 @@ function setShowWires(v) {
   savePrefs();
 }
 $('chk-wires').addEventListener('change', (e) => setShowWires(e.target.checked));
-$('chk-mug').addEventListener('change', (e) => { comps.mug.group.visible = e.target.checked; savePrefs(); });
+function showReference(on) { for (const c of Object.values(comps)) if (c.reference) c.group.visible = on; }
+$('chk-mug').addEventListener('change', (e) => { showReference(e.target.checked); savePrefs(); });
 
 // ---------- volumes ----------
-const SHAPES_KEY = 'inkstation-sim-shapes-v1';
+const SHAPES_KEY = skey('inkstation-sim-shapes-v1');
 let shapeSeq = 0;
 function addShape(def) {
   def.id = def.id || `shape${++shapeSeq}`;
@@ -1216,7 +1338,7 @@ function newShape(type, extra = {}) {
 function boxAroundAll() {
   const b = new THREE.Box3();
   for (const c of Object.values(comps)) {
-    if (c.dragRoot === c.id && !c.shape && c.id !== 'mug') b.expandByObject(c.group);
+    if (c.dragRoot === c.id && !c.shape && !c.reference) b.expandByObject(c.group);
   }
   const m = 3; // clearance on each side
   const size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
@@ -1318,14 +1440,14 @@ renderShapeList();
 // =====================================================================
 // Configurations: save / load / export / import, undo / redo
 // =====================================================================
-const CONFIGS_KEY = 'inkstation-sim-configs-v1';
+const CONFIGS_KEY = skey('inkstation-sim-configs-v1');
 // the scene as a variant (see js/project.js); angles in degrees
 function getConfig(name = $('cfg-name').value.trim() || 'Sans nom') {
   const parts = {};
   for (const [id, v] of Object.entries(layoutData())) parts[id] = { p: v.p, r: toDeg(v.r), ...(partOptions[id] || {}) };
   return {
     format: VARIANT_FORMAT, version: 1, name, savedAt: new Date().toISOString().slice(0, 10),
-    board: PB.cloneLayout(layout), parts, shapes: shapesData().map((s) => ({ ...s, r: toDeg(s.r) })),
+    ...(layout ? { board: PB.cloneLayout(layout) } : {}), parts, shapes: shapesData().map((s) => ({ ...s, r: toDeg(s.r) })),
   };
 }
 // load a variant, or an old inkstation config (migrated on the fly)
@@ -1337,7 +1459,7 @@ function applyConfig(input, { fromHistory = false, keepSelection = false } = {})
     select(null);
     flipT = flipTarget = 0;
     document.querySelector('#toolbar [data-act="flip"]').classList.remove('on');
-    layout = PB.cloneLayout(cfg.board);
+    if (BOARD_ID) layout = cfg.board?.items ? PB.cloneLayout(cfg.board) : defaultLayout();
     const pose = {};
     for (const k of Object.keys(partOptions)) delete partOptions[k];
     for (const [id, v] of Object.entries(cfg.parts || {})) {
@@ -1361,6 +1483,66 @@ function applyConfig(input, { fromHistory = false, keepSelection = false } = {})
   }
   if (keep && comps[keep]) select(keep);
   if (!fromHistory) recordHistory(true);
+}
+
+// ---- the project itself (parts and wires): edited through window.ink ----
+// The scene follows the new project: parts gone are removed, new ones are
+// added at their home position, every wire is rebuilt. The perfboard and its
+// items are edited in dryfit.json by hand for now.
+function syncProject(next) {
+  const prev = project;
+  for (const id of Object.keys(prev.parts)) {
+    if (id === BOARD_ID) continue;
+    const n = next.parts[id];
+    if (!n || n.part !== prev.parts[id].part || JSON.stringify(n.params) !== JSON.stringify(prev.parts[id].params)) removePart(id);
+  }
+  project = next;
+  if (BOARD_ID) BOARD_DEF = next.parts[BOARD_ID];
+  for (const [id, def] of Object.entries(next.parts)) if (id !== BOARD_ID && !comps[id]) addPart(id, def);
+  for (const [id, def] of Object.entries(next.parts)) {
+    const lab = comps[id]?.labelEl;
+    if (lab && def.label && def.label !== prev.parts[id]?.label) lab.textContent = def.label;
+  }
+  clearWires();
+  addProjectWires();
+  applyPartOptions();
+  rebuildWiresFor(null);
+  updateFootprint();
+  updateDesignUi();
+}
+// fn changes a copy of the project; checked, applied to the scene, then saved
+// to <project>/dryfit.json through serve.py and shared with the other browsers
+async function editProject(fn) {
+  const next = JSON.parse(JSON.stringify(project));
+  next.parts ||= {};
+  next.wires ||= [];
+  const result = fn(next);
+  for (const w of next.wires) {
+    for (const ref of [w.from, w.to]) {
+      if (!ref) continue;
+      if (!next.parts[ref[0]] && !BOARD_DEF?.items?.[ref[0]]) throw new Error(`wire end ${ref.join('.')}: no part ${ref[0]} in the project`);
+    }
+  }
+  const before = project;
+  syncProject(next);
+  // the new wires must reach real anchors, or the edit is undone
+  const lost = (next.wires || []).length - wires.length;
+  if (lost > 0) { syncProject(before); throw new Error(`${lost} wire(s) point to anchors that do not exist (see the console)`); }
+  saveLayout();
+  const r = await fetch('api/project', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ project: PROJECT_DIR, data: project }),
+  }).catch(() => null);
+  liveBus.publish({ project: { dir: PROJECT_DIR, rev: Date.now() } });
+  liveBus.publishConfig();
+  if (!r?.ok) log(`Le serveur n’a pas pu écrire ${PROJECT_DIR}dryfit.json : la modification est seulement dans cette page.`, 'warn');
+  return result;
+}
+// another browser changed the project file: load it again
+async function reloadProject(v) {
+  if (!v || v.dir !== PROJECT_DIR) return;
+  const next = await (await fetch(`${PROJECT_DIR}dryfit.json`, { cache: 'no-store' })).json();
+  if (JSON.stringify(next) !== JSON.stringify(project)) syncProject(next);
 }
 
 // ---- history: one snapshot after each change; rapid changes (typing a size) are merged ----
@@ -1426,7 +1608,7 @@ async function saveNamedConfig() {
   }
   if (serverSave) {
     try {
-      const r = await fetch('api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: getConfig(name) }) });
+      const r = await fetch('api/configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: PROJECT_DIR, config: getConfig(name) }) });
       if (!r.ok) throw new Error(r.status);
       const { file } = await r.json();
       log(`Config « ${name} » enregistrée dans ${PROJECT_DIR}variants/${file}.`, 'ok');
@@ -1478,7 +1660,7 @@ function slugify(t) {
   return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'config';
 }
 const dir = { handle: null, granted: false, files: [] };
-let serverSave = false; // serve.py can write into sim/configs
+let serverSave = false; // serve.py can write into the project's variants/
 function idb(mode, fn) {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open('inkstation-sim', 1);
@@ -1532,7 +1714,7 @@ function updateDirUi() {
   const h = dir.handle;
   $('cfg-dest-text').innerHTML = h
     ? `Enregistre dans le dossier <b>${esc(h.name)}</b>${dir.granted ? '' : ' (accès à redonner au prochain enregistrement)'}.`
-    : serverSave ? 'Enregistre dans <b>sim/configs</b>.' : 'Enregistre dans ce navigateur.';
+    : serverSave ? `Enregistre dans <b>${esc(PROJECT_DIR)}variants</b>.` : 'Enregistre dans ce navigateur.';
   $('cfg-dir').textContent = h ? 'Changer…' : 'Choisir un dossier…';
   $('cfg-dir-group').hidden = !h;
   $('cfg-project-group').hidden = !!h;
@@ -1564,7 +1746,7 @@ $('cfg-dir').addEventListener('click', async () => {
   try {
     const h = await showDirectoryPicker({ id: 'inkstation-configs', mode: 'readwrite', startIn: dir.handle || 'documents' });
     await linkDir(h);
-    log(`« Enregistrer » écrit maintenant dans le dossier ${h.name}. Choisis sim/configs pour que les fichiers aillent dans le dépôt.`, 'ok');
+    log(`« Enregistrer » écrit maintenant dans le dossier ${h.name}. Choisis ${PROJECT_DIR}variants pour que les fichiers aillent dans le projet.`, 'ok');
   } catch (err) {
     if (err.name !== 'AbortError') log(`Dossier non choisi : ${err.message}.`, 'warn');
   }
@@ -1585,7 +1767,6 @@ idb('readonly', (st) => st.get('dir')).then((h) => { if (h) linkDir(h); }).catch
 
 // ---- lists ----
 let projectConfigs = [];
-const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 function renderConfigLists() {
   const loc = localConfigs();
   $('cfg-local').innerHTML = loc.length
@@ -1634,10 +1815,8 @@ updateHistoryUi();
 // Main loop
 // =====================================================================
 const clock = new THREE.Clock();
-function frame(now) {
-  const dt = Math.min(clock.getDelta(), 0.1);
-  const time = clock.elapsedTime;
-
+// the inkstation simulation, once per frame
+function simFrame(now, dt) {
   // environment seen by the sensor: distances to the mug and the charger
   const sp = comps.sensor.group.position;
   const mp = comps.mug.group.position, tp = comps.tp.group.position;
@@ -1658,8 +1837,10 @@ function frame(now) {
 
   // sparks: speed grows with the current, direction flips while charging
   const load = station.powered ? (now < ledUntil ? 30 : station.currentNow()) : 0;
-  for (const { w, sparks } of flows) {
-    const isBat = w === flowBat;
+  for (const { id, sparks } of flows) {
+    const w = wireById(id);
+    if (!w) continue;
+    const isBat = id === 'cell-plus';
     const I = isBat ? load - station.chargeI : load;
     const mag = Math.abs(I);
     const v = mag < 0.01 ? 0 : THREE.MathUtils.clamp(Math.log10(1 + mag) * 0.22, 0.03, 0.75);
@@ -1672,19 +1853,27 @@ function frame(now) {
     }
     sparkMat.opacity = 0.35 + Math.min(0.65, Math.log10(1 + load + station.chargeI) * 0.3);
   }
+  const usb = wireById('usb');
+  if (usb) usb.mesh.visible = usbPlug.visible = station.usb && showWires;
+}
+
+function frame(now) {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const time = clock.elapsedTime;
+
+  if (SIM) simFrame(now, dt);
 
   if (flipT !== flipTarget) {
     flipT = flipTarget > flipT ? Math.min(flipTarget, flipT + dt / 0.9) : Math.max(flipTarget, flipT - dt / 0.9);
     const e = flipT < 0.5 ? 4 * flipT ** 3 : 1 - Math.pow(-2 * flipT + 2, 3) / 2;
     board.group.rotation.x = Math.PI * e;
     board.group.position.y = PB.BOARD_LIFT + 40 * e;
-    rebuildWiresFor('board');
+    rebuildWiresFor(BOARD_ID);
     updateFootprint();
     updateDesignUi();
     if (flipT === 0) attachGizmo();
   }
-  usbCable.mesh.visible = usbPlug.visible = station.usb && showWires;
-  mug.update(dt, time);
+  for (const c of Object.values(comps)) if (c.update && !c.shape) c.update(dt, time); // animated parts (the mug's steam)
 
   if (camAnim) {
     const f = Math.min(1, (now - camAnim.t0) / 900);
@@ -1694,13 +1883,13 @@ function frame(now) {
     if (f >= 1) { camAnim = null; savePrefs(); }
   }
   controls.update();
-  updateUi(now);
+  if (SIM) updateUi(now);
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 
-station.wake('boot');
+if (SIM) station.wake('boot');
 updateDesignUi();
 
 function savePrefs() {
@@ -1722,9 +1911,9 @@ function savePrefs() {
     if (p.speed !== undefined) setSpeed(p.speed);
     if (p.mode && p.mode !== mode) setMode(p.mode);
     if (p.wires !== undefined) setShowWires(p.wires);
-    if (p.mug !== undefined) { $('chk-mug').checked = p.mug; comps.mug.group.visible = p.mug; }
+    if (p.mug !== undefined) { $('chk-mug').checked = p.mug; showReference(p.mug); }
     if (p.labels !== undefined) setLabels(p.labels);
-    if (p.xray) { xray = true; document.querySelector('#toolbar [data-act="xray"]').classList.add('on'); board.setXray(true); }
+    if (p.xray && board) { xray = true; document.querySelector('#toolbar [data-act="xray"]').classList.add('on'); board.setXray(true); }
     if (p.info !== undefined) setInfoCollapsed(p.info);
     if (p.camera) { camAnim = null; camera.position.fromArray(p.camera.pos); controls.target.fromArray(p.camera.target); controls.update(); }
   }
@@ -1737,13 +1926,15 @@ setTimeout(() => $('toast').classList.add('hide'), 9000);
 window.__sim = { station, comps, wires, CAPACITY, linkDir };
 window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
-  wires, lib, project, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board.report,
+  wires, lib, getProject: () => project, editProject, boardId: BOARD_ID, projectDir: PROJECT_DIR, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   select, setMode, setShowWires, log, undo, redo, setLabels, frameView,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },
 });
 window.ink.live = installLive({
-  $, bus: liveBus, ink: window.ink, getConfig, log,
+  $, bus: liveBus, ink: window.ink, getConfig, log, projectDir: PROJECT_DIR, reloadProject,
+  // configs published before projects were named belong to the inkstation
+  sameProject: (dir) => (dir || DEFAULT_PROJECT) === PROJECT_DIR,
   isBusy: () => !!drag || tc.dragging,
   applyRemoteConfig(cfg) { applyConfig(cfg, { fromHistory: true, keepSelection: true }); recordHistory(true); },
   backupLocal(name) {

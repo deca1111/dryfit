@@ -30,6 +30,9 @@ Then open http://localhost:8123. The server uses the Python standard library
 only. It keeps every browser open on it in sync, live, and lets "Enregistrer"
 write layouts (variants) straight into `projects/inkstation/variants/`.
 
+Another project below this folder opens with
+`http://localhost:8123/?project=tests/projects/no-board`.
+
 In the page, type `ink.help()` in the browser console for the API. An enclosure
 script runs with:
 
@@ -41,8 +44,8 @@ await ink.run('projects/inkstation/enclosures/compact-cube.js', { D: 53, H: 52 }
 
 Early. Parts live in a library (`parts/`), the inkstation build is a project
 (`projects/inkstation/`: parts, wires, variants, enclosure scripts), but the
-engine still carries the inkstation e-paper simulation and opens that one
-project only. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for where it
+engine still carries the inkstation simulation (run only for that project)
+and opens projects from below its own folder only. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for where it
 is going. The interface
 text is in French for now.
 

@@ -1,0 +1,69 @@
+{
+  "format": "dryfit-project",
+  "version": 1,
+  "name": "no-board test",
+  "description": "Test project for the engine: two modules and a push button wired directly, no perfboard, no simulation.",
+  "parts": {
+    "esp": {
+      "part": "boards/esp32-c3-supermini",
+      "label": "ESP32-C3",
+      "labelY": 12,
+      "home": {
+        "p": [-40, 0, 0],
+        "r": [0, 0, 0]
+      }
+    },
+    "sensor": {
+      "part": "sensors/aht20-bmp280",
+      "label": "Sensor",
+      "labelY": 22,
+      "home": {
+        "p": [40, 0, 0],
+        "r": [0, 0, 0]
+      }
+    },
+    "button": {
+      "part": "switches/pbs110-push-button",
+      "label": "Button",
+      "labelY": 28,
+      "home": {
+        "p": [0, 0, 60],
+        "r": [0, 0, 0]
+      }
+    }
+  },
+  "wires": [
+    {
+      "from": ["sensor", "SDA"],
+      "to": ["esp", "GPIO20"],
+      "kind": "dupont",
+      "color": "#2f80ed",
+      "radius": 0.62,
+      "housingA": true,
+      "housingB": true,
+      "lift": 6,
+      "sag": 0.16,
+      "label": "Dupont F-F · SDA"
+    },
+    {
+      "from": ["sensor", "SCL"],
+      "to": ["esp", "GPIO21"],
+      "kind": "dupont",
+      "color": "#f1c40f",
+      "radius": 0.62,
+      "housingA": true,
+      "housingB": true,
+      "lift": 6,
+      "sag": 0.16,
+      "label": "Dupont F-F · SCL"
+    },
+    {
+      "from": ["button", "1"],
+      "to": ["esp", "GPIO5"],
+      "kind": "solder",
+      "color": "#3d8bfd",
+      "style": "floor",
+      "label": "Soldered wire · button"
+    }
+  ]
+}

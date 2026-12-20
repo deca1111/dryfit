@@ -135,6 +135,7 @@ my-project/                anywhere on disk
   "format": "dryfit-project",
   "version": 1,
   "name": "inkstation",
+  "simulation": "inkstation",
   "parts": {
     "board": {
       "part": "prototyping/perfboard", "label": "Perfboard", "home": { "p": [0, 6, 10], "r": [0, 0, 0] },
@@ -168,6 +169,13 @@ my-project/                anywhere on disk
 - `wires`: the cables between parts, ends as `[part, anchor]`; `kind` is the
   default realisation (the board items' `conn` option of the variant can turn
   a Dupont cable into a soldered wire). An `id` lets the simulation find a wire.
+- The perfboard is the part that carries `items` (zero or one per project).
+  Reference objects (library category `reference`, such as the mug) are left
+  out of the measures.
+- `simulation`: `"inkstation"` runs the legacy inkstation simulation (wake
+  cycle, battery, e-paper); without it the workbench only places and checks.
+- Parts and wires are added with `ink.add()` / `ink.wire()` (and removed with
+  `ink.removePart()` / `ink.unwire()`); serve.py writes the file.
 
 A variant (`variants/<name>.json`) is one arrangement of those parts:
 
@@ -317,9 +325,15 @@ every later step is checked against.
    from `projects/inkstation/dryfit.json`, configs are variants, part options
    (the screen's mount) replaced the board's `screenMount`. Still fixed: the
    project path, the perfboard's id (`board`) and the simulation's ids.
-3. **Content-free engine.** The scene is built from the project instead of
-   hard-coded parts and wires; the cable router reads the connection type
-   from the variant; `ink.board` / `ink.block` become generic; `ink.add()`.
+3. **Content-free engine.** *Done:* the perfboard's id, its items' options
+   panel and its presets come from the project; a cable's realisation comes
+   from the variant (the `conn` of the board item it plugs into); harnesses are
+   grouped by pair of parts; the inkstation simulation runs only when the
+   project asks for it; `ink.add` / `ink.removePart` / `ink.wire` /
+   `ink.unwire` edit `dryfit.json`; `?project=<folder>` opens another project
+   below the server root (`tests/projects/no-board` has no perfboard and no
+   simulation). Modules get anchors from their footprint. Still inkstation:
+   the help panel text and the info texts of `js/info.js`.
 4. **Projects anywhere.** `dryfit.py <folder>`, storage interface, open / save
    / save as, scripts resolved relative to the project, recent projects.
 5. **Home screen and library browser**, generated thumbnails.

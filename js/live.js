@@ -1,6 +1,8 @@
-// Live sync between browsers through sim/serve.py (/api/live).
+// Live sync between browsers through serve.py (/api/live).
 // The server keeps one shared state made of fields:
-//   config  the scene (board layout, part positions, volumes)
+//   config  the scene (the variant: board layout, part positions, volumes),
+//           tagged with its project folder; a browser on another project ignores it
+//   project {dir, rev}: that project's dryfit.json changed (parts or wires added)
 //   banner  Claude's last message      marks   collision zones, dimension lines
 //   camera  the last view Claude framed (followed only if "Suivre les vues" is on)
 // Each browser publishes a field when it changes locally and applies the fields
@@ -18,6 +20,7 @@ export function installLive(ctx) {
   let who = localStorage.getItem(WHO_KEY) || 'Léo';
   const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   const norm = (cfg) => { const c = { ...cfg }; delete c.name; delete c.savedAt; return c; };
+  const mine = () => ({ ...norm(ctx.getConfig('')), project: ctx.projectDir });
 
   // ---------------------------------------------------------------- publish
   function publish(patch) {
@@ -35,19 +38,21 @@ export function installLive(ctx) {
       body: JSON.stringify({ client, author: who, patch: send }),
     }).catch(() => setOnline(false));
   }
-  const publishConfig = () => joined && publish({ config: norm(ctx.getConfig('')) });
+  const publishConfig = () => joined && publish({ config: mine() });
   bus.publish = (patch) => joined && publish(patch);
   bus.publishConfig = publishConfig;
 
   // ---------------------------------------------------------------- apply
   let pending = null, lastLog = 0;
   function applyConfig(cfg, author) {
+    if (!ctx.sameProject(cfg.project)) return; // a scene of another project
     if (ctx.isBusy()) { pending = [cfg, author]; return; } // never yank a part out of a drag
     pending = null;
     applyingRemote = true;
     try {
-      ctx.applyRemoteConfig({ format: 'inkstation-sim', version: 1, ...cfg });
-      known.config = JSON.stringify(norm(ctx.getConfig(''))); // our own serialisation of it
+      const { project, ...variant } = cfg;
+      ctx.applyRemoteConfig({ format: 'inkstation-sim', version: 1, ...variant });
+      known.config = JSON.stringify(mine()); // our own serialisation of it
     } finally {
       applyingRemote = false;
     }
@@ -58,12 +63,19 @@ export function installLive(ctx) {
   }
   setInterval(() => { if (pending && !ctx.isBusy()) applyConfig(...pending); }, 250);
 
-  function receive(data) {
+  async function receive(data) {
     version = data.version;
     lastAuthor = data.author;
     const st = data.state || {};
     const fresh = (v) => v && Date.now() - (v.at || 0) < 20000;
+    // a changed project file first: the scene that comes with it may use its new parts
+    const ps = JSON.stringify(st.project);
+    if (st.project && ps !== known.project) {
+      known.project = ps;
+      if (prefs.sync) try { await ctx.reloadProject(st.project); } catch (err) { console.warn('project reload', err); }
+    }
     for (const [k, v] of Object.entries(st)) {
+      if (k === 'project') continue;
       const s = JSON.stringify(v);
       if (s === known[k]) continue;
       known[k] = s;
@@ -81,13 +93,13 @@ export function installLive(ctx) {
     const data = await (await fetch('api/live?since=-1', { cache: 'no-store' })).json();
     setOnline(true);
     const remote = data.state?.config;
-    const local = norm(ctx.getConfig(''));
-    if (remote && JSON.stringify(remote) !== JSON.stringify(local) && first) {
+    const bare = (c) => { const { project, ...rest } = c; return JSON.stringify(rest); };
+    if (remote && ctx.sameProject(remote.project) && bare(remote) !== bare(mine()) && first) {
       // someone else's scene wins, but keep ours in the browser list, just in case
       ctx.backupLocal(`Avant synchro (${new Date().toLocaleString('fr-CA').slice(0, 16)})`);
     }
     joined = true;
-    if (remote) receive(data);
+    if (remote) await receive(data);
     else { version = data.version; publishConfig(); }
   }
   let poll = null;
@@ -100,7 +112,7 @@ export function installLive(ctx) {
         const r = await fetch(`api/live?since=${version}`, { cache: 'no-store', signal: poll.signal });
         if (!r.ok) throw new Error(r.status);
         setOnline(true);
-        receive(await r.json());
+        await receive(await r.json());
       } catch (err) {
         if (err.name === 'AbortError') continue; // resumed: rejoin at once
         setOnline(false);
@@ -118,7 +130,7 @@ export function installLive(ctx) {
     pill.querySelector('span').textContent = !online ? 'Hors ligne' : prefs.sync ? 'En direct' : 'En pause';
     pill.title = online
       ? `Synchronisé avec les autres navigateurs ouverts sur ce serveur${lastAuthor ? ` · dernier changement : ${lastAuthor}` : ''}`
-      : 'Serveur de synchro injoignable (lance python sim/serve.py)';
+      : 'Serveur de synchro injoignable (lance python serve.py)';
     $('live-sync').checked = prefs.sync;
     $('live-follow').checked = prefs.follow;
     $('live-who').value = who;

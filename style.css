@@ -251,3 +251,10 @@ body.ink-clean #ink-banner { top: 14px; right: 14px; }
   #toolbar { gap: 3px; padding: 4px; }
   #toolbar button { font-size: 12px; padding: 5px 7px; }
 }
+
+/* projects without the inkstation simulation, or without a perfboard */
+.nosim-note { display: none; }
+body.nosim .nosim-note { display: block; }
+body.nosim #sim-content > details, body.nosim #timebar { display: none; }
+body.noboard #board-card, body.noboard .board-only,
+body.noboard #toolbar [data-act="xray"], body.noboard #toolbar [data-act="flip"] { display: none; }

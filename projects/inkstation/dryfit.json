@@ -3,6 +3,7 @@
   "version": 1,
   "name": "inkstation",
   "description": "ESP32-C3 e-paper weather station: temperature, humidity and pressure on a 2.9\" e-paper screen, one 18650 cell charged over USB-C, deep sleep between updates.",
+  "simulation": "inkstation",
   "parts": {
     "board": {
       "part": "prototyping/perfboard",
