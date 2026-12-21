@@ -52,9 +52,14 @@ simulated hardware (in the spirit of Wokwi).
   button with its LCD clock in the top bar), parts placement, wires,
   perfboard layout, display prefs, top bar (project and variants menus), left
   panel (Parts, Wiring, Volumes sections; the live readouts while running),
-  the library drawer (Add a part, `A`),
-  Properties panel (selection, else the overview; board settings when the
-  board is selected), help overlay, folding log. Opens
+  the library drawer (Add a part, `A`; a part that cannot be added says why
+  on its card, its sheet and when dragged), the inspector on the right
+  (`renderInspector`: options, the behaviour's controls through
+  `mountPart` from `sim-panel.js`, actions, About; else the overview; board
+  settings when the board is selected), the selection brackets
+  (`updateFootprint`), the desk clock (`js/desk-clock.js`, shown with the
+  Objects toggle), help overlay, folding log (bottom right). Parts can leave
+  the mat for the desk around it (`DESK_X`, `DESK_Z`). Opens
   `workspace.html?project=<folder>` (default: the folder dryfit.py was
   started on, else back to the home screen) through `js/storage.js`,
   and builds everything from its `dryfit.json`: parts, wires, the perfboard
@@ -144,7 +149,9 @@ simulated hardware (in the spirit of Wokwi).
 - UI look (`style.css`): glass panels floating over the desk, keycap buttons
   (`.on` = latched down, `.led` = with an LED), icons from the SVG sprite at
   the top of `workspace.html` (`<svg class="ico"><use href="#i-…"/></svg>`),
-  Rubik, an LCD (DSEG7) for the clock. No text triangles for chevrons.
+  Rubik, an LCD (DSEG7) for the clock. No text triangles for chevrons, no
+  boxes with a coloured left border: a state is a line with an LED dot, a
+  tip a line with an icon. Running shows as a green glow around the screen.
 
 ## Next steps
 

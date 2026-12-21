@@ -47,6 +47,10 @@
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.8" cy="12" r=".6" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".6" fill="currentColor"/></symbol>
       <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/></symbol>
+      <symbol id="i-screen" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="1.5"/><rect x="5.5" y="8.5" width="10" height="7" rx=".5"/><path d="M18.5 9v6"/></symbol>
+      <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="8" width="17" height="8" rx="2"/><path d="M19.5 10.5h2v3h-2M6.5 12h4M8.5 10v4"/></symbol>
+      <symbol id="i-switch" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="15.5" cy="12" r="2.8"/></symbol>
+      <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.2h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.5z"/></symbol>
       <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h.01M11 14h.01M15 14h.01" stroke-width="2.4"/></symbol>
     </defs>
   </svg>
@@ -196,11 +200,14 @@
         <p class="muted small hint">Click a part, a wire or a volume to see it here. <button class="link" data-act="help">Help</button></p>
       </div>
     </div>
-    <section id="log" class="collapsed">
-      <button id="log-head" aria-expanded="false"><svg class="ico"><use href="#i-list"/></svg><span>Log</span><span id="log-last" class="muted"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
-      <ol id="log-list"></ol>
-    </section>
   </aside>
+  <!-- the log, folded at the bottom right -->
+  <section id="log" class="collapsed">
+    <button id="log-head" aria-expanded="false"><svg class="ico"><use href="#i-list"/></svg><span>Log</span><span id="log-last" class="muted"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
+    <ol id="log-list"></ol>
+  </section>
+  <!-- running: a green glow around the bench -->
+  <div id="power-frame" aria-hidden="true"></div>
 
   <div id="gizmo-bar">
     <span id="g-name">—</span>
@@ -231,7 +238,7 @@
     <span class="sep"></span>
     <button data-act="labels" class="led on" title="Part names in the scene"><svg class="ico"><use href="#i-tag"/></svg><span>Labels</span></button>
     <button data-act="wires" class="led on" title="Show the cables"><svg class="ico"><use href="#i-cable"/></svg><span>Cables</span></button>
-    <button data-act="refs" class="led on" title="Reference objects (a mug…), for scale"><svg class="ico"><use href="#i-mug"/></svg><span>Mug</span></button>
+    <button data-act="refs" class="led on" title="Objects on the desk (the mug, the clock), for scale"><svg class="ico"><use href="#i-mug"/></svg><span>Objects</span></button>
     <span class="sep"></span>
     <button data-act="reset" title="Every part back to its home position"><svg class="ico"><use href="#i-reset"/></svg><span>Reset</span></button>
   </nav>

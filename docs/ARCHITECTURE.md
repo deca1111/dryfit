@@ -61,12 +61,12 @@ Inside a project, the **workspace**:
 
 ```
  ┌ dryfit  inkstation ⌄ / compact cube ⌄ [Save] ┐  ┌ [▶ Run] 08:00:00 ┐   ┌ ● live ? ┐
- ┌ Parts ──────── 8 ┐ ┌ Parts library ┐                         ┌ Properties ────────┐
+ ┌ Parts ──────── 8 ┐ ┌ Parts library ┐                         ┌ Inspector ─────────┐
  │  Perfboard        │ │ (drawer, open │                         │ the selection: its │
- │    ESP32-C3 …     │ │  with A)      │       3D scene          │ sheet, options,    │
- ├ Wiring ────── 9 ● ┤ │ parts at      │      (the desk)         │ controls; board    │
- ├ Volumes ──── 21  ─┤ │ 1 cm = 20 px  │                         │ settings; else the │
- │ [Add a part]   A  │ └───────────────┘  ↶ ↷ 3D Top … Cables    │ overview     Log ⌄ │
+ │    ESP32-C3 …     │ │  with A)      │       3D scene          │ options, its       │
+ ├ Wiring ────── 9 ● ┤ │ parts at      │      (the desk)         │ simulation, About ›│
+ ├ Volumes ──── 21  ─┤ │ 1 cm = 20 px  │                         └────────────────────┘
+ │ [Add a part]   A  │ └───────────────┘  ↶ ↷ 3D Top … Objects   ┌ Log ─────────── ⌄ ┐
  └───────────────────┘                                           └────────────────────┘
 ```
 
@@ -84,13 +84,25 @@ toggle that is on stays down with its LED lit.
   fails) and the volumes. **Add a part** (or `A`) opens the parts library, a
   drawer of cutting mat at the scale of the thumbnails: drag a part onto the
   mat.
-- **Running** (Run, only when the project has a simulation): the clock and
-  the firmware run, a click on a switch or a button uses it, the left panel
-  shows the live readouts of the parts. Stop goes back to building.
-- **Properties** (right): the selection, else an overview of the build; the
-  log folds at its bottom.
+- **Running** (Run, only when the project has a simulation): the bench is
+  powered, a green glow runs around the screen (amber when paused) and the
+  room dims a little; the clock and the firmware run, a click on a switch or
+  a button uses it, the left panel shows the live readouts of the parts.
+  Stop goes back to building.
+- **Inspector** (right, only as tall as its content): the selection, else an
+  overview of the build. For a part: its options (how the real part is made
+  or mounted, saved with the variant), its simulation (the behaviour's
+  controls and readouts, usable in both modes: the mug's drink, the USB
+  cable), Turn / Remove, and its details folded under *About this part*. The
+  selection is marked in the scene with corner brackets drawn over
+  everything; a selected volume also lights its edges.
+- **The desk**: the mat (40 × 30 cm) lies on a wider desk; parts can be
+  dragged off it. A bedside alarm clock behind the mat shows the simulated
+  time (the real time without a simulation). It and the reference objects
+  are *Objects* in the toolbar.
+- **Log**: its own island at the bottom right, folded to its last line.
 - **Toolbar** (over the scene): undo / redo, views, X-ray and flip (with a
-  perfboard), labels, cables, reference objects, reset.
+  perfboard), labels, cables, objects, reset.
 
 ## Concepts
 

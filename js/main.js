@@ -8,12 +8,16 @@ import { loadLibrary } from '../parts/library.js';
 import { MAT } from '../parts/common.js';
 import { migrateConfig, migrateBoard, patchBoard, toDeg, toRad, VARIANT_FORMAT } from './project.js';
 import { Simulation, loadFirmware } from './sim.js';
-import { simPanel, readoutText } from './sim-panel.js';
+import { simPanel, readoutText, mountPart } from './sim-panel.js';
 import { buildShape, dimsText, SHAPE_COLORS, SHAPE_TYPES, DESK_PROFILE } from './shapes.js';
 import { installAgent } from './agent.js';
 import { installLive } from './live.js';
 import { openStorage, getSession, openProject, createProject, saveProjectAs, writeVariantIn } from './storage.js';
 import { libraryView, openPartSheet, closePartSheet } from './library-ui.js';
+import { deskClock as makeDeskClock } from './desk-clock.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { projectDialog, chooseFolder } from './project-dialog.js';
 
 const lib = await loadLibrary();
@@ -58,6 +62,8 @@ let SIM = false;
 if (!BOARD_ID) document.body.classList.add('noboard');
 const D2R = Math.PI / 180;
 const MAT_W = 400, MAT_D = 300;
+// parts can leave the mat for the desk around it, up to here (x, z)
+const DESK_X = 560, DESK_Z = 380;
 const $ = (id) => document.getElementById(id);
 const fr = (x, d = 1) => x.toFixed(d);
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -95,8 +101,8 @@ scene.add(new THREE.HemisphereLight(0xfff6ea, 0x30343a, 0.7));
 const sun = new THREE.DirectionalLight(0xfff0dd, 2.4);
 sun.position.set(140, 320, 180);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 220, bottom: -220, near: 50, far: 900 });
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 330, bottom: -330, near: 50, far: 1000 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.4;
 scene.add(sun);
@@ -123,7 +129,7 @@ const woodTex = canvasTex(1024, 1024, (ctx, w, h) => {
 }, 3);
 const table = new THREE.Mesh(new THREE.PlaneGeometry(2400, 1800), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.75 }));
 table.rotation.x = -Math.PI / 2;
-table.position.y = -2;
+table.position.y = -1;
 table.receiveShadow = true;
 scene.add(table);
 
@@ -145,14 +151,20 @@ const matTex = canvasTex(2000, 1500, (ctx, w, h) => {
   ctx.font = 'bold 26px system-ui, Arial';
   ctx.fillText(`${project.name} · 1 square = 1 cm`, 24, h - 24);
 });
-const mat = new THREE.Mesh(new THREE.BoxGeometry(MAT_W, 2, MAT_D), [
+const mat = new THREE.Mesh(new THREE.BoxGeometry(MAT_W, 1, MAT_D), [
   ...Array(2).fill(new THREE.MeshStandardMaterial({ color: 0x1f4337 })),
   new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.85 }),
   ...Array(3).fill(new THREE.MeshStandardMaterial({ color: 0x1f4337 })),
 ]);
-mat.position.y = -1;
+mat.position.y = -0.5;
 mat.receiveShadow = true;
 scene.add(mat);
+
+// a bedside clock on the desk, behind the mat: the time of the simulation
+const deskClock = makeDeskClock(renderer.capabilities.getMaxAnisotropy());
+deskClock.group.position.set(-150, -1, -190);
+deskClock.group.rotation.y = 0.3;
+scene.add(deskClock.group);
 
 // =====================================================================
 // Parts
@@ -374,7 +386,6 @@ function rebuildPart(id) {
 for (const [id, def] of Object.entries(project.parts)) if (id !== BOARD_ID) addPart(id, def);
 applyPartOptions();
 SIM = Object.keys(sim.parts).length > 0 || !!firmwareFactory;
-document.querySelector('#toolbar [data-act="refs"]').hidden = !Object.values(comps).some((c) => c.reference);
 document.body.classList.toggle('nosim', !SIM);
 
 // =====================================================================
@@ -563,29 +574,35 @@ function sparksOf(w) {
 // =====================================================================
 // Selection footprint and layout persistence
 // =====================================================================
-const ringTex = canvasTex(256, 256, (ctx, w, h) => {
-  ctx.strokeStyle = 'rgba(255,255,255,1)';
-  ctx.lineWidth = 10;
-  ctx.setLineDash([26, 14]);
-  ctx.beginPath();
-  ctx.roundRect(8, 8, w - 16, h - 16, 40);
-  ctx.stroke();
-});
-const footprint = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
-  new THREE.MeshBasicMaterial({ map: ringTex, color: 0xff6b4a, transparent: true, depthWrite: false }));
-footprint.rotation.x = -Math.PI / 2;
-footprint.position.y = 0.15;
-footprint.visible = false;
-scene.add(footprint);
-
+// the selection, in both modes: corner brackets around it, drawn over
+// everything; a selected volume also lights up its edges (shapes.js)
+const bracketMat = new LineMaterial({ color: 0xff7a5c, linewidth: 3, depthTest: false, transparent: true });
+bracketMat.resolution.set(innerWidth, innerHeight);
+addEventListener('resize', () => bracketMat.resolution.set(innerWidth, innerHeight));
+const brackets = new LineSegments2(new LineSegmentsGeometry(), bracketMat);
+brackets.renderOrder = 20;
+brackets.visible = false;
+scene.add(brackets);
+let litShape = null;
 function updateFootprint() {
-  if (!selected || !comps[selected] || mode === 'design') { footprint.visible = false; return; }
-  const box = new THREE.Box3().setFromObject(comps[selected].group);
-  const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
-  footprint.scale.set(size.x + 10, size.z + 10, 1);
-  footprint.position.x = center.x;
-  footprint.position.z = center.z;
-  footprint.visible = true;
+  const c = selected && comps[selected];
+  const shape = c?.shape ? c : null;
+  if (litShape !== shape) { litShape?.setSelected?.(false); shape?.setSelected?.(true); litShape = shape; }
+  const box = c && new THREE.Box3().setFromObject(c.group);
+  if (!box || box.isEmpty()) { brackets.visible = false; return; }
+  box.expandByScalar(3);
+  const size = box.getSize(new THREE.Vector3());
+  const len = [size.x, size.y, size.z].map((v) => Math.min(Math.max(v * 0.3, 5), v / 2, 22));
+  const pts = [];
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+    const sx = x === box.min.x ? 1 : -1, sy = y === box.min.y ? 1 : -1, sz = z === box.min.z ? 1 : -1;
+    pts.push(new THREE.Vector3(x, y, z), new THREE.Vector3(x + sx * len[0], y, z));
+    pts.push(new THREE.Vector3(x, y, z), new THREE.Vector3(x, y + sy * len[1], z));
+    pts.push(new THREE.Vector3(x, y, z), new THREE.Vector3(x, y, z + sz * len[2]));
+  }
+  brackets.geometry.dispose();
+  brackets.geometry = new LineSegmentsGeometry().setPositions(pts.flatMap((p) => [p.x, p.y, p.z]));
+  brackets.visible = true;
 }
 
 const LAYOUT_KEY = skey('layout-v1');
@@ -730,8 +747,8 @@ canvas.addEventListener('pointermove', (e) => {
     const fp = floorPoint(e);
     if (!fp) return;
     const g = drag.root.group;
-    g.position.x = THREE.MathUtils.clamp(fp.x + drag.off.x, -MAT_W / 2 + 10, MAT_W / 2 - 10);
-    g.position.z = THREE.MathUtils.clamp(fp.z + drag.off.z, -MAT_D / 2 + 10, MAT_D / 2 - 10);
+    g.position.x = THREE.MathUtils.clamp(fp.x + drag.off.x, -DESK_X, DESK_X);
+    g.position.z = THREE.MathUtils.clamp(fp.z + drag.off.z, -DESK_Z, DESK_Z);
     rebuildWiresFor(drag.root.id);
     updateFootprint();
     if (mode === 'design') updateDesignUi();
@@ -867,11 +884,13 @@ setSpeed(0); // building: the clock waits for Run
 function showProperties(what) {
   $('overview').hidden = what !== 'overview';
   $('board-card').hidden = !(what === 'part' && selected === BOARD_ID && BOARD_ID);
+  if (what !== 'part') inspector = null;
   if (what === 'overview') $('info-body').innerHTML = '';
   $('info-scroll').scrollTop = 0;
   renderPartList();
 }
 function select(id) {
+  if (id && !comps[id]) id = null; // an id that is not in the scene: back to the overview
   if (id) $('toast').classList.add('hide');
   if (selected && comps[selected]?.labelEl) comps[selected].labelEl.classList.remove('sel');
   selected = id;
@@ -882,25 +901,45 @@ function select(id) {
   if (!id) { showProperties('overview'); return; }
   if (comps[id]?.shape) { showProperties('shape'); shapeEditor(id); return; }
   showProperties('part');
+  renderInspector(id);
+}
+// The inspector (right): what the part is, then what can be changed on it:
+// its options (how the real part is made or mounted, saved with the variant)
+// and its simulation (what happens to it: the mug's drink, the USB cable, a
+// switch; readouts live), then the actions; the details fold under About.
+const CATEGORY_ICON = { boards: 'chip', displays: 'screen', sensors: 'gauge', power: 'battery', switches: 'switch', reference: 'mug', prototyping: 'board' };
+let inspector = null; // the simulation block of the inspector, refreshed with the clock
+let aboutOpen = false;
+function renderInspector(id) {
+  inspector = null;
   const inf = projectInfo(id) || genericInfo(id);
+  const meta = (comps[id].part && lib.meta(comps[id].part)) || {};
+  const icon = CATEGORY_ICON[meta.category] || (id === BOARD_ID ? 'board' : 'chip');
   const actions = [];
-  (sim.parts[id]?.controls || []).forEach((c, i) => {
-    if (c.type === 'button') actions.push(`<button data-act="ctl" data-i="${i}">${esc(c.label)}</button>`);
-    if (c.type === 'toggle') actions.push(`<button data-act="ctl" data-i="${i}">${esc(c.label)}: ${c.get() ? 'turn off' : 'turn on'}</button>`);
-  });
-  if (comps[id].dragRoot === id) actions.push('<button data-act="rotate" title="R">Turn 90°</button>');
-  if (project.parts[id] && id !== BOARD_ID && store.server) actions.push('<button data-act="remove-part" title="Take this part out of the project (dryfit.json), with its wires">Remove from project</button>');
-  const declared = (comps[id].part && lib.meta(comps[id].part).options) || {};
+  if (comps[id].dragRoot === id) actions.push('<button data-act="rotate" title="Turn it a quarter turn (R)"><svg class="ico"><use href="#i-reset"/></svg><span>Turn 90°</span></button>');
+  if (project.parts[id] && id !== BOARD_ID && store.server) actions.push('<button data-act="remove-part" title="Take this part out of the project (dryfit.json), with its wires"><svg class="ico"><use href="#i-close"/></svg><span>Remove</span></button>');
+  const declared = meta.options || {};
   const eff = optionsOf(id);
   const optsHtml = Object.entries(declared).map(([k, o]) => `
     <label class="part-opt"><span title="${esc(o.help || '')}">${esc(k.charAt(0).toUpperCase() + k.slice(1))}</span>
       <select data-opt="${esc(k)}">${(o.values || []).map((v) => `<option value="${esc(v)}" ${v === (eff[k] ?? o.default) ? 'selected' : ''}>${esc(o.labels?.[v] || v)}</option>`).join('')}</select></label>`).join('');
+  const inst = sim.parts[id];
+  // the e-paper's picture stays in the live readouts (a canvas is in one place only)
+  const simulated = inst && (inst.controls?.length || (inst.readouts?.(sim) || []).some((r) => !r.canvas));
+  const rows = inf.rows || [];
   $('info-body').innerHTML = `
-    <h2>${inf.title}</h2><p class="sub">${inf.sub}</p>
-    ${optsHtml ? `<div class="part-opts">${optsHtml}<p class="muted small">Saved with the variant; the project's choice is the default.</p></div>` : ''}
-    <dl>${(inf.rows || []).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-    ${inf.tip ? `<p class="tip">${inf.tip}</p>` : ''}
-    <div class="actions">${actions.join('')}</div>`;
+    <header class="insp-head">
+      <span class="sec-ico parts"><svg class="ico"><use href="#i-${icon}"/></svg></span>
+      <div><h2>${inf.title}</h2><p class="sub">${inf.sub}</p></div>
+    </header>
+    ${optsHtml ? `<section class="insp-sec"><h3 title="How the real part is made or mounted. Saved with the variant; the project's choice is the default.">Options</h3>${optsHtml}</section>` : ''}
+    ${simulated ? `<section class="insp-sec"><h3 title="What happens to the part in the simulation">Simulation ${mode === 'design' ? '<small>paused, press Run</small>' : '<small class="live">live</small>'}</h3><div class="insp-sim"></div></section>` : ''}
+    ${actions.length ? `<div class="actions">${actions.join('')}</div>` : ''}
+    ${inf.tip ? `<p class="hint-line"><svg class="ico"><use href="#i-bulb"/></svg><span>${inf.tip}</span></p>` : ''}
+    ${rows.length ? `<details class="insp-about" ${aboutOpen ? 'open' : ''}><summary><span>About this part</span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
+      <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>` : ''}`;
+  if (simulated) inspector = mountPart($('info-body').querySelector('.insp-sim'), inst, sim, { canvas: false });
+  $('info-body').querySelector('.insp-about')?.addEventListener('toggle', (e) => { aboutOpen = e.target.open; });
 }
 // what the project says about a part or a board item (dryfit.json "info")
 function projectInfo(id) {
@@ -929,7 +968,6 @@ function genericInfo(id) {
       ...(pins.length ? [['Pins', pins.join(' · ')]] : []),
       ...(meta.id ? [['Library part', meta.id]] : []),
     ],
-    tip: 'Part from the dryfit library (parts/).',
   };
 }
 // how a cable is really made: a Dupont or ribbon cable ending on a board header
@@ -978,12 +1016,6 @@ $('info').addEventListener('change', (e) => {
 $('info').addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
   if (!act) return;
-  if (act === 'ctl' && selected) {
-    const c = sim.parts[selected]?.controls?.[e.target.closest('button').dataset.i];
-    if (c?.type === 'toggle') c.set(!c.get());
-    else c?.set();
-    select(selected);
-  }
   if (act === 'rotate') rotateSelected();
   if (act === 'remove-part' && selected) {
     const id = selected, n = project.wires.filter((w) => w.from[0] === id || w.to?.[0] === id).length;
@@ -1053,7 +1085,18 @@ $('help-btn').addEventListener('click', () => toggleHelp(true));
 $('help').addEventListener('click', (e) => { if (e.target === $('help') || e.target.closest('[data-close]')) toggleHelp(false); });
 document.addEventListener('click', (e) => { if (e.target.closest('#overview [data-act="help"]')) toggleHelp(true); });
 
-// ---------- the log (bottom of the right panel), folded by default ----------
+// ---------- a message over the scene, for a few seconds (the toast) ----------
+let flashTimer = 0;
+function flash(msg, kind = 'warn') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `msg-${kind}`;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => t.classList.add('hide'), 6000);
+  log(esc(msg), kind);
+}
+
+// ---------- the log (bottom right), folded by default ----------
 function setLogOpen(open) {
   $('log').classList.toggle('collapsed', !open);
   $('log-head').setAttribute('aria-expanded', String(open));
@@ -1111,6 +1154,7 @@ function updateUi() {
   $('clk-time').textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
   $('clk-date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   panel?.update();
+  inspector?.update();
 }
 
 // =====================================================================
@@ -1133,6 +1177,7 @@ function setMode(m) {
   if (m === mode) return;
   mode = m;
   document.body.classList.toggle('design', m === 'design');
+  renderer.toneMappingExposure = m === 'design' ? 1 : 0.88; // running: the room dims a little, the screens and LEDs stand out
   const run = $('run-btn'), running = m !== 'design';
   run.innerHTML = `<svg class="ico"><use href="#i-${running ? 'stop' : 'play'}"/></svg><span>${running ? 'Stop' : 'Run'}</span>`;
   run.title = running ? 'Stop: the clock stops, back to building'
@@ -1151,6 +1196,7 @@ function setMode(m) {
   attachGizmo();
   updateFootprint();
   updateDesignUi();
+  if (selected && comps[selected] && !comps[selected].shape) renderInspector(selected); // its simulation: paused or live
   frameView();
   savePrefs();
 }
@@ -1354,6 +1400,7 @@ function showReference(on) {
   showRefs = on;
   document.querySelector('#toolbar [data-act="refs"]').classList.toggle('on', on);
   for (const c of Object.values(comps)) if (c.reference) c.group.visible = on;
+  deskClock.group.visible = on;
   savePrefs();
 }
 
@@ -1850,7 +1897,16 @@ function setLibraryOpen(open) {
   frameView();
   if (open && !libView) {
     libView = libraryView($('lib-grid'), lib, { pxPerMm: 2, onOpen: (id) => openPartSheet(lib, id, sheetOptions(id)) });
-    for (const b of $('lib-grid').querySelectorAll('.lib-part')) b.draggable = true;
+    for (const b of $('lib-grid').querySelectorAll('.lib-part')) {
+      b.draggable = true;
+      // a part that cannot be added says so on its card, before anyone tries
+      const blocked = sheetOptions(b.dataset.id).addBlocked;
+      if (blocked) {
+        b.classList.add('blocked');
+        b.title = blocked;
+        b.querySelector('.lib-name').insertAdjacentHTML('afterend', `<span class="lib-badge">${BOARD_ID ? 'Already in' : 'Not yet'}</span>`);
+      }
+    }
   }
   savePrefs();
 }
@@ -1902,8 +1958,9 @@ function sheetOptions(partId) {
   const m = lib.meta(partId);
   return {
     onAdd: addFromLibrary,
-    addBlocked: m.category === 'prototyping' ? 'The perfboard is set in dryfit.json for now (its items and nets).'
-      : !store.server ? 'Read-only: start dryfit with python dryfit.py to change the project.' : null,
+    addBlocked: m.category !== 'prototyping' ? (!store.server ? 'Read-only: start dryfit with python dryfit.py to change the project.' : null)
+      : BOARD_ID ? 'This project already has its perfboard, and a project has one at most. Select it on the mat to change its size and how its parts are mounted.'
+      : 'A perfboard cannot be dropped in yet: its modules, headers and nets are written in dryfit.json. Ask your AI agent to set one up (docs/agent.md).',
   };
 }
 // a free spot on the mat: the first one, from the front left, whose footprint
@@ -1941,6 +1998,8 @@ const DND_TYPE = 'application/x-dryfit-part';
 $('lib-grid').addEventListener('dragstart', (e) => {
   const b = e.target.closest('.lib-part');
   if (!b) return;
+  const blocked = sheetOptions(b.dataset.id).addBlocked;
+  if (blocked) { e.preventDefault(); flash(blocked); return; }
   e.dataTransfer.setData(DND_TYPE, b.dataset.id);
   e.dataTransfer.effectAllowed = 'copy';
   const img = b.querySelector('img');
@@ -1953,7 +2012,7 @@ function dropPoint(e) {
   raycaster.setFromCamera(pointer, camera);
   const p = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
   if (!p) return null;
-  return [THREE.MathUtils.clamp(p.x, -MAT_W / 2 + 10, MAT_W / 2 - 10), 0, THREE.MathUtils.clamp(p.z, -MAT_D / 2 + 10, MAT_D / 2 - 10)].map((v) => Math.round(v));
+  return [THREE.MathUtils.clamp(p.x, -DESK_X, DESK_X), 0, THREE.MathUtils.clamp(p.z, -DESK_Z, DESK_Z)].map((v) => Math.round(v));
 }
 document.addEventListener('dragover', (e) => {
   if (!e.dataTransfer.types.includes(DND_TYPE) || !overScene(e)) return;
@@ -1965,7 +2024,7 @@ document.addEventListener('drop', (e) => {
   if (!partId || !overScene(e)) return;
   e.preventDefault();
   const blocked = sheetOptions(partId).addBlocked;
-  if (blocked) { log(blocked, 'warn'); return; }
+  if (blocked) { flash(blocked); return; }
   const at = dropPoint(e);
   if (at) addFromLibrary(partId, at);
 });
@@ -2018,6 +2077,7 @@ function frame(now) {
   const time = clock.elapsedTime;
 
   if (SIM) simFrame(now, dt);
+  if (deskClock.group.visible) deskClock.update(SIM ? new Date(sim.t * 1000) : new Date(), SIM ? mode !== 'design' && speed > 0 : true);
 
   if (flipT !== flipTarget) {
     flipT = flipTarget > flipT ? Math.min(flipTarget, flipT + dt / 0.9) : Math.max(flipTarget, flipT - dt / 0.9);

@@ -43,6 +43,55 @@ function controlHtml(c, i) {
   return '';
 }
 
+// the readouts and the controls of one behaviour, in el; canvas readouts (the
+// e-paper) only where canvas is true (a canvas can be in one place only)
+export function mountPart(el, inst, sim, { canvas = true } = {}) {
+  const ctl = inst.controls || [];
+  el.innerHTML = `<div class="ro-canvas"></div><div class="ro"></div><div class="ctl">${ctl.map(controlHtml).join('')}</div>`;
+  if (canvas) {
+    for (const r of inst.readouts?.(sim) || []) {
+      if (!r.canvas) continue;
+      const box = document.createElement('div');
+      box.className = 'epd';
+      box.append(r.canvas);
+      if (r.caption) box.insertAdjacentHTML('beforeend', `<div class="cap">${esc(r.caption)}</div>`);
+      el.querySelector('.ro-canvas').append(box);
+    }
+  }
+  const box = el.querySelector('.ctl');
+  box.addEventListener('input', (e) => {
+    const c = ctl[e.target.dataset.ctl];
+    if (c?.type === 'range') { c.set(Number(e.target.value)); update(true); }
+  });
+  box.addEventListener('change', (e) => {
+    const c = ctl[e.target.dataset.ctl];
+    if (!c || c.type === 'range') return;
+    c.set(c.type === 'toggle' ? e.target.checked : e.target.value);
+    update(true);
+  });
+  box.addEventListener('click', (e) => {
+    const c = ctl[e.target.closest('button')?.dataset.ctl];
+    if (c?.type === 'button') { c.set(); update(true); }
+  });
+  let last = 0;
+  function update(force = false) {
+    const now = performance.now();
+    if (!force && now - last < 100) return;
+    last = now;
+    if (inst.readouts) el.querySelector('.ro').innerHTML = readoutsHtml(inst.readouts(sim));
+    ctl.forEach((c, i) => {
+      const input = el.querySelector(`[data-ctl="${i}"]`);
+      if (!input || document.activeElement === input) return;
+      if (c.type === 'toggle') input.checked = !!c.get();
+      else if (c.type === 'select' || c.type === 'range') input.value = c.get();
+      const t = el.querySelector(`[data-ctl-text="${i}"]`);
+      if (t && c.text) t.textContent = c.text();
+    });
+  }
+  update(true);
+  return { update };
+}
+
 export function simPanel(root, sim, { labelOf = (id) => id } = {}) {
   let sections = [];
   function build() {
@@ -56,52 +105,12 @@ export function simPanel(root, sim, { labelOf = (id) => id } = {}) {
     for (const { title, inst } of sources) {
       const d = document.createElement('details');
       d.open = true;
-      d.innerHTML = `<summary><span>${esc(title)}</span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary><div class="ro-canvas"></div><div class="ro"></div><div class="ctl">${(inst.controls || []).map(controlHtml).join('')}</div>`;
-      for (const r of inst.readouts?.(sim) || []) {
-        if (!r.canvas) continue;
-        const box = document.createElement('div');
-        box.className = 'epd';
-        box.append(r.canvas);
-        if (r.caption) box.insertAdjacentHTML('beforeend', `<div class="cap">${esc(r.caption)}</div>`);
-        d.querySelector('.ro-canvas').append(box);
-      }
-      const ctl = inst.controls || [];
-      d.querySelector('.ctl').addEventListener('input', (e) => {
-        const c = ctl[e.target.dataset.ctl];
-        if (c?.type === 'range') { c.set(Number(e.target.value)); update(true); }
-      });
-      d.querySelector('.ctl').addEventListener('change', (e) => {
-        const c = ctl[e.target.dataset.ctl];
-        if (!c || c.type === 'range') return;
-        c.set(c.type === 'toggle' ? e.target.checked : e.target.value);
-        update(true);
-      });
-      d.querySelector('.ctl').addEventListener('click', (e) => {
-        const c = ctl[e.target.closest('button')?.dataset.ctl];
-        if (c?.type === 'button') c.set();
-      });
+      d.innerHTML = `<summary><span>${esc(title)}</span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary><div class="body"></div>`;
       root.append(d);
-      sections.push({ inst, el: d });
-    }
-    update(true);
-  }
-  let last = 0;
-  function update(force = false) {
-    const now = performance.now();
-    if (!force && now - last < 100) return;
-    last = now;
-    for (const { inst, el } of sections) {
-      if (inst.readouts) el.querySelector('.ro').innerHTML = readoutsHtml(inst.readouts(sim));
-      (inst.controls || []).forEach((c, i) => {
-        const input = el.querySelector(`[data-ctl="${i}"]`);
-        if (!input || document.activeElement === input) return;
-        if (c.type === 'toggle') input.checked = !!c.get();
-        else if (c.type === 'select' || c.type === 'range') input.value = c.get();
-        const t = el.querySelector(`[data-ctl-text="${i}"]`);
-        if (t && c.text) t.textContent = c.text();
-      });
+      sections.push({ inst, el: d, part: mountPart(d.querySelector('.body'), inst, sim) });
     }
   }
+  function update(force = false) { for (const s of sections) s.part.update(force); }
   build();
   return { build, update, sections: () => sections };
 }

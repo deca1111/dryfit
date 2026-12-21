@@ -122,7 +122,7 @@ export function openPartSheet(lib, id, { onAdd, addLabel = 'Add to the scene', a
     ${pins.length ? `<h3>Pins</h3><table class="sheet-pins"><tbody>${pins.map(([p, v]) => `<tr><td class="mono">${esc(p)}</td><td>${esc((v.role || '').replace(/-/g, ' '))}</td></tr>`).join('')}</tbody></table>` : ''}
     ${m.tags?.length ? `<p class="sheet-tags">${m.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</p>` : ''}
     ${refs ? `<h3>References</h3><ul class="sheet-refs">${refs}</ul>` : ''}
-    ${onAdd ? `<div class="sheet-actions"><button class="primary add" ${addBlocked ? 'disabled' : ''}>${esc(addLabel)}</button>${addBlocked ? `<p class="muted">${esc(addBlocked)}</p>` : ''}</div>` : ''}`;
+    ${onAdd ? `<div class="sheet-actions">${addBlocked ? `<p class="sheet-blocked"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".5" fill="currentColor"/></svg><span>${esc(addBlocked)}</span></p>` : ''}<button class="primary add" ${addBlocked ? 'disabled' : ''}>${esc(addBlocked ? 'Cannot be added from here' : addLabel)}</button></div>` : ''}`;
   document.body.appendChild(el);
 
   // the 3D view

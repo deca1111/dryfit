@@ -54,14 +54,18 @@ menu first.
 
 ## Using it
 
-- **Building** (the bench is off): drag parts on the mat, click one for its
-  3D handle (T move, R rotate, L its own axes), its properties and options on
-  the right. The left panel lists the project's parts, its wiring (with what
-  to buy and what fails) and its volumes; **Add a part** (or A) opens the
+- **Building** (the bench is off): drag parts on the mat (or off it, onto
+  the desk), click one for its 3D handle (T move, R rotate, L its own axes)
+  and its inspector on the right: its options, its simulation settings (the
+  mug's drink, the USB cable…), turn and remove, the details folded under
+  *About*. The left panel lists the project's parts, its wiring (with what to
+  buy and what fails) and its volumes; **Add a part** (or A) opens the
   library: drag a part onto the mat.
-- **Run** (when the project has a simulation): the bench is powered, the
-  clock and the firmware stub run, click a switch or a button to use it; the
-  left panel shows what each part does. **Stop** goes back to building.
+- **Run** (when the project has a simulation): the bench is powered (a green
+  glow runs around it), the clock and the firmware stub run, click a switch
+  or a button to use it; the left panel shows what each part does, and the
+  alarm clock on the desk follows the simulated time. **Stop** goes back to
+  building.
 - **Variants**: save layouts from the top bar and switch between them;
   Ctrl+Z undoes anything.
 - Press **?** for the controls.

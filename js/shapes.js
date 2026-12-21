@@ -151,5 +151,16 @@ export function buildShape(def) {
     refresh();
   }
   refresh();
-  return { group: g, anchors: {}, refresh, live, bake };
+  // selected: its edges light up and show through the other volumes
+  function setSelected(on) {
+    edgeMat.color.set(on ? 0xffffff : def.color);
+    edgeMat.depthTest = !on;
+    edgeMat.transparent = on;
+    edgeMat.opacity = on ? 0.95 : 1;
+    edges.renderOrder = on ? 10 : 3;
+    mat.emissive.set(on ? def.color : 0x000000);
+    mat.emissiveIntensity = on ? 0.35 : 0;
+    edgeMat.needsUpdate = true;
+  }
+  return { group: g, anchors: {}, refresh, live, bake, setSelected };
 }
