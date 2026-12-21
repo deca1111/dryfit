@@ -39,8 +39,9 @@ my-project/
 └─ firmware/stub.js optional: plays the firmware in the simulation
 ```
 
-`ink.add`, `ink.removePart`, `ink.connect`, `ink.disconnect`, `ink.wire` and
-`ink.unwire` edit `dryfit.json` through the server. Positions you change with `ink.set` / `ink.move` are the
+`ink.add`, `ink.removePart`, `ink.connect`, `ink.disconnect`, `ink.net`,
+`ink.mount`, `ink.unmount`, `ink.wire`, `ink.cable` and `ink.unwire` edit
+`dryfit.json` through the server: `await` them. Positions you change with `ink.set` / `ink.move` are the
 scene's; `ink.save('Name')` writes them as a variant. Commit the project in
 its own repo, not in dryfit.
 
@@ -61,11 +62,12 @@ its own repo, not in dryfit.
 | Place | `ink.set(id, {p, r, ...options})`, `ink.move(id, [dx, dy, dz])`, `ink.turn(id, 'y', 90)`, `ink.drop(id, idBelow)` |
 | Several at once | `ink.move` and `ink.turn` also take a list of ids or a group. `ink.group('Lid', ['screen', 'shape4'])`, `ink.ungroup('lid')`, `ink.groups()`: named sets, saved with the variant. `ink.select([ids])`, `ink.duplicate(ids)` (copies, not connected). `ink.open('lid')` shows a group alone on screen, `ink.open(null)` the whole scene: only the view changes, the checks still see everything |
 | Add or remove a part | `ink.add(id, 'sensors/aht20-bmp280', {p, r, label})`, `ink.removePart(id)` |
-| Connect | `ink.connect('screen.BUSY', 'esp.GPIO10')`, `ink.disconnect('screen.BUSY')`: pin to pin; the cable, the connector on the perfboard and the wire under it follow. `ink.connections()` lists them and the free pins. `ink.sheet()` opens the wiring sheet, `ink.sheet('svg', 'paper')` returns the drawing |
-| One cable | `ink.wire([partA, pinA], [partB, pinB], {kind: 'dupont'│'ribbon'│'solder', color, label})`, `ink.unwire(partA, partB)` |
+| Connect | `ink.connect('screen.BUSY', 'esp.GPIO10')`, `ink.disconnect('screen.BUSY')`: pin to pin; the cable, the connector on the perfboard and the wire under it follow. `ink.connections()` lists them and the free pins. `ink.sheet()` opens the blueprint, `ink.sheet('svg', 'paper')` returns the drawing |
+| One cable | `ink.wire([partA, pinA], [partB, pinB], {kind: 'dupont'│'ribbon'│'solder', color, label})`, `ink.cable(index, {kind, color})` to change one, `ink.unwire(partA, partB)` |
 | Volumes (the enclosure) | `ink.shape({type: 'box'│'rbox'│'cylinder'│'extrude', dims: [x, y, z], p, r, name, wall})`, `ink.remove(id)`, `ink.clearShapes()` |
-| Check | `ink.collisions()`, `ink.fits(shellId)`, `ink.cables()` (length, Dupont to buy, room in front of each plug, `problems`), `ink.measure(a, b, {label})` |
-| Perfboard | `ink.board({cols, rows, mm, standoff, items})`, `ink.block(item, [col, row])` |
+| Check | `ink.check()` (everything at once: collisions, enclosure, perfboard, cables, pins left out), `ink.collisions()`, `ink.fits(shellId)`, `ink.cables()` (length, Dupont to buy, room in front of each plug, `problems`), `ink.measure(a, b, {label})` |
+| Perfboard | `ink.add('board', 'prototyping/perfboard')` when there is none, `ink.board({cols, rows, mm, standoff, items})`, `ink.add('r1', 'components/resistor', {at: [2, 2], value: '4k7'})`, `ink.item('r1', {at, rot, value, …})`, `ink.mount('esp', [0, 2])` / `ink.unmount('esp')` (a module on or off the board, its connections stay) |
+| Under the board | `ink.net('3.3 V', ['esp.3V3', 'r1.A'])` ties pins together; the wires follow. `ink.runs()` lists them, `ink.runs('3.3 V', [['esp.3V3', [4, 6]], [[4, 6], 'r1.A']])` draws them by hand, `ink.runs('3.3 V', null)` makes them automatic again |
 | Look | `ink.view('iso'│'front'│'top'│…, {ids})`, `ink.section('x', mm)`, `ink.clean(true)` for screenshots |
 | Talk | `ink.say('text')`, `ink.markBox(min, max, text)`, `ink.clearMarks()` |
 | Layouts | `ink.save('Name')`, `ink.config()`, `ink.load(variant)`, `ink.undo()` |
@@ -90,6 +92,9 @@ ink.shape({ type: 'cylinder', name: 'Hole · USB-C', dims: [9, 4, 9], p: [-P.W /
 return { collisions: ink.collisions({ show: false }), fits: ink.fits(shell.id), cables: ink.cables().filter((c) => !c.ok) };
 ```
 
+The interface lists the scripts and shows the values of `P` as fields; a comment
+line `// @arg W Width` names one.
+
 See `examples/weather-station/enclosures/compact-cube.js` for a complete one
 (bevel, bosses, rails, openings, a check of the battery path). Running a script
 replaces the volumes of the shared scene: save a variant first if the current
@@ -98,7 +103,7 @@ one matters.
 ## Ways of working that pay off
 
 - **Check with numbers, not pictures.** A perspective screenshot hides 2 mm
-  overlaps. Use `ink.describe`, `ink.collisions`, `ink.fits`, `ink.cables` and
+  overlaps. Use `ink.check`, `ink.describe`, `ink.collisions`, `ink.fits`, `ink.cables` and
   `ink.measure`, and quote the numbers to the user.
 - **Model from the real part.** If the project needs a part the library does
   not have, add it to the dryfit library (see `CONTRIBUTING.md`), from photos

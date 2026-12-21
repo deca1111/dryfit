@@ -1,6 +1,7 @@
 // The small dialogs that pick a project folder, shared by the home screen and
-// the workspace.
+// the workspace, and the question asked before something is lost.
 //
+//   await confirmDialog({ title, text, actions: [{ id, label, primary }] }) → id | null
 //   await chooseFolder(title, initial) → path | null   (system dialog, else typed)
 //   await projectDialog({ title, action, name, location, submit }) → result | null
 //      asks a name and a location; submit(folder, name) creates the project
@@ -17,6 +18,22 @@ export async function chooseFolder(title, initial) {
   }
   const typed = prompt(`${title}\n(full path of the folder)`, initial || '');
   return typed?.trim() || null;
+}
+
+// a question with its answers as buttons; Cancel is always there → id, or null
+export function confirmDialog({ title, text, actions }) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'panel project-dialog confirm';
+    dlg.innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p>
+      <div class="dlg-actions"><button data-id="">Cancel</button>${actions.map((a) => `<button data-id="${esc(a.id)}"${a.primary ? ' class="primary" autofocus' : ''}>${esc(a.label)}</button>`).join('')}</div>`;
+    document.body.appendChild(dlg);
+    const done = (id) => { dlg.close(); dlg.remove(); resolve(id || null); };
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
+    dlg.addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) done(b.dataset.id); });
+    dlg.addEventListener('keydown', (e) => e.stopPropagation());
+    dlg.showModal();
+  });
 }
 
 export function projectDialog({ title, action, name = '', location = '', submit }) {

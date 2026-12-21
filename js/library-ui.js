@@ -3,7 +3,7 @@
 // sheet of one part (3D view you can turn, size, pins, references).
 //
 //   const view = libraryView(element, lib, { pxPerMm: 3, save, onOpen: (id) => … });
-//   view.filter('sensor') · await view.redraw()   (draws every thumbnail again)
+//   view.filter('sensor', (id) => true) · await view.redraw()   (draws every thumbnail again)
 //   openPartSheet(lib, id, { onAdd: (id) => …, addLabel, addBlocked })
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -14,7 +14,7 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 
 const CATEGORIES = {
   boards: 'Boards', displays: 'Displays', sensors: 'Sensors', power: 'Power', switches: 'Switches',
-  prototyping: 'Prototyping', reference: 'Size references',
+  prototyping: 'Prototyping', components: 'Components (they go on a perfboard)', reference: 'Size references',
 };
 const ORDER = Object.keys(CATEGORIES);
 const categoryName = (c) => CATEGORIES[c] || c.charAt(0).toUpperCase() + c.slice(1);
@@ -63,13 +63,13 @@ export function libraryView(root, lib, { pxPerMm = 3, save, onOpen } = {}) {
   }));
   return {
     ready,
-    filter(text) {
+    filter(text, keep = null) { // keep: only these parts
       const q = text.trim().toLowerCase();
       let any = false;
       for (const b of root.querySelectorAll('.lib-part')) {
         const m = lib.meta(b.dataset.id);
         const hay = [m.name, m.id, m.category, m.description, ...(m.tags || []), ...Object.keys(m.pins || {})].join(' ').toLowerCase();
-        b.hidden = !!q && !hay.includes(q);
+        b.hidden = (!!q && !hay.includes(q)) || (!!keep && !keep(m.id || b.dataset.id));
         any ||= !b.hidden;
       }
       for (const s of root.querySelectorAll('.lib-group')) s.hidden = ![...s.querySelectorAll('.lib-part')].some((b) => !b.hidden);

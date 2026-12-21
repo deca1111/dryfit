@@ -7,6 +7,13 @@
 //   notch in the left side).
 // Run:  await ink.run('enclosures/compact-cube.js', { D: 53, H: 52 })
 // mm; x = width, y = height, z+ = toward the front.
+// The names below are for its card in the app (Volumes section):
+// @arg W Width
+// @arg D Depth
+// @arg H Height
+// @arg t Wall thickness
+// @arg ang Angle of the bevel (°)
+// @arg Ls Length of the bevel
 const P = {
   // 53 × 52: below 52 mm of height the screen touches the bosses and the screen
   // plug loses its 20 mm; below 53 of depth the flat TP4056 touches the board

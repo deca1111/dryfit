@@ -1,4 +1,4 @@
-// The wiring sheet: an A4 drawing of the connections that lies on the desk,
+// The blueprint: an A4 drawing of the connections that lies on the desk,
 // behind the mat. Open it (W, or a click on it) and the camera comes to rest
 // above it: pins are connected on paper, and the 3D scene follows. The drawing
 // comes from js/sheet-draw.js, the connections from js/wiring.js.
@@ -42,7 +42,7 @@ export function wiringSheet(ctx) {
   group.add(page, pencil());
   const tag = document.createElement('div');
   tag.className = 'label';
-  tag.textContent = 'Wiring sheet';
+  tag.textContent = 'Blueprint';
   tag.addEventListener('pointerdown', (e) => { e.stopPropagation(); setOpen(true); });
   const tagObj = new CSS2DObject(tag);
   tagObj.position.set(0, 6, PAGE.h / 2 - 4);
@@ -113,6 +113,7 @@ export function wiringSheet(ctx) {
     if (flat === last) return;
     last = flat;
     if (open) mountSvg();
+    if (open && model.nl.blocks.length && hint.textContent.startsWith('The page is empty')) say();
     paint();
   }
   // many changes in a row (a part being dragged): one drawing at the end
@@ -124,7 +125,7 @@ export function wiringSheet(ctx) {
     const img = new Image();
     const url = URL.createObjectURL(new Blob([draw({ css: fontCss })], { type: 'image/svg+xml' }));
     img.src = url;
-    try { await img.decode(); } catch (err) { console.warn('wiring sheet', err); return; } finally { URL.revokeObjectURL(url); }
+    try { await img.decode(); } catch (err) { console.warn('blueprint', err); return; } finally { URL.revokeObjectURL(url); }
     if (mine !== job) return;
     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
     tex.needsUpdate = true;
@@ -132,11 +133,13 @@ export function wiringSheet(ctx) {
 
   // ---------------------------------------------------------------- open, close
   const view = $('sheet-view'), paper = $('sheet-paper'), pop = $('sheet-pop'), hint = $('sheet-hint');
-  // the free part of the window, between the top bar and the sheet's own bar
+  // the free part of the window, between the top bar and the sheet's own bar,
+  // beside the library when it is open
   function room() {
     const top = $('topbar').getBoundingClientRect().bottom + 12;
     const bottom = $('sheet-bar').getBoundingClientRect().top - 12;
-    return { x: 14, y: top, w: innerWidth - 28, h: Math.max(120, bottom - top) };
+    const left = ctx.libraryOpen() ? $('library').getBoundingClientRect().right + 12 : 14;
+    return { x: left, y: top, w: Math.max(200, innerWidth - left - 14), h: Math.max(120, bottom - top) };
   }
   function above() { // the camera straight above, the page filling the room
     const r = room(), scale = Math.min(r.w / PAGE.w, r.h / PAGE.h);
@@ -145,7 +148,8 @@ export function wiringSheet(ctx) {
     return { target, pos: target.clone().add(new THREE.Vector3(Math.sin(POSE.turn) * 0.01, d, Math.cos(POSE.turn) * 0.01)) };
   }
   const centre = () => { const r = room(); return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
-  function setOpen(on) {
+  // fly: false when the camera goes somewhere else at once (the perfboard)
+  function setOpen(on, { fly = true } = {}) {
     if (on === open) return;
     open = on;
     if (on) {
@@ -158,6 +162,9 @@ export function wiringSheet(ctx) {
     view.hidden = !on;
     cancel();
     if (on) { refresh(); mountSvg(); say(); }
+    if (!on) ctx.closeLibrary();
+    ctx.onOpen();
+    if (!on && !fly) ctx.jump(back);
     ctx.fly(on ? above() : back, () => { if (open) land(); });
     if (!on) back = null;
   }
@@ -173,7 +180,7 @@ export function wiringSheet(ctx) {
     const [x0, y0] = at(-PAGE.w / 2, PAGE.h / 2), [x1, y1] = at(PAGE.w / 2, -PAGE.h / 2);
     Object.assign(paper.style, { left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${y1 - y0}px` });
   }
-  function resize() { if (open && landed) { ctx.jump(above()); place(); } }
+  function resize() { if (open && landed) { pop.hidden = true; ctx.jump(above()); place(); } }
   function mountSvg() {
     paper.innerHTML = draw({ live: true });
     show();
@@ -189,7 +196,8 @@ export function wiringSheet(ctx) {
   }
   function show() { // what is hovered or selected stands out
     if (!open) return;
-    for (const g of paper.querySelectorAll('[data-node]')) g.classList.toggle('hot', !!picked && g.dataset.node === picked.node.id && (!picked.pin || !g.dataset.sym || g.dataset.sym === picked.pin));
+    for (const g of paper.querySelectorAll('[data-node]')) g.classList.toggle('hot', !!picked?.node && g.dataset.node === picked.node.id && (!picked.pin || !g.dataset.sym || g.dataset.sym === picked.pin));
+    for (const g of paper.querySelectorAll('[data-body]')) g.classList.toggle('chosen', picked?.block === g.dataset.body);
     for (const c of paper.querySelectorAll('[data-dot]')) c.classList.toggle('armed', c.dataset.dot === armed);
     view.classList.toggle('drawing-wire', !!armed);
   }
@@ -197,7 +205,9 @@ export function wiringSheet(ctx) {
     const s = model.art.spots.get(armed), p = toPage(e);
     over().innerHTML = `<path class="rubber" d="M${s.x} ${s.y}L${p.x} ${p.y}"/>`;
   }
-  function say(text = 'Click a pin, then the pin it goes to. Click a line to see it or remove it.') { hint.textContent = text; }
+  function say(text) {
+    hint.textContent = text || (model?.nl.blocks.length ? 'Click a pin, then the pin it goes to. Click a line or a part to see it or remove it.' : 'The page is empty: add the parts you want to connect.');
+  }
   const goes = (key) => {
     const others = (model.nl.nodeOf.get(key)?.pins || []).filter((k) => k !== key);
     if (!others.length) return '';
@@ -233,6 +243,31 @@ export function wiringSheet(ctx) {
     refresh();
   }
   const join = (a, b) => edit((pr, env) => connect(pr, env, a, b));
+  // ---- the card of a part ----
+  function pickBlock(key, e) {
+    cancel();
+    const b = model.plan.get(key)?.block;
+    if (!b) return;
+    picked = { block: key };
+    show();
+    const on = b.pins.filter((p) => (model.nl.nodeOf.get(p.key)?.pins.length || 0) > 1).length;
+    pop.innerHTML = `<h3>${esc(b.label)}</h3>
+      <p class="muted small">${b.onBoard ? 'On the perfboard. ' : ''}${on} of its ${b.pins.length} pins connected</p>
+      <button class="wide" data-remove title="Out of the project, with its connections">Remove this part <kbd>Del</kbd></button>`;
+    card(e);
+    say(`${b.label}: drag it to move it on the page.`);
+  }
+  function card(e) {
+    pop.hidden = false;
+    const r = pop.getBoundingClientRect();
+    pop.style.left = `${Math.min(Math.max(10, e.clientX - r.width / 2), innerWidth - r.width - 10)}px`;
+    pop.style.top = `${Math.min(Math.max(70, e.clientY + 18), innerHeight - r.height - 80)}px`;
+  }
+  function removeBlock() {
+    const { block } = model.plan.get(picked.block);
+    cancel();
+    ctx.remove(block).then(refresh);
+  }
   const cutPin = (key) => edit((pr, env) => disconnect(pr, env, key));
 
   // ---- the card of a connection ----
@@ -254,13 +289,10 @@ export function wiringSheet(ctx) {
       <ul>${rows.map((k) => `<li${k === pin ? ' class="me"' : ''}><span>${esc(nl.pins.get(k).block.label)}</span><b>${esc(nl.pins.get(k).pin)}</b>${two ? '' : `<button class="cap-icon" data-cut="${esc(k)}" title="Disconnect this pin" aria-label="Disconnect ${esc(pinName(nl, k))}"><svg class="ico"><use href="#i-close"/></svg></button>`}</li>`).join('')}</ul>
       ${how.length ? `<p class="muted small">${esc(how.join(', '))}</p>` : ''}
       ${two || pin ? `<button class="wide" data-cut="${esc(pin || node.pins[0])}">${two ? 'Remove this connection' : `Disconnect ${esc(pinName(nl, pin))}`} <kbd>Del</kbd></button>` : ''}`;
-    pop.hidden = false;
-    const r = pop.getBoundingClientRect();
-    pop.style.left = `${Math.min(Math.max(10, e.clientX - r.width / 2), innerWidth - r.width - 10)}px`;
-    pop.style.top = `${Math.min(Math.max(70, e.clientY + 18), innerHeight - r.height - 80)}px`;
+    card(e);
     say(two ? `${pinName(nl, node.pins[0])} to ${pinName(nl, node.pins[1])}.` : `${node.pins.length} pins together: ${node.name}.`);
   }
-  pop.addEventListener('click', (e) => { const k = e.target.closest('[data-cut]')?.dataset.cut; if (k) cutPin(k); });
+  pop.addEventListener('click', (e) => { const k = e.target.closest('[data-cut]')?.dataset.cut; if (k) cutPin(k); if (e.target.closest('[data-remove]')) removeBlock(); });
 
   // ---- pointer ----
   const at = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#sheet-paper [data-pin], #sheet-paper [data-wire], #sheet-paper [data-block]');
@@ -310,7 +342,7 @@ export function wiringSheet(ctx) {
     const d = drag;
     drag = null;
     if (d.block) {
-      if (!d.moved || (d.at[0] === d.home[0] && d.at[1] === d.home[1])) { mountSvg(); return; }
+      if (!d.moved || (d.at[0] === d.home[0] && d.at[1] === d.home[1])) { mountSvg(); if (!d.moved) pickBlock(d.block, e); return; }
       const kept = freeze(model.plan);
       const b = model.plan.get(d.block).block;
       kept[d.block] = { at: d.at, ...(b.category === 'boards' ? { pins: kept[d.block].pins } : {}) }; // its pins may change side
@@ -329,10 +361,13 @@ export function wiringSheet(ctx) {
     if (e.ctrlKey || e.metaKey) { if (!e.key.match(/^[zys]$/i)) return false; cancel(); return false; }
     if (e.key === '?') return false;
     const k = e.key.toLowerCase();
-    if (k === 'escape') { if (armed || picked) cancel(); else setOpen(false); }
+    if (k === 'escape') { if (armed || picked) cancel(); else if (ctx.libraryOpen()) ctx.closeLibrary(); else setOpen(false); }
+    else if (k === 'a') ctx.addPart();
+    else if (k === 'b' || k === 'k') return false; // the perfboard, the checks
     else if (k === 'w') setOpen(false);
     else if (k === 'delete' || k === 'backspace') {
-      const pin = armed || picked?.pin || (picked?.node.pins.length === 2 ? picked.node.pins[0] : null);
+      if (picked?.block) { removeBlock(); e.preventDefault(); return true; }
+      const pin = armed || picked?.pin || (picked?.node?.pins.length === 2 ? picked.node.pins[0] : null);
       if (pin && model.nl.nodeOf.get(pin)?.pins.length > 1) cutPin(pin);
       else if (picked) say('Several pins meet here: take one out with its cross.');
     } else if ((k === 'enter' || k === ' ') && document.activeElement?.dataset?.pin) {
@@ -358,7 +393,7 @@ export function wiringSheet(ctx) {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.theme) setTheme(b.dataset.theme);
-    if (b.dataset.sheet === 'close') setOpen(false);
+    if (b.dataset.sheet === 'add') ctx.addPart();
     if (b.dataset.sheet === 'print') print();
     if (b.dataset.sheet === 'tidy') { cancel(); ctx.edit((pr) => { delete pr.sheet; }).then(refresh); }
   });
@@ -386,5 +421,12 @@ export function wiringSheet(ctx) {
     group, setOpen, schedule, refresh, cancel, key, resize, centre,
     hit: (raycaster) => group.visible && raycaster.intersectObject(page).length > 0,
     svg: (o) => { refresh(); return draw(o); },
+    // where the blocks are; where the pointer is on the page, for a new block
+    places: () => { if (!model) build(); return freeze(model.plan); },
+    pagePoint(e) {
+      if (!landed) return null;
+      const p = toPage(e);
+      return [Math.min(Math.max(p.x - 14, 16), 250), Math.min(Math.max(p.y - 6, 24), 140)].map((v) => Math.round(v / 2) * 2);
+    },
   };
 }

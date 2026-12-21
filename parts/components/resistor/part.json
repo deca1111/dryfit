@@ -1,0 +1,16 @@
+{
+  "id": "components/resistor",
+  "name": "Resistor",
+  "category": "components",
+  "tags": ["resistor", "ohm", "through-hole", "pull-up", "divider"],
+  "description": "Through-hole resistor, ¼ W, on 5 holes of the perfboard. Give it its value: the colour bands follow.",
+  "mounts": "perfboard",
+  "item": {
+    "kind": "passives", "name": "The resistor", "value": "10 kΩ", "size": [5, 1],
+    "parts": [{ "type": "resistor", "from": [0, 0], "to": [4, 0], "value": "10 kΩ" }],
+    "pins": { "A": [0, 0], "B": [4, 0] }, "silkscreen": { "text": "10 kΩ" }
+  },
+  "pins": {},
+  "license": "MIT",
+  "references": []
+}

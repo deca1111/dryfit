@@ -29,7 +29,8 @@ A part is a folder `parts/<category>/<part-name>/`:
    it from.
 2. **Copy the template**: `parts/_template/` to `parts/<category>/<part-name>/`
    (lower case, dashes). Reuse a category when one fits: `boards`,
-   `displays`, `sensors`, `power`, `switches`, `prototyping`, `reference`.
+   `displays`, `sensors`, `power`, `switches`, `prototyping`, `components`,
+   `reference`.
 3. **Fill `part.json`.** `id` is the folder path (`sensors/my-sensor`). The
    keys of `pins` are the names printed on the board, with a `role` (`power`,
    `ground`, `gpio`, `i2c-sda`, `i2c-scl`, `spi-sck`, `spi-mosi`, `spi-cs`,
@@ -44,6 +45,10 @@ A part is a folder `parts/<category>/<part-name>/`:
    anchor per pin (`anchor(x, y, z, dx, dy, dz)`: where a wire attaches and
    the direction it leaves in). An option is read from `params`
    (`build({ header = 'none' } = {})`).
+   A module whose pins fit the 2.54 mm grid also gets a `footprint`, so it can
+   go on a perfboard (see `boards/esp32-c3-supermini`). A component that only
+   exists on a board has `"mounts": "perfboard"` and an `item` instead of pins
+   (see `components/resistor`).
 5. **Register it**: add its id to `parts/index.json`.
 6. **Check it.** Open the home screen: the part shows in the library at true
    scale, and its thumbnail is drawn and saved in its folder. Click it for its

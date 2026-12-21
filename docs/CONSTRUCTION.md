@@ -1,7 +1,7 @@
 # Building by hand
 
-Design of the construction tools: wiring, selecting several things, groups and
-the perfboard bench. Status (2026-12-21): stages 1 and 2 are built, 3 and 4 are not.
+Design of the construction tools: wiring, selecting several things, groups, the
+perfboard bench and the checks. Status (2026-12-21): the four stages are built.
 
 ## Why
 
@@ -27,26 +27,41 @@ layout tool, copper tracks. The other printable build documents come after ([iss
 It fails if hand wiring is slower than writing `dryfit.json`, or if something
 automatic overwrites what was set by hand.
 
-## What the interface is missing
+## The way a build goes
 
-| `window.ink` | In the interface today | Stage |
-|---|---|---|
-| `add`, `removePart`, `set` (options), `shape`, `sim`, `save`, `undo` | yes | |
-| `cables` | yes (Wiring section) | |
-| `connect`, `disconnect`, `connections` | yes (the wiring sheet) | 1, done |
-| `wire`, `unwire` (one cable, its kind and colour) | made by the sheet; no way to change the kind or the colour | 3 |
-| `move`, `turn` | yes: the handle, or typed values | 2, done |
-| `select`, `group`, `ungroup`, `open`, `duplicate` | yes | 2, done |
-| `board`: size and mounting | yes; not the real size in mm nor the standoffs | 3 |
-| `block` | dragging a block works, nothing says so | 3 |
-| board items and nets | the connectors and their nets follow the sheet; modules and passives by hand in `dryfit.json` | 3 |
-| `collisions`, `fits` | no | 4 |
-| `section`, `measure`, `view` (front, left…) | no (3D and Top only) | 4 |
-| `run` (enclosure scripts) | no | 4 |
+The overview on the right lists the steps, each with its state (an LED) and a
+click that goes there. None is compulsory, and they can be done in any order.
 
-Each stage adds the missing calls to `window.ink` as well, so both stay level.
+1. **Gather the parts**, from the library. An empty project opens on it.
+2. **Connect them** on the blueprint, pin to pin.
+3. **Lay out the perfboard**, if there is one.
+4. **Draw the enclosure**: a box around everything, or a parametric script.
+5. **Check that it fits.**
+6. **Run it**, when the project has a simulation.
 
-## Stage 1: undo, and the wiring sheet (built)
+Three tabs at the top say where one is and lead to the places where this
+happens: **Blueprint** (`W`), **Bench** and **Perfboard** (`B`). Parts are added
+from any of them.
+
+Loading a variant while the scene has changes that are not saved asks first:
+save them, load anyway, or stay.
+
+## Both sides, call by call
+
+| `window.ink` | In the interface |
+|---|---|
+| `add`, `removePart`, `set` (options), `shape`, `sim`, `save`, `undo` | library, inspector, Volumes, Run, Save, Ctrl+Z |
+| `connect`, `disconnect`, `connections`, `sheet` | the blueprint |
+| `cables`, `cable`, `wire`, `unwire` | the Cables section; click a cable for its kind, its colour, or to remove it |
+| `move`, `turn`, `select`, `group`, `ungroup`, `open`, `duplicate` | handle, typed values, Shift+click, Ctrl+G, double-click, Ctrl+D |
+| `board`, `block`, `item`, `mount`, `unmount`, `net`, `runs` | the perfboard bench and its cards |
+| `check`, `collisions`, `fits` | Check (`K`) |
+| `section`, `measure`, `view` | Section (`X`), Measure (`D`), the view menu |
+| `run` (enclosure scripts) | the scripts listed under Volumes, their arguments as fields |
+
+A new call comes with its place in the interface, and the reverse.
+
+## Stage 1: undo, and the blueprint (built)
 
 **Undo.** A step of the history holds the scene and the project (`parts`,
 `wires`, board items and nets), and going back writes `dryfit.json` again. So
@@ -54,16 +69,20 @@ adding or removing a part or a connection is undone like a move, and removing a
 part no longer asks first.
 
 **The sheet.** An A4 drawing of the connections lies on the desk behind the mat,
-always visible, drawn again when the wiring changes. `W`, a click on it, or the
-Wiring button brings the camera to rest straight above it; Esc goes back to
+always visible, drawn again when the wiring changes. The Blueprint tab, `W` or a
+click on it brings the camera to rest straight above it; Esc goes back to
 where the camera was.
+
+- Add a part (`A`) opens the library beside the page: drag a part onto it, the
+  block lands there and the part on the mat. A click on a block offers to remove
+  the part.
 
 - Click a pin, then the pin it goes to (or drag from one to the other).
 - Click a line or a symbol to see what it connects and to remove it: the whole
   connection when it has two pins, one pin at a time when more meet there (the
   ground). Delete works too.
 - Drag a block to move it; Tidy up lays the sheet out again.
-- Blueprint on screen by default, or paper. Print always gives the paper
+- Blue on screen by default, or white. Print always gives the paper
   version, one A4 page (which also makes the PDF).
 - At the bottom: the cables with what to buy, and what is not connected or
   cannot reach.
@@ -113,14 +132,14 @@ holes when that variant is opened.
 
 **Opening** (the same view for a group and for the perfboard)
 
-- A double-click hides the rest of the scene, as Underside does, and the camera
+- A double-click hides the rest of the scene, and the camera
   frames the group. The top of the scene shows `Weather station › Lid`; Esc or
   a click on a name goes back out, and the camera returns to where it was.
 - Inside, a click selects a single member; a part added from the library or a
   new volume joins the group.
 - Opening is a way to look: it is not saved, and changes nothing by itself. The
   checks (`collisions`, `fits`, `cables`) still see the whole scene. Run and the
-  wiring sheet close it.
+  blueprint close it.
 
 **Data.** Groups are part of a variant, beside the poses (no `groups` key when
 there is none):
@@ -135,45 +154,69 @@ collisions and the baseline do not change. The logic is in `js/groups.js`
 `ink.group(name, ids)`, `ink.ungroup(id)`, `ink.groups()`, `ink.open(id)`,
 `ink.duplicate(ids)`, and `move` / `turn` / `describe` take a group.
 
-## Stage 3: the perfboard bench
+## Stage 3: the perfboard bench (built)
 
-Opening the perfboard gives a bench of its own: the board flat, seen from
-above, with Underside to turn it over.
+Opening the perfboard gives a bench of its own (`js/bench.js`): the board flat,
+seen from above. `F`, or Solder side, turns it over. It is a way to look: the
+board keeps its pose in the layout, and the checks use that one.
 
-- **Placing.** Blocks move from hole to hole, as they already do. The library
-  shows what can go on a board: modules that have a `footprint`, pin headers,
-  solder pads, resistors, capacitors. R turns a block a quarter turn.
-- **Connecting.** From hole to hole, as on the sheet. A connection between two
-  pins of the board is a wire underneath. The sheet shows it too.
-- **Cables** from the board to a part: kind and colour in the inspector.
-- **The wires underneath** are automatic: each net is chained from pin to
-  nearest pin. Moving an end, or drawing a wire yourself, sets that net by
-  hand: its wires stay as drawn until *Back to automatic*. A net that is not
-  fully joined is a warning, and so is a wire that joins two nets.
-- Board size in holes or mm, and standoffs, in the inspector.
+- **Placing** (`M`). Drag a block from hole to hole, or select it and use the
+  arrows; `R` turns it a quarter turn, Delete takes it off. The library shows
+  what goes in holes: modules that have a `footprint`, pin headers, solder pads,
+  resistors, capacitors. A part dropped on taken holes goes to the nearest free
+  ones; without room, it says so.
+- **Connecting** (`C`). Click a pin, then the pin it goes to; click bare holes on
+  the way to turn a corner. Two pins that were not connected now are, on the
+  blueprint too.
+- **The wires underneath** are automatic: each net is chained from pin to nearest
+  pin. Drawing or removing one sets that net by hand: its wires stay as drawn
+  until *Back to automatic*. A net that is not fully joined is a warning, and so
+  is a wire that joins two nets.
+- **A module moves on and off the board** (Put it on the perfboard, Take it off)
+  and keeps its connections: pins of the board become cables, and back.
+- **The cards**: how a module is mounted, how a connector is made, the names of
+  its pins, the value of a resistor. For the board, its size in holes, its real
+  size in mm, its standoffs. For a cable, its kind and colour.
+- A project without a perfboard gets one from the library, the Perfboard tab, or
+  the first component added. Removing the board asks first when it carries
+  something.
 
-**Data.** What is connected (`nets`) stays in the project; wires drawn by hand
-go to the variant's `board`, as pairs of holes:
+**Data.** What is connected (`nets`) stays in the project; the wires drawn by
+hand go to the variant's `board`, as pairs of ends. An end is a pin or a hole,
+and the net follows from the pins:
 
 ```json
-"runs": { "gnd": [["power.GND", "esp.GND"], ["esp.GND", [12, 4]]] }
+"runs": [["power.GND", [12, 4]], [[12, 4], "esp.GND"]]
 ```
 
-Pin headers, pads and passives become entries of the library that can only go
-on a board. A project without a board can add one from the library, which ends
-"Cannot be added from here". Only the ESP32 has a `footprint` today: the sensor
-and the charger need one, measured on the real modules.
+An item turned on the board has `"rot"` (quarter turns, clockwise from above).
+A library entry that only goes on a board says `"mounts": "perfboard"`, with the
+`item` it becomes. The logic is in `parts/prototyping/perfboard/layout.js`
+(`node --test tests/perfboard.test.mjs`).
 
-API: `ink.board({ items })` also adds and removes items, `ink.net(name, pins)`,
-`ink.runs(net, pairs | null)`.
+Only the ESP32 has a `footprint` today: the sensor and the charger need one,
+measured on the real modules.
 
-## Stage 4: checking without an agent
+API: `ink.add('r1', 'components/resistor', { at: [2, 2], value: '4k7' })`,
+`ink.item(id, {…})`, `ink.mount(id, at)`, `ink.unmount(id)`,
+`ink.net(name, pins)`, `ink.runs(net, pairs | null)`, `ink.cable(i, {…})`.
 
-- **Check** button: collisions (red zones in the scene) and what does not fit
-  in the enclosure, as a list; a click shows the culprit.
-- Section view with a slider, a measuring tool between two points, and the
-  front / left / right / back views.
-- Enclosures: the scripts of `enclosures/`, with their arguments as fields.
+## Stage 4: checking without an agent (built)
+
+In `js/tools.js`.
+
+- **Check** (`K`): collisions, what does not fit in the enclosure, the
+  perfboard's warnings, the cables and the pins left out, as one list. A click
+  frames the culprit, with the red zone in the scene. The enclosure is the volume
+  that has a wall. `ink.check()` gives the same list.
+- **Section** (`X`): an axis, a slider, the side to keep.
+- **Measure** (`D`): two points. The corners of the parts attract the tape; a
+  click beside the parts measures from the mat.
+- **Views**: 3D, top, front, back, left, right.
+- **Enclosures**: the scripts of `enclosures/` are listed under Volumes. Their
+  arguments are the fields, read from `const P = { W: 98, …, ...args }`; a
+  comment `// @arg W Width` names one, the others go under *Other dimensions*.
+  Building is one step for Ctrl+Z. The list comes from `GET /api/scripts`.
 
 ## Later
 

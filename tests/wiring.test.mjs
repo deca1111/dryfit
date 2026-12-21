@@ -2,27 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { netlist, connect, disconnect, disconnectPart, resolvePin, placeMissing, checks } from '../js/wiring.js';
+import { netlist, connect, disconnect, disconnectPart, resolvePin, placeMissing, checks, removeItem, setPins, mountPart, unmountPart } from '../js/wiring.js';
+import { describeItems } from '../parts/prototyping/perfboard/layout.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 const metas = {};
 const meta = (id) => (metas[id] ||= json(`parts/${id}/part.json`));
-// the same sizes as the perfboard's describeItems (its module needs a browser)
-const describe = (items) => Object.fromEntries(Object.entries(items).map(([id, it]) => {
-  let pins = {}, size;
-  if (it.kind === 'module') {
-    const fp = meta(it.part).footprint;
-    size = fp.size;
-    for (const r of fp.rows) r.pins.forEach((p, k) => { pins[p] = [r.at[0] + k, r.at[1]]; });
-  } else if (it.kind === 'header') {
-    size = it.dir === 'z' ? [1, it.pins.length] : [it.pins.length, 1];
-    it.pins.forEach((p, k) => { pins[p] = it.dir === 'z' ? [0, k] : [k, 0]; });
-  } else {
-    pins = it.pins;
-    size = it.size || [0, 1].map((a) => Math.max(...Object.values(pins).map((o) => o[a])) + 1);
-  }
-  return [id, { ...it, w: size[0], h: size[1], pinOffsets: pins }];
-}));
+const describe = (items) => describeItems(items, { meta });
 const weather = () => json('examples/weather-station/dryfit.json');
 const env = (pr) => ({ boardId: 'board', meta, describe, layout: structuredClone(pr.parts.board.presets.prototype.board) });
 const noBoard = () => ({ parts: {
@@ -111,4 +97,53 @@ test('what makes no sense is refused', () => {
   assert.throws(() => disconnect(pr, e, '@esp.GPIO2'), /not connected/);
   assert.equal(resolvePin(pr, e, 'esp.GPIO2'), '@esp.GPIO2');
   assert.throws(() => resolvePin(pr, e, 'esp.GPIO99'), /no pin/);
+});
+
+test('a header pin or a pad can be joined to a pin of the board, and taken off', () => {
+  const pr = weather(), e = env(pr);
+  pr.parts.board.items.spare = { kind: 'header', name: 'The spare', pins: ['1', '2'], dir: 'x' };
+  const a = resolvePin(pr, e, '@spare.1');
+  connect(pr, e, a, '@esp.GPIO2');
+  assert.ok(pr.parts.board.nets.some((n) => n.pins.includes('spare.1') && n.pins.includes('esp.GPIO2')));
+  assert.throws(() => connect(pr, e, '@spare.2', '@nothing.2'));
+  disconnect(pr, e, a);
+  assert.equal(pr.parts.board.nets.some((n) => n.pins.includes('spare.1')), false);
+});
+
+test('an item leaves the board with its connections and its cables', () => {
+  const pr = weather(), e = env(pr);
+  removeItem(pr, e, 'sensor');
+  assert.equal(pr.parts.board.items.sensor, undefined);
+  assert.equal(pr.wires.some((w) => JSON.stringify(w).includes('sensor')), false);
+  assert.equal(pr.parts.board.nets.some((n) => n.pins.some((p) => p.startsWith('sensor.'))), false);
+  removeItem(pr, e, 'esp');
+  assert.equal(netlist(pr, e).blocks.some((b) => b.key === '@esp'), false);
+  assert.ok(pinsWith(pr, e, 'screen.GND').includes('tp.OUT-'));
+});
+
+test('a module off the board and back on keeps its connections', () => {
+  const pr = weather(), e = env(pr);
+  const flat = () => netlist(pr, e).nodes.map((n) => n.pins.map((k) => k.replace('@esp', 'esp')).sort().join()).sort();
+  const before = flat();
+  unmountPart(pr, e, 'esp');
+  assert.equal(pr.parts.esp.part, 'boards/esp32-c3-supermini');
+  assert.deepEqual(flat(), before);
+  mountPart(pr, e, 'esp');
+  assert.equal(pr.parts.esp, undefined);
+  assert.equal(pr.parts.board.items.esp.kind, 'module');
+  assert.deepEqual(flat(), before);
+  assert.deepEqual(Object.keys(pr.parts.board.items).sort(), Object.keys(weather().parts.board.items).sort()); // no connector left behind
+  assert.equal(pr.wires.length, weather().wires.length);
+});
+
+test('the pins of a header can be renamed, added and taken away', () => {
+  const pr = weather(), e = env(pr), was = pinsWith(pr, e, 'sensor.SCL');
+  const names = pr.parts.board.items.sensor.pins;
+  assert.ok(Array.isArray(names));
+  setPins(pr, e, 'sensor', names.map((n) => (n === 'SCL' ? 'CLOCK' : n)));
+  assert.deepEqual(pinsWith(pr, e, 'sensor.SCL'), was); // its connection stays
+  assert.throws(() => setPins(pr, e, 'sensor', ['A', 'A']), /its own name/);
+  setPins(pr, e, 'sensor', pr.parts.board.items.sensor.pins.slice(0, 1));
+  assert.equal(pr.parts.board.items.sensor.pins.length, 1);
+  assert.ok(!pr.wires.some((w) => [w.from, w.to].some((r) => r?.[0] === 'board' && r[1].startsWith('sensor.') && r[1] !== `sensor.${pr.parts.board.items.sensor.pins[0]}`)));
 });

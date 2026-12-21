@@ -35,7 +35,7 @@ simulated hardware (in the spirit of Wokwi).
   [--no-browser]` (a new or empty folder becomes a project). Serves the app;
   project files (anywhere on disk, absolute path or relative to the repo) go
   through `/api/file`, `/api/project`, `/api/configs`, `/api/open`,
-  `/api/new`, `/api/saveas`, `/api/session`, `/api/pick` (native folder
+  `/api/new`, `/api/saveas`, `/api/scripts`, `/api/session`, `/api/pick` (native folder
   dialog, tkinter in a subprocess), `PUT /api/thumb`; `/api/live` long-poll live sync
   (state in `user/live.json`, scenes tagged with their project); recent
   projects in `user/recent.json` (`user/` not committed); `PUT /api/baseline`.
@@ -51,7 +51,7 @@ simulated hardware (in the spirit of Wokwi).
   (building = `'design'`, the default / running = `'proto'`, the Run / Stop
   button with its LCD clock in the top bar), parts placement, wires,
   perfboard layout, display prefs, top bar (project and variants menus), left
-  panel (Parts, Wiring, Volumes sections; the live readouts while running),
+  panel (Parts, Cables, Volumes sections; the live readouts while running),
   the library drawer (Add a part, `A`; a part that cannot be added says why
   on its card, its sheet and when dragged), the inspector on the right
   (`renderInspector`: options, the behaviour's controls through
@@ -61,8 +61,10 @@ simulated hardware (in the spirit of Wokwi).
   Objects toggle), help overlay, folding log (bottom right). Parts can leave
   the mat for the desk around it (`DESK_X`, `DESK_Z`). The scene knows the
   variant it comes from (`setVariant`, `isScene` for the "edited" dot,
-  `settleVariant` at opening: last visit, else `defaultVariant`). Underside
-  (`startUnderside`) is a view: `flipPose` keeps the board's real pose. Opens
+  `settleVariant` at opening: last visit, else `defaultVariant`). The
+  places are tabs in the top bar (`goPlace`: Blueprint, Bench, Perfboard); the
+  overview lists the steps of a build (`js/steps.js`). A variant loads through
+  `mayReplace`, which asks when the scene is not saved. Opens
   `workspace.html?project=<folder>` (default: the folder dryfit.py was
   started on, else back to the home screen) through `js/storage.js`,
   and builds everything from its `dryfit.json`: parts, wires, the perfboard
@@ -85,17 +87,27 @@ simulated hardware (in the spirit of Wokwi).
   (list of ids). The perfboard (`prototyping/perfboard`) is generic: items
   (module / header / passives / pads) and nets are passed in, its anchors are
   `<item>.<pin>`.
+- The perfboard bench: `js/bench.js` (the board alone and flat, blocks moved from
+  hole to hole, wires drawn from pin to pin; `layBoard` / `unlayBoard` in
+  `main.js`), `parts/prototyping/perfboard/layout.js` (pure logic: holes, free
+  room, the wires underneath, `runs` drawn by hand). The board lies flat only on
+  screen: `flipPose` keeps its real pose, and any check goes through
+  `realPose(fn)`. `node --test tests/perfboard.test.mjs`. A project may have no
+  board, and gain or lose it while open (`BOARD_ID` is a `let`).
+- `js/tools.js`: Check, section, measuring tape, enclosure scripts as forms
+  (`// @arg W Width` names a field).
 - `js/storage.js`: the storage interface (read/write the project, variants,
   scripts; open / new / save as; recent). Read-only fallback when the page is
   served by a plain static server.
 - `js/project.js`: project / variant formats, `patchBoard` (new + legacy
   board keys), migration of old `inkstation-sim` configs (`migrateConfig`).
-- The wiring sheet: `js/wiring.js` (pure logic: the pin-to-pin connections read
+- The blueprint ("sheet" in the code): `js/wiring.js` (pure logic: the pin-to-pin connections read
   out of wires + board items + nets, and written back; pins as `screen.BUSY`,
   `@esp.GPIO10` on the board), `js/sheet-draw.js` (layout, line routing, the A4
   SVG in mm, themes blueprint and paper), `js/sheet.js` (the page on the desk as
   a texture, the camera landing on it, the same SVG over it to edit, printing).
-  Block positions: `sheet.blocks` in `dryfit.json`.
+  Block positions: `sheet.blocks` in `dryfit.json`. `mountPart` / `unmountPart`
+  move a module on and off the board by renaming its pins in the nets.
   `node --test tests/wiring.test.mjs` after a change to the logic.
 - History: a step is `{scene, project}`; undo writes `dryfit.json` too. Every
   project edit goes through `editProject`. When another browser reloads the
@@ -110,8 +122,8 @@ simulated hardware (in the spirit of Wokwi).
 - `js/shapes.js`: design volumes (box, cylinder, extrude with wall).
 - `js/agent.js`: the `window.ink` API (state/describe/set/move/turn, shape,
   collisions (OBB SAT), fits, measure, view, section, run, save, board, block,
-  route, cables, project, library, add/removePart, connect/disconnect/
-  connections/sheet, wire/unwire, group/ungroup/open/duplicate). `ink.run(path)`
+  route, cables, check, project, library, add/removePart, connect/disconnect/
+  connections/sheet, wire/unwire/cable, item/mount/unmount/net/runs, group/ungroup/open/duplicate). `ink.run(path)`
   looks in the project first, then in the app. Cable router: 2.5 mm voxel grid
   inside the thickest-walled volume, A* on 26 neighbours, then string pulling.
 - `js/live.js`: client side of the live sync (ignores the scenes of other
@@ -183,10 +195,12 @@ project = `dryfit.json` (parts + netlist) + `variants/` (layouts) +
 `enclosures/` + `firmware/` stub, home screen with New / Open / Recent /
 Examples / Library.
 
-Next: building by hand, without an agent (`docs/CONSTRUCTION.md`: selection of
-several things and groups, wiring, the perfboard bench, the checks), in four
-stages. Stages 1 (undo of the project, the wiring sheet) and 2 (several
-things at once, groups) are done (2026-12-21); next is stage 3, the perfboard
-bench. Rule: whatever `window.ink` can do to a project, the interface can do
-too. Then the GitHub issues (build documents: #8), and new parts for the
-builds that use dryfit (the rocket).
+Building by hand, without an agent (`docs/CONSTRUCTION.md`), is done too: its
+four stages (undo of the project and the blueprint, several things and groups,
+the perfboard bench, the checks), 2026-12-21. Rule: whatever `window.ink` can do
+to a project, the interface can do too, and the reverse.
+
+Next: Léo's feedback on it; footprints of the sensor and the TP4056 (to measure
+on the real modules) so they can go on a perfboard; then the GitHub issues
+(build documents: #8), and new parts for the builds that use dryfit (the
+rocket).

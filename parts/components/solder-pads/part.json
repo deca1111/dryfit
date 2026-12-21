@@ -1,0 +1,12 @@
+{
+  "id": "components/solder-pads",
+  "name": "Solder pads",
+  "category": "components",
+  "tags": ["pads", "solder", "wire"],
+  "description": "Holes of the perfboard where wires are soldered straight in: a switch, a battery, a button.",
+  "mounts": "perfboard",
+  "item": { "kind": "pads", "name": "The solder pads", "pins": { "1": [0, 0], "2": [0, 2] }, "silkscreen": { "1": "1", "2": "2" } },
+  "pins": {},
+  "license": "MIT",
+  "references": []
+}

@@ -1,4 +1,4 @@
-// Draws the wiring sheet: a flat technical drawing of the project's connections
+// Draws the blueprint: a flat technical drawing of the project's connections
 // (js/wiring.js reads them), as one SVG in millimetres on an A4 landscape page.
 // The same SVG is edited on screen, laid on the desk as a texture and printed.
 // No scene and no page here: it runs in Node too.
@@ -456,7 +456,7 @@ function titleBlock(info, text, f, nl) {
   };
   const cables = (info.cables || []).map((c) => ({ ok: c.ok, text: cut(`${c.n}   ${c.name}, ${c.text}`, 66) }));
   list(X0, 'Cables', cables.length ? cables : [{ text: 'None yet' }], 6);
-  list(A, 'Checks', (info.checks || []).map((c) => ({ ok: c.ok, text: cut(c.text, 50) })), 6);
+  list(A, 'Checks', (info.checks || []).map((c) => ({ ok: c.ok, text: cut(c.text, 45) })), 6);
   out.push(text(B + 3, T + 8, cut(info.title || '', 32), { size: 4.8 }));
   [['Variant', info.variant || 'Not saved yet'], ['Sheet', 'Wiring'], ['Connections', String(nl.nodes.filter((n) => n.pins.length > 1).length)]].forEach(([a, b], i) => {
     const y = T + 18 + i * 9.6;

@@ -14,20 +14,22 @@ them, and the tool tells you whether everything fits.
 - **Real parts at real size**, from a library modelled from the real modules
   (photos with a ruler, datasheets): pins, options as sold (a header you
   solder yourself, a cell in its holder).
-- **Fit checks**: collisions between parts and walls, "does it fit in this
-  shell", dimension lines, section views.
+- **Fit checks**: one button lists what goes wrong (collisions, the shell, the
+  cables, pins left out) and shows it; section view, measuring tape.
 - **Cables**: routed automatically inside the enclosure, with their real
   length, the Dupont cable to buy and the room in front of each plug.
-- **Wiring sheet**: an A4 blueprint lying on the desk. Click a pin, then the
-  pin it goes to; the cables, connectors and perfboard wires follow in 3D. It
+- **Blueprint**: an A4 page lying on the desk. Drop parts on it, click a pin,
+  then the pin it goes to; the cables, connectors and perfboard wires follow in 3D. It
   prints as a wiring diagram.
 - **Groups**: pick several parts and volumes (Shift+click, or a rectangle),
   move and turn them together, name them, and open a group alone on screen to
   work inside.
-- **Perfboard layout**: move the modules from hole to hole, swap straight
-  Dupont, right-angle headers or soldered wires, see the wiring underneath.
+- **Perfboard bench**: place modules, headers, resistors and capacitors from
+  hole to hole, draw the wires underneath or leave them automatic, turn the
+  board over to see what to solder.
 - **Enclosure scripts**: parametric volumes (extruded profiles, bosses,
-  rails, holes) written in a few lines of JavaScript.
+  rails, holes) written in a few lines of JavaScript, with their dimensions as
+  fields in the interface.
 - **Simulation**: the battery, the chargers, the switches, the sensors and a
   stand-in for your firmware run against a clock, to estimate the battery
   life and see the screen update.
@@ -60,14 +62,20 @@ menu first.
 
 ## Using it
 
+A build usually goes: gather the parts, connect them, lay out the perfboard,
+draw the enclosure, check, run. The overview on the right follows these steps
+and leads to each; the tabs at the top go to the **Blueprint**, the **Bench**
+and the **Perfboard**.
+
 - **Building** (the bench is off): drag parts on the mat (or off it, onto
   the desk), click one for its 3D handle (T move, R rotate, L its own axes)
   and its inspector on the right: its options, its simulation settings (the
   mug's drink, the USB cable…), turn and remove, the details folded under
-  *About*. The left panel lists the project's parts, its wiring (with what to
+  *About*. The left panel lists the project's parts, its cables (with what to
   buy and what fails) and its volumes; **Add a part** (or A) opens the
-  library: drag a part onto the mat. **Wiring** (or W) goes over to the wiring
-  sheet: click two pins to connect them, a line to remove it.
+  library: drag a part onto the mat. **Blueprint** (or W): click two pins to
+  connect them, a line to remove it. **Perfboard** (or B): drag the blocks, draw
+  the wires, F turns the board over. **Check** (or K) lists what goes wrong.
 - **Several things**: Shift+click, or Shift+drag around them; Ctrl+G makes
   them a group, a double-click opens it alone on screen, Esc goes back out.
   Ctrl+D duplicates, Delete removes.
@@ -113,7 +121,8 @@ ink.cables().filter((c) => !c.ok)
 | Sensors | AHT20 + BMP280 module |
 | Power | TP4056 USB-C charger, 18650 holder, 18650 cell |
 | Switches | KCD11 rocker switch, PBS-110 push button |
-| Prototyping | perfboard (any size, with its modules, headers, passives and nets) |
+| Prototyping | perfboard (any size) |
+| Components (on a perfboard) | pin header, solder pads, resistor, ceramic capacitor |
 | Reference | a mug, for scale |
 
 Missing a part? [CONTRIBUTING.md](CONTRIBUTING.md) walks through adding one.

@@ -8,5 +8,9 @@
   "switches/kcd11-rocker",
   "switches/pbs110-push-button",
   "prototyping/perfboard",
+  "components/pin-header",
+  "components/solder-pads",
+  "components/resistor",
+  "components/ceramic-capacitor",
   "reference/mug"
 ]

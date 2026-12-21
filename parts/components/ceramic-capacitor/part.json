@@ -1,0 +1,16 @@
+{
+  "id": "components/ceramic-capacitor",
+  "name": "Ceramic capacitor",
+  "category": "components",
+  "tags": ["capacitor", "ceramic", "decoupling", "through-hole", "100 nF"],
+  "description": "Ceramic disc capacitor, on 2 holes of the perfboard: decoupling a supply, filtering a measure.",
+  "mounts": "perfboard",
+  "item": {
+    "kind": "passives", "name": "The capacitor", "value": "100 nF", "size": [2, 1],
+    "parts": [{ "type": "ceramic-cap", "from": [0, 0], "to": [1, 0], "value": "100 nF" }],
+    "pins": { "A": [0, 0], "B": [1, 0] }, "silkscreen": { "text": "100 nF" }
+  },
+  "pins": {},
+  "license": "MIT",
+  "references": []
+}

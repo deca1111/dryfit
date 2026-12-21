@@ -86,6 +86,22 @@ export class Simulation {
     return I;
   }
   setFirmware(fw) {
+    // a stub counts on the parts it was written for: one that is missing stops
+    // the stub, not the page; it goes on when the part is back
+    const safe = (name, otherwise) => {
+      const fn = fw?.[name];
+      if (!fn) return;
+      fw[name] = (...args) => {
+        try { return fn.apply(fw, args); } catch (err) {
+          if (fw.stopped !== err.message) console.warn('firmware stub:', err.message);
+          fw.stopped = err.message;
+          return otherwise;
+        }
+      };
+    };
+    safe('nextEvent', Infinity);
+    for (const name of ['tick', 'update', 'power', 'press']) safe(name);
+    safe('readouts', [{ label: 'Firmware stub', text: 'stopped: a part it needs is missing' }]);
     this.firmware = fw;
     this.wasSupplied = false;
     this.checkSupply();

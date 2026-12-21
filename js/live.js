@@ -81,7 +81,8 @@ export function installLive(ctx) {
     const fresh = (v) => v && Date.now() - (v.at || 0) < 20000;
     // a changed project file first: the scene that comes with it may use its new parts
     const ps = JSON.stringify(st.project);
-    if (st.project && ps !== known.project) {
+    const old = data.client === client && known.project !== undefined && sent.project?.includes(ps); // our own, from before a newer one
+    if (st.project && ps !== known.project && !old) {
       known.project = ps;
       // a part that is back stands at its home position until the shared scene is
       // applied again: say nothing meanwhile, and take that scene even if it came first

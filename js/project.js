@@ -4,7 +4,8 @@
 // A variant (variants/<name>.json) is one arrangement of the project's parts:
 //   { format: 'dryfit-variant', version: 1, name, savedAt,
 //     board?: { cols, rows, mm?, standoff?: {len, side},   (the project's perfboard, if any)
-//               items: { <item>: { at: [col, row], mount?|conn? } } },
+//               items: { <item>: { at: [col, row], rot?, mount?|conn? } },
+//               runs?: [[end, end], …] },   (wires under the board drawn by hand)
 //     parts:  { <id>: { p: [x, y, z], r: [rx, ry, rz] (degrees), ...options } },
 //     shapes: [ { id, type, name, dims, p, r (degrees), wall?, profile?, color, opacity, ... } ],
 //     enclosure?: { script, args } }
@@ -31,6 +32,7 @@ export function patchBoard(board, patch = {}) {
   b.items ||= {};
   for (const k of ['cols', 'rows', 'mm']) if (patch[k] !== undefined) b[k] = clone(patch[k]);
   if (patch.mm === null) delete b.mm;
+  if (patch.runs !== undefined) { if (patch.runs?.length) b.runs = clone(patch.runs); else delete b.runs; }
   if (patch.standoff) b.standoff = { len: 6, side: 'under', ...(b.standoff || {}), ...patch.standoff };
   for (const [id, at] of Object.entries(patch.blocks || {})) b.items[id] = { ...(b.items[id] || {}), at: [...at] };
   for (const [key, [id, opt]] of Object.entries(LEGACY_OPTIONS)) {

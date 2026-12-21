@@ -257,7 +257,7 @@ export function installAgent(ctx) {
         total++;
         if (!inside(p)) { out++; outBox.expandByPoint(p); }
       }
-      res.push({ id: c.id, name: nameOf(c), fits: out === 0, outside: out ? `${Math.round((100 * out) / total)} % des coins` : '', ...(out ? { where: { min: v3(outBox.min), max: v3(outBox.max) } } : {}) });
+      res.push({ id: c.id, name: nameOf(c), fits: out === 0, outside: out ? `${Math.round((100 * out) / total)}% of its corners` : '', ...(out ? { where: { min: v3(outBox.min), max: v3(outBox.max) } } : {}) });
     }
     return res;
   }
@@ -385,7 +385,7 @@ export function installAgent(ctx) {
     let free = hit ? hit.distance : 60, what = hit ? nameOf(comps[hit.object.userData.compId] || {}) : '';
     if (inside) {
       const q = new THREE.Vector3();
-      for (let t = 0.5; t < free; t += 0.5) if (!inside(q.copy(end.p).addScaledVector(end.d, t))) { free = t; what = 'la coque'; break; }
+      for (let t = 0.5; t < free; t += 0.5) if (!inside(q.copy(end.p).addScaledVector(end.d, t))) { free = t; what = 'the enclosure wall'; break; }
     }
     return { free: r1(free), what };
   }
@@ -581,7 +581,7 @@ export function installAgent(ctx) {
       r.ok = problems.length === 0;
       if (problems.length) r.problems = problems;
       r.type = kind;
-      if (detail) Object.assign(r, { mm: len, name: g.name.split(' · ')[0], ends: g.wires.map((w) => [w.from, w.to]) });
+      if (detail) Object.assign(r, { mm: len, name: g.name.split(' · ')[0], ends: g.wires.map((w) => [w.from, w.to]), wire: ctx.wires.indexOf(g.wires[0]) });
       out.push(r);
     }
     if (show) {
@@ -599,23 +599,23 @@ export function installAgent(ctx) {
     return out;
   }
 
-  // the Wiring list of the Project tab, refreshed after each change
+  // the list of cables in the left panel, refreshed after each change
   let cableTimer = 0;
   function refreshCables() {
     clearTimeout(cableTimer);
-    cableTimer = setTimeout(() => {
+    cableTimer = setTimeout(() => ctx.realPose(() => {
       route();
       const el = $('cable-list');
       if (!el || !el.offsetParent) return;
       const esc = (t) => String(t).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
-      const list = cables();
-      el.innerHTML = list.map((c) => `<li class="${c.ok ? 'ok' : ''}"><b>${esc(c.cable)}</b> <span class="mono">${c.length}</span>
+      const list = cables({ detail: true });
+      el.innerHTML = list.map((c) => `<li class="${c.ok ? 'ok' : ''}" data-wire="${c.wire}" tabindex="0" role="button" title="Its kind, its colour"><b>${esc(c.cable)}</b> <span class="mono">${c.length}</span>
         <small>${esc(c.buy || c.cut)}</small>${(c.problems || []).map((p) => `<small class="bad">${esc(p)}</small>`).join('')}</li>`).join('')
-        || '<li class="ok">No cable between the parts.</li>';
+        || '<li class="ok none">No cable between the parts.</li>';
       const bad = list.filter((c) => !c.ok).length;
       const count = $('cable-count');
       if (count) count.innerHTML = list.length ? `${list.length}${bad ? `<b class="bad-n" title="${bad} with a problem">${bad}</b>` : ''}` : '';
-    }, 250);
+    }), 250);
   }
   $('cable-show')?.addEventListener('click', (e) => {
     const on = e.currentTarget.classList.toggle('on');
@@ -700,7 +700,7 @@ export function installAgent(ctx) {
   const cutMats = new Set();
   function applyCut() {
     if (!cut) return;
-    const objs = [...Object.values(comps).map((c) => c.group), ...ctx.wireMeshes(), marks];
+    const objs = [...Object.values(comps).map((c) => c.group), ...ctx.wireMeshes(), ...ctx.wires.flatMap((w) => (w.housings || []).filter(Boolean)), marks];
     for (const o of objs) o.traverse((m) => {
       if (!m.material || m.isCSS2DObject) return;
       for (const mt of [].concat(m.material)) {
@@ -730,10 +730,32 @@ export function installAgent(ctx) {
     ctx.live.publish({ banner: { text: text || '', ms, at: Date.now() } });
   }
 
+  // ---- what is on the perfboard ----
+  const ohmsOf = (item, value) => {
+    if (item.parts?.[0].type !== 'resistor') return String(value);
+    const o = ctx.PB.ohms(value);
+    if (!o) throw new Error(`${value} is not a resistance (try 4.7k, 10 kΩ, 1M)`);
+    return ctx.PB.ohmsText(o);
+  };
+  const netIndex = (x) => (typeof x === 'number' ? x : (ctx.getBoardDef().nets || []).findIndex((n) => n.name === x || n.net === x || n.pins.includes(x)));
+  function itemOf(id) {
+    const it = ctx.getBoardDef().items[id], r = ctx.boardReport();
+    return { id, kind: it.kind, ...(it.part ? { part: it.part } : {}), ...(it.value ? { value: it.value } : {}), ...ctx.getLayout().items[id],
+      size: r.items[id] ? [r.items[id].w, r.items[id].h] : null, holes: Object.fromEntries(Object.entries(ctx.board().holes).filter(([p]) => p.startsWith(`${id}.`)).map(([p, h]) => [p.slice(id.length + 1), h])), warnings: r.warnings };
+  }
+
   const ink = {
     state, describe: (id) => (ctx.isGroup(id) ? describeGroup(id) : describe(root(id))), set, move, turn, drop,
-    shape, remove, clearShapes, collisions, fits, measure, cables, refreshCables, board, block, route, markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
-    clearMarks: () => clearMarks(), view, clean, say, showBanner, setMarks, section,
+    shape, remove, clearShapes, measure, refreshCables,
+    // of the build as it is, also while the board lies on its bench
+    collisions: (o) => ctx.realPose(() => collisions(o)), fits: (id, o) => ctx.realPose(() => fits(id, o)), cables: (o) => ctx.realPose(() => cables(o)), board, block, route, markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
+    clearMarks: (kind) => clearMarks(kind), view,
+    // the volume that counts as the enclosure (its id), or null
+    enclosure: () => enclosure()?.id ?? null,
+    // everything that would go wrong for real: collisions, what sticks out of the
+    // enclosure, the perfboard, the cables, the connections. Empty when all is well
+    check: () => ctx.problems(),
+    markZone: ({ min, max }, text) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), 0xff3b30, text, 'check'), clean, say, showBanner, setMarks, section,
     // one thing, several, a group, or nothing: select('tp'), select(['tp', 'shape1']), select(null)
     select(ids) { ctx.select(ids ? units(ids) : null); return ctx.getPicked(); },
     // groups: named sets of parts, volumes and other groups, saved with the variant
@@ -796,30 +818,96 @@ export function installAgent(ctx) {
     library: (id) => (id ? ctx.lib.meta(id) : ctx.lib.ids),
     // add a library part to the project (saved in dryfit.json):
     // add('sensor2', 'sensors/aht20-bmp280', { p: [60, 0, 40], r: [0, 90, 0], label: 'Outside sensor' })
-    async add(id, part, { p = [0, 0, 0], r = [0, 0, 0], label, params } = {}) {
-      if (ctx.taken(id)) throw new Error(`${id} already exists`);
+    // a component goes on the perfboard (added when there is none), and so does a
+    // module given holes: add('r1', 'components/resistor', { at: [4, 2], rot: 1, value: '4.7k' }),
+    // add('imu', 'sensors/…', { at: [12, 3] }); at: [column, row], rot: quarter turns
+    async add(id, part, { p, r = [0, 0, 0], label, params, at, rot, value, pins, page } = {}) {
+      if (ctx.taken(id) || ctx.getBoardDef()?.items?.[id]) throw new Error(`${id} already exists`);
       if (!/^[A-Za-z][\w-]*$/.test(id)) throw new Error('an id is a letter followed by letters, digits, - or _');
       if (!ctx.lib.meta(part)) throw new Error(`unknown part ${part} (see ink.library())`);
-      if (ctx.lib.meta(part).category === 'prototyping') throw new Error('a perfboard is set up in dryfit.json by hand');
+      const m = ctx.lib.meta(part);
+      if (m.category === 'prototyping') { await ctx.addBoard(p, id); return board(); }
+      if (m.mounts === 'perfboard' || at) {
+        if (!m.mounts && !m.footprint) throw new Error(`${part} has no pins that fit the holes of a perfboard`);
+        const item = m.mounts ? ctx.PB.itemFrom(m.item, { pins, value: value === undefined ? undefined : ohmsOf(m.item, value) })
+          : { kind: 'module', part, name: `The ${label || m.name}`, label: label || m.name, labelY: 12 };
+        if (m.mounts && label) item.label = label;
+        await ctx.addItem(id, item, { at, rot, page });
+        return itemOf(id);
+      }
+      p ||= [0, 0, 0];
       await ctx.editProject((pr) => {
         pr.parts[id] = { part, ...(label ? { label } : {}), ...(params ? { params } : {}), home: { p, r } };
+        ctx.pagePlace(pr, id, page);
       }, () => {
         set(id, { p, r }); // the home keeps only a turn about y: place it exactly
         ctx.joinOpen(id); // the group that is open on screen, if there is one
       });
       return describe(root(id));
     },
-    // remove a part and the wires that end on it
+    // remove a part, or something on the perfboard, with its connections; the
+    // perfboard itself goes with everything on it
     async removePart(id) {
-      if (id === ctx.boardId) throw new Error('the perfboard is set up in dryfit.json by hand');
-      if (!ctx.getProject().parts[id]) throw new Error(`no part ${id} in the project`);
-      await ctx.editProject((pr) => {
-        ctx.disconnectPart(pr, id);
-        delete pr.parts[id];
-      });
+      const pr0 = ctx.getProject(), item = id.replace(/^@/, '');
+      const onBoard = !!ctx.getBoardDef()?.items?.[item] && (id[0] === '@' || !pr0.parts[id]);
+      if (!onBoard && !pr0.parts[id]) throw new Error(`no part ${id} in the project`);
+      await ctx.editProject((pr) => (onBoard ? ctx.removeItem(pr, item) : ctx.removeFrom(pr, id)));
       return Object.keys(ctx.getProject().parts);
     },
-    // connect two pins: connect('screen.BUSY', 'esp.GPIO10'). The cable, the
+    // something on the perfboard: item('r1') reads it, item('r1', { at: [3, 2], rot: 1,
+    // value: '4.7k' }) changes it (also label, mount, conn, and pins: [names] of a header)
+    async item(id, { value, pins, label, ...place } = {}) {
+      needBoard();
+      if (!ctx.getBoardDef().items[id]) throw new Error(`unknown board item: ${id} (${Object.keys(ctx.getBoardDef().items).join(', ')})`);
+      const bad = Object.keys(place).filter((k) => !['at', 'rot', 'mount', 'conn'].includes(k));
+      if (bad.length) throw new Error(`an item has no ${bad.join(', ')} (at, rot, mount, conn, value, pins, label)`);
+      if (value !== undefined || pins || label !== undefined) await ctx.editItem(id, { value, pins, label });
+      if (Object.keys(place).length) ctx.changeLayout((l) => {
+        const next = { ...l.items[id], ...place, ...(place.rot !== undefined ? { rot: ((place.rot % 4) + 4) % 4 } : {}) };
+        if (!next.rot) delete next.rot;
+        l.items[id] = next;
+      });
+      return itemOf(id);
+    },
+    // a loose module goes in the holes of the perfboard, or back on the mat; its
+    // connections stay
+    async mount(id, at = null) { await ctx.putOnBoard(id, at); return itemOf(id); },
+    async unmount(id) { await ctx.takeOffBoard(id); return describe(root(id)); },
+    // connect several pins together under one name: net('3.3 V', ['esp.3V3', 'r1.A', '@header1.2'])
+    async net(name, pins) {
+      for (const k of pins.slice(1)) {
+        try { await ctx.connectPins(pins[0], k); } catch (err) { if (!/already connected/.test(err.message)) throw err; }
+      }
+      const i = ctx.boardId ? netIndex(pins.map((k) => k.replace(/^@/, '')).find((k) => netIndex(k) >= 0) ?? '') : -1;
+      if (i >= 0) await ctx.editProject((pr) => { pr.parts[ctx.boardId].nets[i].name = name; });
+      return i >= 0 ? { name, underBoard: [...ctx.getBoardDef().nets[i].pins] } : { name, pins };
+    },
+    // the wires under the board. runs() lists them; runs('Ground', [['esp.GND', [6, 4]], [[6, 4], 'r2.B']])
+    // draws those of one connection by hand (an end is a pin or a hole); runs('Ground', null): automatic again
+    runs(net, pairs) {
+      needBoard();
+      if (net !== undefined) {
+        const i = netIndex(net), nets = ctx.getBoardDef().nets || [], H = ctx.board().holes;
+        if (i < 0) throw new Error(`no connection ${net} under the board (${nets.map((n) => n.name).join(', ') || 'none'})`);
+        for (const end of (pairs || []).flat(1)) if (typeof end === 'string' && !nets[i].pins.includes(end)) throw new Error(`${end} is not a pin of ${nets[i].name} (${nets[i].pins.join(', ')})`);
+        ctx.changeLayout((l) => {
+          const runs = ctx.PB.tidyRuns([...ctx.PB.forgetRuns(l, H, nets, i), ...(pairs || [])], H);
+          if (runs.length) l.runs = runs; else delete l.runs;
+        });
+      }
+      const names = ctx.getBoardDef().nets || [], u = ctx.board().under;
+      return { wires: u.wires.map((w) => ({ net: names[w.net]?.name ?? null, from: w.a, to: w.b, byHand: w.hand })), warnings: u.issues.map((x) => x.text) };
+    },
+    // a cable: its kind (every wire between the same two parts) and its colour, by
+    // index in project().wires or by id
+    async cable(which, { kind, color } = {}) {
+      const i = typeof which === 'number' ? which : ctx.getProject().wires.findIndex((w) => w.id === which);
+      if (!ctx.getProject().wires[i]) throw new Error(`no wire ${which} (see ink.project().wires)`);
+      await ctx.wireKind(i, { kind, color });
+      return structuredClone(ctx.getProject().wires[i]);
+    },
+    // connect two pins: connect('screen.BUSY', 'esp.GPIO10'), or '@header1.2' for a pin
+    // of a header or a pad. The cable, the
     // connector on the perfboard and the wire under it follow. disconnect takes
     // one pin out of what it is tied to; connections() lists them all.
     connect: (a, b) => ctx.connectPins(a, b).then((r) => r.text),
@@ -832,7 +920,7 @@ export function installAgent(ctx) {
         free: Object.fromEntries(nl.blocks.map((b) => [b.id, b.pins.filter((p) => (nl.nodeOf.get(p.key)?.pins.length || 0) < 2).map((p) => p.pin)]).filter(([, l]) => l.length)),
       };
     },
-    // the wiring sheet: sheet() opens it, sheet(false) closes it, sheet('svg')
+    // the blueprint: sheet() opens it, sheet(false) closes it, sheet('svg')
     // or sheet('svg', 'paper') returns the drawing
     sheet: (what = true, theme) => ctx.sheet(what, theme),
     // add a wire between two anchors: wire(['board', 'sensor.SDA'], ['sensor2', 'SDA'], { kind: 'dupont', color: '#2f80ed' })
@@ -867,11 +955,17 @@ export function installAgent(ctx) {
         type: box | rbox | cylinder | extrude (profile = outline [[z,y],…] extruded along x)
         wall: wall thickness in mm (shows the usable inside of the shell)
   remove(id) · clearShapes()
+  check()                         everything that would go wrong: collisions, enclosure, perfboard, cables, connections
   collisions({margin, shapes})    parts that go into each other (red zones)
   fits(shapeId, {wall})           does each part fit in the volume (wall: the volume's own)?
   cables({show})                  length of each cable, Dupont to buy, room in front of the plugs, path
   board({cols, rows, mm, standoff:{len, side:'under'|'over'}, items:{esp:{at:[c,r], mount}, screen:{conn}, …}})
-  block(id, [col, row])           move an item on the board (its id in dryfit.json)
+  item(id, {at:[c,r], rot, mount, conn, value, pins, label})   read or change something on the board (rot: quarter turns)
+  add('r1', 'components/resistor', {at:[c,r], rot, value:'4.7k'})   put something in its holes (also modules, with at)
+  mount(id, [c,r]) · unmount(id)  a loose module onto the board, and back; its connections stay
+  net('3.3 V', ['esp.3V3', 'r1.A', '@header1.2'])   pins tied together · runs() · runs('Ground', [[pin|hole, pin|hole],…]|null)
+                                  the wires under the board: list them, draw them by hand, or automatic again
+  cable(i, {kind:'dupont'|'ribbon'|'solder', color})   change a cable (index in project().wires)
   section('x'|'y'|'z', mm, {keep:'-'|'+'})   section view · section(null) to stop
   measure([x,y,z],[x,y,z], {label}) · markBox(min, max, text) · clearMarks()
   view('iso'|'iso2'|'front'|'back'|'left'|'right'|'top'|[x,y,z], {ids})
@@ -881,7 +975,7 @@ export function installAgent(ctx) {
   sim() · sim('tp', {usb: true}) · sim({step: 3600})   the simulation: read it, act on a part, run it
   add(id, part, {p, r, label}) · removePart(id)    add / remove a part (saved in dryfit.json)
   connect('screen.BUSY', 'esp.GPIO10') · disconnect('screen.BUSY') · connections()   connections, pin to pin:
-       the cable, the board's connector and the wire under it follow · sheet(true|false|'svg')  the wiring sheet
+       the cable, the board's connector and the wire under it follow · sheet(true|false|'svg')  the blueprint
   wire(from, to, {kind, color, label}) · unwire(index|id) · unwire(partA, partB)   cables, ends as [part, anchor]
   run('enclosures/desk.js', {D: 42})   run a script of the project (or of the app)
   save('Name')                    save the scene as a variant of the project`;

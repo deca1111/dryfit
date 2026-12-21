@@ -9,6 +9,7 @@
 //   await store.listVariants()            variants/index.json ([] when missing)
 //   await store.readVariant(file) · await store.writeVariant(cfg) → file name
 //   await store.readText('enclosures/compact-cube.js')   null when missing
+//   await store.listScripts()             the .js files of enclosures/
 //   await store.recent() → [{path, name}]
 //   await openProject(path) · createProject(path, name) · saveProjectAs(project, to, name) → {path, name}
 //   await writeVariantIn(project, cfg)    a variant into another project (save as)
@@ -74,6 +75,7 @@ export async function openStorage(requested) {
       const r = await fetch(`${file(rel)}&optional=1`, { cache: 'no-store' });
       return r.ok && r.status !== 204 ? r.text() : null;
     },
+    listScripts: () => get(`api/scripts?project=${encodeURIComponent(path)}`),
     recent: async () => (await get('api/session')).recent,
   };
 }
@@ -94,6 +96,7 @@ function staticStorage(requested) {
       const r = await fetch(`${dir}${rel}`, { cache: 'no-store' });
       return r.ok ? r.text() : null;
     },
+    listScripts: async () => [],
     recent: async () => [],
   };
 }

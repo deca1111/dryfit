@@ -2,7 +2,9 @@
 //
 // build({ layout, items, nets, netColors }, lib)
 //   layout   size and placement (a variant's "board"): { cols, rows, mm?: [w, d],
-//            standoff?: {len, side}, items: { itemId: { at: [col, row], mount?, conn? } } }
+//            standoff?: {len, side}, items: { itemId: { at: [col, row], rot?, mount?, conn? } },
+//            runs?: [[end, end], …] }; rot: quarter turns, clockwise from above;
+//            runs: the wires drawn by hand underneath (see layout.js)
 //   items    what can be mounted, by id (see ITEM KINDS below); an item that has
 //            no position in the layout is not mounted
 //   nets     what is tied together under the board:
@@ -17,13 +19,15 @@
 //             silkscreen: { text, width, size } }
 //             layout option conn: 'dupont' (straight, default), 'angle' (right-angle) or 'solder'
 //   passives  through-hole resistors and capacitors: { kind, name, size: [w, h],
-//             parts: [{ type: 'resistor'|'ceramic-cap', from: [i, j], to: [i, j], bands? }],
+//             parts: [{ type: 'resistor'|'ceramic-cap', from: [i, j], to: [i, j], value?, bands? }],
 //             pins: { name: [i, j] }, silkscreen: { text, size } }
 //   pads      solder pads for wires: { kind, name, pins: { name: [i, j] }, silkscreen: { name: text } }
 // Items may also carry label / labelY (the tag shown in the scene); the board ignores them.
 //
 // Wire anchors are named '<itemId>.<pin>' (e.g. 'screen.BUSY', 'power.VIN').
 import { THREE, MAT, PITCH, std, mesh, box, cyl, anchor, solderBlob, textPlane } from '../../common.js';
+import { describeItems, pinHoles, turned, wiresUnder, bandsOf } from './layout.js';
+export * from './layout.js';
 
 export const BOARD_T = 1.6;
 export const BOARD_LIFT = 6;
@@ -43,43 +47,6 @@ export function holeAt(l, x, z) {
 }
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
-// ---------------------------------------------------------------- items
-// Size in holes and every named pin → hole offset, for each item.
-export function describeItems(items, lib) {
-  const out = {};
-  for (const [id, it] of Object.entries(items)) {
-    let size, pins = {};
-    if (it.kind === 'module') {
-      const fp = lib.meta(it.part).footprint;
-      if (!fp) throw new Error(`perfboard: part ${it.part} has no footprint in its part.json`);
-      size = fp.size;
-      for (const row of fp.rows) row.pins.forEach((p, k) => {
-        pins[p] = row.dir === 'z' ? [row.at[0], row.at[1] + k] : [row.at[0] + k, row.at[1]];
-      });
-    } else if (it.kind === 'header') {
-      const n = it.pins.length;
-      size = it.dir === 'z' ? [1, n] : [n, 1];
-      it.pins.forEach((p, k) => { pins[p] = it.dir === 'z' ? [0, k] : [k, 0]; });
-    } else if (it.kind === 'passives' || it.kind === 'pads') {
-      pins = { ...it.pins };
-      const offs = Object.values(pins);
-      size = it.size || [Math.max(...offs.map((o) => o[0])) + 1, Math.max(...offs.map((o) => o[1])) + 1];
-    } else throw new Error(`perfboard: item ${id} has an unknown kind: ${it.kind}`);
-    out[id] = { ...it, w: size[0], h: size[1], pinOffsets: pins };
-  }
-  return out;
-}
-
-// Every named pin on the board → its hole [i, j].
-function pinHoles(l, info) {
-  const H = {};
-  for (const [id, it] of Object.entries(info)) {
-    const at = l.items?.[id]?.at;
-    if (!at) continue;
-    for (const [p, [di, dj]] of Object.entries(it.pinOffsets)) H[`${id}.${p}`] = [at[0] + di, at[1] + dj];
-  }
-  return H;
-}
 const pinLabel = (key) => { const k = key.indexOf('.'); return `${key.slice(k + 1)} (${key.slice(0, k)})`; };
 
 // Items that stick out of the board or overlap, and right-angle headers away from an edge.
@@ -170,16 +137,18 @@ function moduleItem(id, it, at, l, G, T, lib) {
   const fp = lib.meta(it.part).footprint;
   const socket = (l.items[id]?.mount || 'socket') === 'socket';
   for (const row of fp.rows) {
-    const n = row.pins.length;
-    const along = (row.dir === 'z' ? row.at[1] : row.at[0]) + (n - 1) / 2;
-    const cx = G.x(at[0] + (row.dir === 'z' ? row.at[0] : along));
-    const cz = G.z(at[1] + (row.dir === 'z' ? along : row.at[1]));
-    const [w, d] = row.dir === 'z' ? [PITCH, n * PITCH] : [n * PITCH, PITCH];
-    g.add(socket ? femaleHeader(n, cx, T, cz, row.dir || 'x') : box(w, 2.5, d, MAT.plastic, cx, T + 1.25, cz));
+    const n = row.pins.length, ends = [it.pinOffsets[row.pins[0]], it.pinOffsets[row.pins[n - 1]]];
+    const cx = G.x(at[0] + (ends[0][0] + ends[1][0]) / 2), cz = G.z(at[1] + (ends[0][1] + ends[1][1]) / 2);
+    const axis = (row.dir === 'z') !== (it.rot % 2 === 1) ? 'z' : 'x';
+    const [w, d] = axis === 'z' ? [PITCH, n * PITCH] : [n * PITCH, PITCH];
+    g.add(socket ? femaleHeader(n, cx, T, cz, axis) : box(w, 2.5, d, MAT.plastic, cx, T + 1.25, cz));
   }
   const built = lib.build(it.part);
-  const off = fp.body.offsetMm || [0, 0];
-  built.group.position.set(G.x(at[0] + fp.body.at[0]) + off[0], T + (socket ? 8.5 : 2.5), G.z(at[1] + fp.body.at[1]) + off[1]);
+  let off = fp.body.offsetMm || [0, 0];
+  for (let k = 0; k < it.rot; k++) off = [-off[1], off[0]];
+  const body = turned(fp.body.at, ...it.size, it.rot);
+  built.group.position.set(G.x(at[0] + body[0]) + off[0], T + (socket ? 8.5 : 2.5), G.z(at[1] + body[1]) + off[1]);
+  if (it.rot) built.group.rotation.y = -it.rot * Math.PI / 2;
   g.add(built.group);
   return { group: g, built };
 }
@@ -188,7 +157,7 @@ function moduleItem(id, it, at, l, G, T, lib) {
 function header(id, it, origin, l, G, T, anchors) {
   const g = new THREE.Group();
   const n = it.pins.length, axis = it.dir || 'x', type = l.items[id]?.conn || 'dupont';
-  const holes = it.pins.map((_, k) => (axis === 'x' ? [origin[0] + k, origin[1]] : [origin[0], origin[1] + k]));
+  const holes = it.pins.map((p) => [origin[0] + it.pinOffsets[p][0], origin[1] + it.pinOffsets[p][1]]);
   const cx = G.x(axis === 'x' ? origin[0] + (n - 1) / 2 : origin[0]);
   const cz = G.z(axis === 'x' ? origin[1] : origin[1] + (n - 1) / 2);
   const along = axis === 'x' ? [n * PITCH, PITCH] : [PITCH, n * PITCH];
@@ -222,10 +191,19 @@ function header(id, it, origin, l, G, T, anchors) {
 }
 
 const BANDS_1M = [0x6b3a1e, 0x111111, 0x1e8f3a, 0xc9a24a]; // brown, black, green, gold
-function resistor(G, i1, i2, j, T, bands = BANDS_1M) {
+// a component on two holes, whichever way they lie: drawn along x, then turned
+function between(G, a, b, draw) {
+  const pa = [G.x(a[0]), G.z(a[1])], pb = [G.x(b[0]), G.z(b[1])];
+  const g = draw(Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / 2);
+  g.position.set((pa[0] + pb[0]) / 2, 0, (pa[1] + pb[1]) / 2);
+  g.rotation.y = -Math.atan2(pb[1] - pa[1], pb[0] - pa[0]);
+  return g;
+}
+export function resistor(half, T, bands) {
   const g = new THREE.Group();
-  const x1 = G.x(i1), x2 = G.x(i2), z = G.z(j);
-  const cx = (x1 + x2) / 2, y = T + 1.6;
+  const x1 = -half, x2 = half, z = 0;
+  const cx = 0, y = T + 1.6;
+  bands ||= BANDS_1M;
   const body = cyl(1.1, 6.2, MAT.resistor, cx, y, z, 20);
   body.rotation.z = Math.PI / 2;
   g.add(body);
@@ -244,83 +222,70 @@ function resistor(G, i1, i2, j, T, bands = BANDS_1M) {
   return g;
 }
 
-function ceramicCap(G, i1, i2, j, T) {
+export function ceramicCap(half, T) {
   const g = new THREE.Group();
-  const x1 = G.x(i1), x2 = G.x(i2), z = G.z(j);
-  const disc = cyl(2.3, 1.3, MAT.capDisc, (x1 + x2) / 2, T + 4.8, z, 24);
+  const x1 = -half, x2 = half, z = 0;
+  const disc = cyl(2.3, 1.3, MAT.capDisc, 0, T + 4.8, z, 24);
   disc.rotation.x = Math.PI / 2;
   g.add(disc);
   for (const x of [x1, x2]) g.add(cyl(0.25, 3, MAT.tin, x, T + 1.5, z, 8));
   return g;
 }
 
-// Under-board wiring, computed from the nets: each net is chained from
-// pin to nearest pin. Short straight runs that cross no other pin use bare
-// tinned wire, the rest insulated jumpers in the net colour.
+// The wires under the board (layout.js says which): short straight ones that
+// cross no other pin are bare tinned wire, the rest insulated jumpers in the net
+// colour.
 function buildUnderside(l, G, H, nets, netColors) {
   const g = new THREE.Group();
   const owner = new Map();
-  const live = nets.map((n) => ({ ...n, pins: n.pins.filter((p) => H[p]) }));
-  live.forEach((n, idx) => n.pins.forEach((p) => owner.set(H[p].join(','), n.net + idx)));
+  nets.forEach((n, idx) => n.pins.forEach((p) => { if (H[p]) owner.set(H[p].join(','), idx); }));
   const tin = std(0xc9cdd1, { metalness: 0.9, roughness: 0.3 });
   const mats = [tin];
   const netMat = {};
   for (const [k, c] of Object.entries(netColors)) { netMat[k] = std(c, { roughness: 0.45 }); mats.push(netMat[k]); }
   let length = 0, idx = 0;
   const used = new Set();
+  const { wires, hand, issues } = wiresUnder(l, H, nets);
 
-  live.forEach((n, ni) => {
-    if (!n.pins.length) return;
-    const left = [...n.pins];
-    const chain = [left.shift()];
-    while (left.length) {
-      const last = H[chain[chain.length - 1]];
-      let best = 0, bd = Infinity;
-      left.forEach((p, k) => {
-        const d = Math.abs(H[p][0] - last[0]) + Math.abs(H[p][1] - last[1]);
-        if (d < bd) { bd = d; best = k; }
-      });
-      chain.push(left.splice(best, 1)[0]);
-    }
-    for (let k = 1; k < chain.length; k++) {
-      const pa = chain[k - 1], pb = chain[k];
-      const ha = H[pa], hb = H[pb];
-      if (ha[0] === hb[0] && ha[1] === hb[1]) continue;
-      used.add(ha.join(',')).add(hb.join(','));
-      const a = new THREE.Vector3(G.x(ha[0]), 0, G.z(ha[1]));
-      const b = new THREE.Vector3(G.x(hb[0]), 0, G.z(hb[1]));
-      const straight = ha[0] === hb[0] || ha[1] === hb[1];
-      const span = Math.abs(ha[0] - hb[0]) + Math.abs(ha[1] - hb[1]);
-      let clear = straight && span <= 4;
-      if (clear) {
-        const si = Math.sign(hb[0] - ha[0]), sj = Math.sign(hb[1] - ha[1]);
-        for (let s = 1; s < span; s++) {
-          const o = owner.get(`${ha[0] + si * s},${ha[1] + sj * s}`);
-          if (o && o !== n.net + ni) clear = false;
-        }
+  for (const wire of wires) {
+    const { ha, hb } = wire, n = nets[wire.net];
+    if (ha[0] === hb[0] && ha[1] === hb[1]) continue;
+    used.add(ha.join(',')).add(hb.join(','));
+    const a = new THREE.Vector3(G.x(ha[0]), 0, G.z(ha[1]));
+    const b = new THREE.Vector3(G.x(hb[0]), 0, G.z(hb[1]));
+    const straight = ha[0] === hb[0] || ha[1] === hb[1];
+    const span = Math.abs(ha[0] - hb[0]) + Math.abs(ha[1] - hb[1]);
+    let clear = straight && span <= 4;
+    if (clear) {
+      const si = Math.sign(hb[0] - ha[0]), sj = Math.sign(hb[1] - ha[1]);
+      for (let s = 1; s < span; s++) {
+        const o = owner.get(`${ha[0] + si * s},${ha[1] + sj * s}`);
+        if (o !== undefined && o !== wire.net) clear = false;
       }
-      let m;
-      if (clear) {
-        a.y = b.y = -0.45;
-        m = mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 2, 0.3, 8, false), tin);
-        length += a.distanceTo(b);
-      } else {
-        const depth = -1.6 - (idx++ % 4) * 0.55;
-        const pts = [
-          a.clone().setY(0), a.clone().setY(-1.0), a.clone().lerp(b, 0.2).setY(depth * 0.9),
-          a.clone().lerp(b, 0.5).setY(depth), a.clone().lerp(b, 0.8).setY(depth * 0.9),
-          b.clone().setY(-1.0), b.clone().setY(0),
-        ];
-        const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-        m = mesh(new THREE.TubeGeometry(curve, 48, 0.42, 8, false), netMat[n.net] || tin);
-        length += curve.getLength();
-      }
-      m.userData.underside = `${n.name}: ${pinLabel(pa)} ↔ ${pinLabel(pb)}`;
-      m.userData.net = n.net;
-      m.userData.bare = clear;
-      g.add(m);
     }
-  });
+    let m;
+    if (clear) {
+      a.y = b.y = -0.45;
+      m = mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 2, 0.3, 8, false), tin);
+      length += a.distanceTo(b);
+    } else {
+      const depth = -1.6 - (idx++ % 4) * 0.55;
+      const pts = [
+        a.clone().setY(0), a.clone().setY(-1.0), a.clone().lerp(b, 0.2).setY(depth * 0.9),
+        a.clone().lerp(b, 0.5).setY(depth), a.clone().lerp(b, 0.8).setY(depth * 0.9),
+        b.clone().setY(-1.0), b.clone().setY(0),
+      ];
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      m = mesh(new THREE.TubeGeometry(curve, 48, 0.42, 8, false), netMat[n?.net] || tin);
+      length += curve.getLength();
+    }
+    const label = (end) => (Array.isArray(end) ? 'a bare hole' : pinLabel(end));
+    m.userData.underside = `${n?.name || 'Wire'}: ${label(wire.a)} ↔ ${label(wire.b)}`;
+    m.userData.net = n?.net;
+    m.userData.bare = clear;
+    m.userData.run = wire;
+    g.add(m);
+  }
   for (const h of used) {
     const [i, j] = h.split(',').map(Number);
     g.add(solderBlob(G.x(i), -0.05, G.z(j), true, tin));
@@ -329,7 +294,7 @@ function buildUnderside(l, G, H, nets, netColors) {
     mats.forEach((m) => { m.depthTest = !on; m.needsUpdate = true; });
     g.traverse((o) => { if (o.isMesh) o.renderOrder = on ? 10 : 0; });
   };
-  return { group: g, length, setXray };
+  return { group: g, length, setXray, wires, hand, issues };
 }
 
 // ---------------------------------------------------------------- the board
@@ -339,7 +304,7 @@ export function build({ layout: l, items = {}, nets = [], netColors = {} } = {},
   const T = BOARD_T;
   const { w, d } = boardSize(l);
   const G = grid(l);
-  const info = describeItems(items, lib);
+  const info = describeItems(items, lib, l);
   const tex = boardTexture(l, w, d, G);
   const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 });
   const bottom = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
@@ -392,16 +357,17 @@ export function build({ layout: l, items = {}, nets = [], netColors = {} } = {},
       }
     } else if (it.kind === 'passives') {
       for (const p of it.parts) {
-        if (p.type === 'resistor') bg.add(resistor(G, i + p.from[0], i + p.to[0], j + p.from[1], T, p.bands));
-        else if (p.type === 'ceramic-cap') bg.add(ceramicCap(G, i + p.from[0], i + p.to[0], j + p.from[1], T));
+        const [a, b] = [p.from, p.to].map((h) => { const o = turned(h, ...it.size, it.rot); return [i + o[0], j + o[1]]; });
+        if (p.type === 'resistor') bg.add(between(G, a, b, (half) => resistor(half, T, p.bands || (p.value && bandsOf(p.value)))));
+        else if (p.type === 'ceramic-cap') bg.add(between(G, a, b, (half) => ceramicCap(half, T)));
       }
-      if (it.silkscreen) lab(it.silkscreen.text, i + (it.w - 1) / 2, j + it.h + 0.3, it.w, it.silkscreen.size ?? 1.2);
+      if (it.silkscreen) lab(it.silkscreen.text, i + (it.w - 1) / 2, j + it.h + 0.3, Math.max(it.w, 3), it.silkscreen.size ?? 1.2);
     } else if (it.kind === 'pads') {
       const ci = i + 2.2 < l.cols - 1 ? i + 2 : i - 2; // labels beside the pads
-      for (const [pin, [di, dj]] of Object.entries(it.pins)) {
+      for (const [pin, [di, dj]] of Object.entries(it.pinOffsets)) {
         bg.add(solderBlob(G.x(i + di), T, G.z(j + dj)));
         anchors[`${id}.${pin}`] = anchor(G.x(i + di), T + 0.8, G.z(j + dj), 0, 1, 0);
-        if (it.silkscreen?.[pin]) lab(it.silkscreen[pin], ci, j + dj, 3.2, 1.2);
+        if (it.silkscreen?.[pin]) { if (it.w > it.h) lab(it.silkscreen[pin], i + di, j - 0.95, 2, 1.1); else lab(it.silkscreen[pin], ci, j + dj, 3.2, 1.2); }
       }
     }
   }
@@ -418,7 +384,9 @@ export function build({ layout: l, items = {}, nets = [], netColors = {} } = {},
     g.add(o);
   }
 
-  const under = buildUnderside(l, G, pinHoles(l, info), nets, netColors);
+  const holes = pinHoles(l, info);
+  const under = buildUnderside(l, G, holes, nets, netColors);
+  report.warnings.push(...under.issues.map((x) => x.text));
   g.add(under.group);
 
   for (const [id, bg] of Object.entries(blocks)) bg.traverse((o) => { if (o.isMesh) o.userData.blockId = id; });
@@ -430,7 +398,9 @@ export function build({ layout: l, items = {}, nets = [], netColors = {} } = {},
   };
   const itemInfo = Object.fromEntries(Object.entries(info).map(([id, it]) => [id, { name: it.name, kind: it.kind, w: it.w, h: it.h }]));
   return {
-    group: g, anchors, modules, blocks, xray: under.group, setXray,
+    group: g, anchors, modules, blocks, xray: under.group, setXray, holes, under,
+    // the centre of a hole, on the component side, in the board's own space
+    holePoint: (i, j) => new THREE.Vector3(G.x(i), T, G.z(j)),
     report: { ...report, wireLen: under.length, w, d, items: itemInfo },
   };
 }

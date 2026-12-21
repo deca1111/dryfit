@@ -1,0 +1,12 @@
+{
+  "id": "components/pin-header",
+  "name": "Pin header",
+  "category": "components",
+  "tags": ["header", "2.54 mm", "dupont", "connector", "male"],
+  "description": "A row of 2.54 mm male pins, cut to length, for a cable that leaves the perfboard: straight, right-angled, or the wires soldered in its holes.",
+  "mounts": "perfboard",
+  "item": { "kind": "header", "name": "The pin header", "pins": ["1", "2", "3", "4"], "dir": "x" },
+  "pins": {},
+  "license": "MIT",
+  "references": []
+}

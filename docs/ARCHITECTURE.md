@@ -64,7 +64,7 @@ Inside a project, the **workspace**:
  ┌ Parts ──────── 8 ┐ ┌ Parts library ┐                         ┌ Inspector ─────────┐
  │  Perfboard        │ │ (drawer, open │                         │ the selection: its │
  │    ESP32-C3 …     │ │  with A)      │       3D scene          │ options, its       │
- ├ Wiring ────── 9 ● ┤ │ parts at      │      (the desk)         │ simulation, About ›│
+ ├ Cables ────── 9 ● ┤ │ parts at      │      (the desk)         │ simulation, About ›│
  ├ Volumes ──── 21  ─┤ │ 1 cm = 20 px  │                         └────────────────────┘
  │ [Add a part]   A  │ └───────────────┘  ↶ ↷ 3D Top … Objects   ┌ Log ─────────── ⌄ ┐
  └───────────────────┘                                           └────────────────────┘
@@ -78,6 +78,7 @@ toggle that is on stays down with its LED lit.
   variants menu (the project's variants, browser backups, .json files) and
   Save; in the middle of the screen the power of the bench (Run / Stop, its
   LCD clock, pause, speed), always the same size, so Stop is where Run was;
+  beside it the three places of a build: Blueprint, Bench, Perfboard;
   the live sync and help (also the `?` key).
 - **Opening a project** shows the scene of the last visit, under the name of
   the variant it comes from (an amber dot: changes that are not saved). The
@@ -86,18 +87,19 @@ toggle that is on stays down with its LED lit.
   variant; an unnamed scene is kept in the browser backups first.
 - **Building** (the default, the bench is off): a click selects, with the
   3D handle; the perfboard blocks, volumes. The left panel is the project:
-  the parts tree (board items under the board), the wiring (what to buy, what
+  the parts tree (board items under the board), the cables (what to buy, what
   fails) and the volumes. **Add a part** (or `A`) opens the parts library, a
   drawer of cutting mat at the scale of the thumbnails: drag a part onto the
-  mat. The wiring sheet (`W`) lies on the desk behind the mat: the connections
-  are drawn, made and removed there (`docs/CONSTRUCTION.md`).
+  mat. The blueprint (`W`) lies on the desk behind the mat: the connections
+  are drawn, made and removed there. The perfboard has a bench of its own (`B`)
+  (`docs/CONSTRUCTION.md`).
 - **Running** (Run, only when the project has a simulation): the bench is
   powered, a green glow runs around the screen (amber when paused) and the
   room dims a little; the clock and the firmware run, a click on a switch or
   a button uses it, the left panel shows the live readouts of the parts.
   Stop goes back to building.
 - **Inspector** (right, only as tall as its content): the selection, else an
-  overview of the build. For a part: its options (how the real part is made
+  overview of the build with its steps, from the parts to the first run. For a part: its options (how the real part is made
   or mounted, saved with the variant), its simulation (the behaviour's
   controls and readouts, usable in both modes: the mug's drink, the USB
   cable), Turn / Remove, and its details folded under *About this part*. The
@@ -110,9 +112,8 @@ toggle that is on stays down with its LED lit.
   time (the real time without a simulation). It and the reference objects
   are *Objects* in the toolbar.
 - **Log**: its own island at the bottom right, folded to its last line.
-- **Toolbar** (over the scene): undo / redo, views, X-ray and Underside (with
-  a perfboard: the board alone, solder side up, only a way to look at it),
-  labels, cables, objects, reset.
+- **Toolbar** (over the scene): undo / redo, views, X-ray, Check, Section,
+  Measure, labels, cables, objects, reset.
 
 ## Concepts
 
@@ -147,6 +148,7 @@ dryfit/
 │  ├─ power/tp4056-usb-c/, power/18650-holder/, power/18650-cell/
 │  ├─ switches/kcd11-rocker/, switches/pbs110-push-button/
 │  ├─ prototyping/perfboard/
+│  ├─ components/          pin header, solder pads, resistor, capacitor: they go on a perfboard
 │  └─ reference/mug/
 ├─ examples/               demo projects
 ├─ docs/                   ARCHITECTURE.md, agent.md (guide for an AI agent coming from another repo)
@@ -209,7 +211,7 @@ my-project/                anywhere on disk
 - `wires`: the cables between parts, ends as `[part, anchor]`; `kind` is the
   default realisation (the board items' `conn` option of the variant can turn
   a Dupont cable into a soldered wire). An `id` lets the simulation find a wire.
-- `sheet` (optional): where the blocks lie on the wiring sheet,
+- `sheet` (optional): where the blocks lie on the blueprint,
   `{ "blocks": { "<part or board item>": { "at": [x, y] } } }` in mm on the A4
   page; without it the sheet lays itself out.
 - A connection made pin to pin (the sheet, `ink.connect`) is written as what it
@@ -243,8 +245,9 @@ A variant (`variants/<name>.json`) is one arrangement of those parts:
 groups, picked, moved and opened together; each member keeps its own pose.
 
 `board` is the perfboard layout (size in holes, optional real size, standoffs,
-where each item sits and how it is mounted: `mount` socket / solder for a
-module, `conn` dupont / solder / angle for a header). `parts` holds each
+where each item sits, how it is turned (`rot`, quarter turns) and mounted:
+`mount` socket / solder for a module, `conn` dupont / solder / angle for a
+header; `runs`, the wires drawn by hand underneath). `parts` holds each
 part's position and its options (keys a part's model declares in its
 `options`, such as the screen's `mount`). Old `inkstation-sim` configs are
 migrated on load (`js/project.js`).
@@ -293,7 +296,9 @@ A module that can sit on a perfboard declares a `footprint` in its
 `part.json` (pin rows on the 2.54 mm grid, size in holes, body position);
 see `boards/esp32-c3-supermini`. The perfboard itself is a parametric part:
 the layout and the mounted items (module, header, passives, pads) come from
-the project, and its anchors are named `<item>.<pin>`.
+the project, and its anchors are named `<item>.<pin>`. A component that only
+exists on a board has `"mounts": "perfboard"` and the `item` it becomes there
+(`components/`).
 
 - **Options** are the choices a real module leaves you, declared in
   `part.json` (`"options": {"header": {"values": [...], "default", "labels"}}`):

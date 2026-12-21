@@ -60,6 +60,12 @@
       <symbol id="i-ungroup" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="8" height="8" rx="1.2"/><rect x="12.5" y="12.5" width="8" height="8" rx="1.2"/><path d="M16 4.5h3.5V8M8 19.5H4.5V16" stroke-dasharray="2 2"/></symbol>
       <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="1.8"/><path d="M15.5 8.5V5A1.5 1.5 0 0 0 14 3.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/></symbol>
       <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h.01M11 14h.01M15 14h.01" stroke-width="2.4"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+      <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3.5 15.5l12-12 5 5-12 12z"/><path d="M7 12l2 2M10 9l2.5 2.5M13 6l2 2"/></symbol>
+      <symbol id="i-section" viewBox="0 0 24 24"><path d="M12 2.5v19" stroke-dasharray="3 2.4"/><path d="M9 6H4.5v12H9"/><path d="M15 6h4.5v12H15" opacity=".45"/></symbol>
+      <symbol id="i-tape" viewBox="0 0 24 24"><path d="M3.5 8v8M20.5 8v8M3.5 12h17"/><path d="M7 9.5L4 12l3 2.5M17 9.5l3 2.5-3 2.5"/></symbol>
+      <symbol id="i-bench" viewBox="0 0 24 24"><path d="M2.5 9h19v3h-19zM5 12v8M19 12v8"/><path d="M8 9V5h5v4M15.5 9V6.5H18V9"/></symbol>
+      <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5"/></symbol>
     </defs>
   </svg>
 
@@ -74,6 +80,13 @@
       <button id="var-btn" class="crumb" aria-haspopup="menu" aria-expanded="false" title="Variants: the saved layouts of this project"><span id="var-name">…</span><i class="dot" aria-hidden="true"></i><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
       <button id="cfg-save" class="primary" title="Save the scene as a variant of the project (Ctrl+S)"><svg class="ico"><use href="#i-save"/></svg><span>Save</span></button>
     </div>
+    <div class="hud-mid">
+    <!-- the places of the workshop, in the order of a build -->
+    <nav id="places" class="hud" aria-label="Places">
+      <button data-place="blueprint" title="The blueprint: what is connected to what, pin to pin (W)"><svg class="ico"><use href="#i-sheet"/></svg><span>Blueprint</span></button>
+      <button data-place="bench" class="on" aria-pressed="true" title="The bench: where everything sits, in 3D"><svg class="ico"><use href="#i-bench"/></svg><span>Bench</span></button>
+      <button data-place="board" title="The perfboard: its blocks and the wires underneath (B)"><svg class="ico"><use href="#i-board"/></svg><span>Perfboard</span></button>
+    </nav>
     <div id="transport" class="hud" aria-label="Simulation">
       <button id="run-btn" class="run" title="Power the bench: the clock and the firmware run, a click on a switch or a button uses it">
         <svg class="ico"><use href="#i-play"/></svg><span>Run</span>
@@ -86,6 +99,7 @@
         <button id="sim-pause" class="cap-icon" title="Pause (Space)" aria-label="Pause"><svg class="ico"><use href="#i-pause"/></svg></button>
         <select id="speed" aria-label="Speed of the simulation" title="Speed of the simulation: simulated time per second"></select>
       </div>
+    </div>
     </div>
     <div class="hud hud-right">
       <button id="live-pill" hidden><i></i><span>Live</span></button>
@@ -136,9 +150,8 @@
           <ul id="part-list" class="tree"></ul>
         </details>
         <details class="sec" data-sec="wiring" open>
-          <summary><span class="sec-ico wiring"><svg class="ico"><use href="#i-cable"/></svg></span><span class="sec-title">Wiring</span><span id="cable-count" class="count"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
+          <summary><span class="sec-ico wiring"><svg class="ico"><use href="#i-cable"/></svg></span><span class="sec-title">Cables</span><span id="cable-count" class="count"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
           <p class="sec-note">Each cable: its length, what to buy, and the room for its plugs (14 mm plug + 6 mm to bend the wire).</p>
-          <button data-open-sheet class="wide" title="Connect the pins on paper (W)"><svg class="ico"><use href="#i-sheet"/></svg><span>Open the wiring sheet</span><kbd>W</kbd></button>
           <ul id="cable-list" class="cable-list"></ul>
           <button id="cable-show" class="wide"><svg class="ico"><use href="#i-eye"/></svg><span>Show the problems in the scene</span></button>
         </details>
@@ -150,6 +163,10 @@
             <button id="btn-around" title="A box around every part, 3 mm away"><svg class="ico"><use href="#i-around"/></svg><span>Around all</span></button>
           </div>
           <ul id="shape-list" class="tree shape-list"></ul>
+          <div id="encl-box" hidden>
+            <p class="sec-note">Parametric enclosures: set their sizes and build them.</p>
+            <ul id="encl-list" class="tree"></ul>
+          </div>
         </details>
       </div>
       <div class="dock-foot">
@@ -173,7 +190,7 @@
   <section id="library" class="panel drawer" aria-label="Parts library" hidden>
     <header>
       <span class="sec-ico bin"><svg class="ico"><use href="#i-bin"/></svg></span>
-      <div><h2>Parts library</h2><p>Drag a part onto the mat. Click it for its sheet.</p></div>
+      <div><h2>Parts library</h2><p id="lib-tip">Drag a part onto the mat. Click it for its sheet.</p></div>
       <button class="cap-icon" id="lib-close" title="Close (Esc)" aria-label="Close the library"><svg class="ico"><use href="#i-close"/></svg></button>
     </header>
     <label class="search"><svg class="ico"><use href="#i-search"/></svg><input id="lib-search" type="search" placeholder="Name, pin, tag" spellcheck="false" aria-label="Search the library"></label>
@@ -185,12 +202,21 @@
     <div id="info-scroll">
       <div id="info-body"></div>
       <div id="board-card" hidden>
-        <h3>Perfboard</h3>
+        <ul id="brd-warnings" class="warnings"></ul>
+        <h3>Size</h3>
         <div class="row"><span>Width</span><span id="v-cols" class="muted num-t"></span></div>
         <input type="range" id="rng-cols" min="10" max="30" aria-label="Width in holes">
         <div class="row"><span>Depth</span><span id="v-rows" class="muted num-t"></span></div>
         <input type="range" id="rng-rows" min="6" max="20" aria-label="Depth in holes">
-        <h3>Mounting</h3>
+        <label class="check" title="An off-the-shelf board is often wider than its holes: type its real size"><input type="checkbox" id="brd-real"><span>Real size of the board</span></label>
+        <div class="nums" id="brd-mm">
+          <label class="num"><span>Width</span><input type="number" id="brd-w" min="10" max="400" step="0.5"><em>mm</em></label>
+          <label class="num"><span>Depth</span><input type="number" id="brd-d" min="10" max="300" step="0.5"><em>mm</em></label>
+        </div>
+        <h3>Standoffs</h3>
+        <div class="nums"><label class="num"><span>Height</span><input type="number" id="brd-so" min="0" max="60" step="0.5"><em>mm</em></label></div>
+        <div class="row"><span>They stand</span><select id="brd-side"><option value="under">under the board</option><option value="over">on the component side</option></select></div>
+        <h3 id="item-opts-title">Mounting</h3>
         <div id="item-opts"></div>
         <h3 id="board-presets-title">Ready-made layouts</h3>
         <div id="board-presets" class="row presets"></div>
@@ -198,6 +224,7 @@
       <div id="overview">
         <h2 id="ov-title"></h2>
         <p class="sub" id="ov-sub"></p>
+        <ol id="steps" class="steps"></ol>
         <h3>Sizes</h3>
         <div class="grid2">
           <div class="full board-only"><label>Board and connectors (W × D × H)</label><b id="v-box" class="num-t">—</b></div>
@@ -223,6 +250,32 @@
   <!-- Shift + drag: what is inside is picked -->
   <div id="marquee" hidden></div>
 
+  <!-- the perfboard, open: its tools -->
+  <nav id="bench-bar" aria-label="Perfboard">
+    <button data-tool="move" class="on" aria-pressed="true" title="Move the blocks from hole to hole (M)"><svg class="ico"><use href="#i-move"/></svg><span>Move</span><kbd>M</kbd></button>
+    <button data-tool="wire" aria-pressed="false" title="Draw wires from pin to pin, soldered underneath (C)"><svg class="ico"><use href="#i-cable"/></svg><span>Connect</span><kbd>C</kbd></button>
+    <span class="sep"></span>
+    <p id="bench-hint" role="status"></p>
+    <span class="sep"></span>
+    <button data-bench="add" title="Modules, headers, pads, resistors, capacitors (A)"><svg class="ico"><use href="#i-plus"/></svg><span>Add</span><kbd>A</kbd></button>
+    <button data-bench="flip" class="led" aria-pressed="false" title="Turn the board over: the wires, on the solder side (F)"><svg class="ico"><use href="#i-flip"/></svg><span>Solder side</span><kbd>F</kbd></button>
+  </nav>
+  <div id="bench-tip" class="label" hidden></div>
+
+  <!-- the section view: where it is cut -->
+  <div id="section-bar" class="float-bar" role="group" aria-label="Section" hidden>
+    <svg class="ico"><use href="#i-section"/></svg>
+    <button data-axis="x" title="Cut across the width">X</button><button data-axis="y" title="Cut across the height">Y</button><button data-axis="z" title="Cut across the depth">Z</button>
+    <input type="range" id="section-at" aria-label="Where it is cut"><b id="section-mm" class="num-t"></b>
+    <button data-section="side" title="Keep the other half"><svg class="ico"><use href="#i-flip"/></svg></button>
+    <button data-section="close" title="End the section (Esc)" aria-label="End the section"><svg class="ico"><use href="#i-close"/></svg></button>
+  </div>
+
+  <div id="view-menu" class="panel menu" role="menu" hidden>
+    <button role="menuitem" data-view="iso">3D view</button><button role="menuitem" data-view="top">From above</button><button role="menuitem" data-view="front">Front</button>
+    <button role="menuitem" data-view="back">Back</button><button role="menuitem" data-view="left">Left side</button><button role="menuitem" data-view="right">Right side</button>
+  </div>
+
   <div id="gizmo-bar">
     <span id="g-name">—</span>
     <button data-g="translate" class="on" title="Move on the 3 axes (T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><kbd>T</kbd></button>
@@ -245,12 +298,13 @@
     <button id="cfg-redo" data-act="redo" class="cap-icon" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
     <span class="sep"></span>
     <button data-act="view3d" title="Back to the 3D view"><svg class="ico"><use href="#i-cube"/></svg><span>3D</span></button>
-    <button data-act="top" title="Seen from above"><svg class="ico"><use href="#i-top"/></svg><span>Top</span></button>
+    <button data-act="views" aria-haspopup="menu" aria-expanded="false" title="From above, from the front, the back, the sides"><svg class="ico"><use href="#i-top"/></svg><span>View</span><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
     <span class="sep board-only"></span>
     <button data-act="xray" class="led" title="The wiring under the board, drawn over everything"><svg class="ico"><use href="#i-xray"/></svg><span>X-ray</span></button>
-    <button data-act="flip" class="led" title="Look at the solder side of the board, on its own (nothing moves in the layout)"><svg class="ico"><use href="#i-flip"/></svg><span>Underside</span></button>
     <span class="sep"></span>
-    <button data-open-sheet title="The wiring sheet: connect the pins on paper (W)"><svg class="ico"><use href="#i-sheet"/></svg><span>Wiring</span></button>
+    <button data-act="check" class="named" title="What goes wrong: collisions, what sticks out, cables, connections (K)"><svg class="ico"><use href="#i-check"/></svg><span>Check</span></button>
+    <button data-act="section" class="led named" title="Cut through the build, to see how it stacks inside (X)"><svg class="ico"><use href="#i-section"/></svg><span>Section</span></button>
+    <button data-act="measure" class="led named" title="Measure between two points (D)"><svg class="ico"><use href="#i-tape"/></svg><span>Measure</span></button>
     <span class="sep"></span>
     <button data-act="labels" class="led on" title="Part names in the scene"><svg class="ico"><use href="#i-tag"/></svg><span>Labels</span></button>
     <button data-act="wires" class="led on" title="Show the cables"><svg class="ico"><use href="#i-cable"/></svg><span>Cables</span></button>
@@ -259,13 +313,13 @@
     <button data-act="reset" title="Every part back to its home position"><svg class="ico"><use href="#i-reset"/></svg><span>Reset</span></button>
   </nav>
 
-  <!-- the wiring sheet, open: the page over the desk, the card of a connection, its bar -->
-  <section id="sheet-view" aria-label="Wiring sheet" hidden>
+  <!-- the blueprint, open: the page over the desk, the card of a connection, its bar -->
+  <section id="sheet-view" aria-label="Blueprint" hidden>
     <div id="sheet-paper"></div>
     <div id="sheet-pop" class="panel" hidden></div>
   </section>
-  <nav id="sheet-bar" aria-label="Wiring sheet">
-    <button data-sheet="close" title="Back to the bench (W or Esc)"><svg class="ico"><use href="#i-back"/></svg><span>Bench</span></button>
+  <nav id="sheet-bar" aria-label="Blueprint">
+    <button data-sheet="add" class="primary" title="Add a part: it gets its block on the page and its place on the bench (A)"><svg class="ico"><use href="#i-plus"/></svg><span>Add a part</span></button>
     <span class="sep"></span>
     <p id="sheet-hint" role="status"></p>
     <span class="sep"></span>
@@ -273,8 +327,8 @@
     <button data-hist="redo" class="cap-icon" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
     <button data-sheet="tidy" title="Arrange the blocks again, by themselves"><svg class="ico"><use href="#i-tidy"/></svg><span>Tidy up</span></button>
     <span class="sep"></span>
-    <button data-theme="blueprint" class="led" title="White lines on blue">Blueprint</button>
-    <button data-theme="paper" class="led" title="Blue pencil on white">Paper</button>
+    <button data-theme="blueprint" class="led" title="White lines on blue paper">Blue</button>
+    <button data-theme="paper" class="led" title="Blue pencil on white paper">White</button>
     <span class="sep"></span>
     <button data-sheet="print" title="Print it, or save it as a PDF: one A4 page, on white"><svg class="ico"><use href="#i-print"/></svg><span>Print</span></button>
   </nav>
@@ -294,9 +348,10 @@
         <h3>Building (the bench is off)</h3>
         <ul class="howto">
           <li>A selected part gets a 3D handle: <b>T</b> move, <b>R</b> rotate, <b>S</b> stretch (volumes), <b>L</b> its own axes</li>
-          <li>Drag the blocks of the perfboard from hole to hole</li>
-          <li><b>Add a part</b> (<b>A</b>): drag one from the library onto the mat</li>
-          <li><b>The wiring sheet</b> (<b>W</b>, or click it behind the mat): click a pin, then the pin it goes to; click a line to remove it</li>
+          <li><b>Add a part</b> (<b>A</b>): drag one from the library onto the mat, or onto the blueprint</li>
+          <li><b>Blueprint</b> (<b>W</b>): click a pin, then the pin it goes to; click a line to remove it</li>
+          <li><b>Perfboard</b> (<b>B</b>): <b>M</b> moves the blocks, <b>C</b> draws wires from pin to pin, <b>F</b> turns the board over, <b>R</b> turns a block</li>
+          <li><b>Check</b> (<b>K</b>): what goes wrong. <b>X</b>: section, <b>D</b>: measure</li>
           <li><b>Delete</b>: remove what is selected, <b>Ctrl+D</b>: duplicate it</li>
         </ul>
       </section>

@@ -18,6 +18,7 @@ API, so a project can live anywhere on disk:
   POST /api/saveas {project, to, name} copy a project to a new or empty folder
   GET  /api/file?project=&path=[&optional=1]   read a file of a project
                            (optional: 204 instead of 404 when it is missing)
+  GET  /api/scripts?project=                       the .js files of its enclosures/ folder
   POST /api/configs {project, config}  save a variant as variants/<name>.json
   PUT  /api/project {project, data}    save the project file dryfit.json
   GET/PUT /api/live        shared state of the scene, so several browsers stay
@@ -308,6 +309,13 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return None
+        if url.path == "/api/scripts":
+            try:
+                folder = os.path.join(project_dir(q.get("project", [""])[0]), "enclosures")
+            except ValueError as err:
+                return self.send_json({"error": str(err)}, 400)
+            names = os.listdir(folder) if os.path.isdir(folder) else []
+            return self.send_json(sorted(n for n in names if n.endswith(".js")))
         return super().do_GET()
 
     def do_HEAD(self):
