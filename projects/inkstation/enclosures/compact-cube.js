@@ -124,5 +124,5 @@ return {
   outside: ink.fits(shell.id).filter((f) => !f.fits).map((f) => f.name),
   cell: cellBlocked.length ? `blocked by: ${[...new Set(cellBlocked)].join(', ')}` : 'goes in freely (bottom removed)',
   routes: ink.route(),
-  cables: ink.cables().filter((c) => !c.ok).map((c) => `${c.cable}: ${c.problemes.join('; ')}`),
+  cables: ink.cables().filter((c) => !c.ok).map((c) => `${c.cable}: ${c.problems.join('; ')}`),
 };

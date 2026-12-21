@@ -45,17 +45,21 @@ hardware (in the spirit of Wokwi).
   both. Shared: `js/library-ui.js` (library grid, part sheet with a 3D view),
   `js/project-dialog.js` (new project / save a copy, folder picker),
   `js/thumbs.js` (part thumbnails, 6 px/mm, saved as `parts/<id>/thumb.png`).
-- `js/main.js` (~1700 lines): scene, cutting mat, camera, gizmo, undo, modes
-  (Prototypage / Conception), parts placement, wires, perfboard layout,
-  display prefs, project menu, Variants panel, Library drawer. Opens
+- `js/main.js` (~2100 lines): scene, cutting mat, camera, gizmo, undo, modes
+  (Build = `'design'`, the default / Simulate = `'proto'`), parts placement,
+  wires, perfboard layout, display prefs, top bar (project and variants
+  menus), left tabs (Project tree: parts, wiring, volumes / Library),
+  Properties panel (selection, else the overview; board settings when the
+  board is selected), help overlay, folding log. Opens
   `workspace.html?project=<folder>` (default: the folder dryfit.py was
   started on, else back to the home screen) through `js/storage.js`,
   and builds everything from its `dryfit.json`: parts, wires, the perfboard
   (the part with `items`, zero or one; id in `BOARD_ID`) and its options
   panel and presets. Part options (`c.options`, e.g. the screen's `mount`)
   come from the variant. The simulation runs when a part has a behaviour or
-  the project has a firmware stub. Browser storage keys get `@<project>`
-  for any project other than the inkstation. `editProject(fn)` /
+  the project has a firmware stub. Browser storage keys are `dryfit-<name>`,
+  with `@<project>` for any project other than the inkstation (old
+  `inkstation-sim-*` keys are renamed on first read). `editProject(fn)` /
   `syncProject` apply project edits (from `ink.add`… or another browser).
 - Part options (`part.json` `options`, e.g. the sensor's `header`, the
   holder's `cell`): project default in `dryfit.json` (`parts.<id>.options`),
@@ -127,7 +131,7 @@ hardware (in the spirit of Wokwi).
 ## Next steps
 
 Migration to the architecture of `docs/ARCHITECTURE.md`, following its
-"Migration plan" section (steps 0 to 9; 0 to 6 done; step 7 also redesigns the workspace UI). Decisions already taken:
+"Migration plan" section (steps 0 to 9; 0 to 7 done). Decisions already taken:
 Python standard-library server kept (behind a JS storage interface), part
 geometry in JavaScript only (imported 3D models are a later issue), project =
 `dryfit.json` (parts + netlist) + `variants/` (layouts) + `enclosures/` +

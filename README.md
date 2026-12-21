@@ -51,8 +51,7 @@ Early. Parts live in a library (`parts/`), the inkstation build is a project
 firmware stub that plays its wake cycle against the parts' simulated
 behaviours).
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for where it
-is going. The interface
-text is in French for now.
+is going.
 
 ## License
 

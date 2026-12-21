@@ -24,7 +24,7 @@ export function installAgent(ctx) {
     .filter((c) => c.dragRoot === c.id && (shapes || !c.shape) && (reference || !c.reference) && c.group.visible);
   const root = (id) => {
     const c = comps[id];
-    if (!c) throw new Error(`pièce inconnue : ${id} (voir ink.state().parts)`);
+    if (!c) throw new Error(`unknown part: ${id} (see ink.state().parts)`);
     return comps[c.dragRoot];
   };
   const nameOf = (c) => (c.shape ? c.shape.name : c.labelEl?.textContent || c.id);
@@ -189,7 +189,7 @@ export function installAgent(ctx) {
     }
     if (show) {
       clearMarks('collision');
-      for (const h of hits) markBox(h._r, h.depth > 0 ? 0xff3b30 : 0xffb020, `${h.names[0]} ↔ ${h.names[1]} · ${h.depth > 0 ? `${h.depth} mm dedans` : 'trop près'}`, 'collision');
+      for (const h of hits) markBox(h._r, h.depth > 0 ? 0xff3b30 : 0xffb020, `${h.names[0]} ↔ ${h.names[1]} · ${h.depth > 0 ? `${h.depth} mm in` : 'too close'}`, 'collision');
     }
     hits.forEach((h) => delete h._r);
     return hits;
@@ -219,7 +219,7 @@ export function installAgent(ctx) {
 
   function fits(shapeId, { ids, wall } = {}) {
     const s = comps[shapeId];
-    if (!s?.shape) throw new Error(`${shapeId} n’est pas un volume`);
+    if (!s?.shape) throw new Error(`${shapeId} is not a volume`);
     const inside = insideOf(s, wall ?? (s.shape.wall || 0));
     const res = [];
     for (const c of roots().filter((c) => !ids || ids.includes(c.id))) {
@@ -365,7 +365,7 @@ export function installAgent(ctx) {
   }
   // ---- router: shortest free path for every cable, on a 2.5 mm grid inside the enclosure
   const CELL = 2.5;
-  const HOLE = /^(trou|fen[eê]tre|a[eé]ration)/i; // volumes that mark an opening, not matter
+  const HOLE = /^(hole|window|vent|opening|trou|fen[eê]tre|a[eé]ration)/i; // volumes that mark an opening, not matter (French names of old scripts too)
   function buildGrid(encl) {
     const inside = insideOf(encl);
     const box = worldBox(encl);
@@ -488,7 +488,7 @@ export function installAgent(ctx) {
       groups.get(key).wires.push(w);
     }
     const out = [...groups.values()];
-    for (const g of out) if (g.wires.length > 1) g.name += ` · ${g.wires.length} fils`;
+    for (const g of out) if (g.wires.length > 1) g.name += ` · ${g.wires.length} wires`;
     return out;
   }
   function cables({ show = false } = {}) {
@@ -535,25 +535,25 @@ export function installAgent(ctx) {
         }
       });
       const kind = g.wires[0].kind;
-      const r = { cable: g.name, longueur: `${r1(len / 10)} cm` };
+      const r = { cable: g.name, length: `${r1(len / 10)} cm` };
       if (plugs) {
         const std = DUPONT_CM.find((cm) => cm * 10 >= len * 1.05);
-        const what = plugs === 2 ? 'Dupont F-F' : 'câble à une fiche Dupont';
-        r.acheter = std ? `${what} ${std} cm (${r1(std - len / 10)} cm de trop à ranger)` : 'plus de 30 cm : à rallonger';
-      } else r.couper = `${Math.ceil(len / 10 + 1)} cm de fil (1 cm de marge)`;
-      r.degagement = endsInfo.filter(Boolean).map((e) => `${e.side} : ${e.free >= 60 ? '60+' : e.free} / ${e.need} mm ${e.free >= e.need ? '✓' : `✗ (bute sur ${e.what || '?'})`}`);
+        const what = plugs === 2 ? 'Dupont F-F' : 'Dupont cable with one plug';
+        r.buy = std ? `${what} ${std} cm (${r1(std - len / 10)} cm spare to tuck away)` : 'over 30 cm: needs an extension';
+      } else r.cut = `${Math.ceil(len / 10 + 1)} cm of wire (1 cm margin)`;
+      r.room = endsInfo.filter(Boolean).map((e) => `${e.side}: ${e.free >= 60 ? '60+' : e.free} / ${e.need} mm ${e.free >= e.need ? '✓' : `✗ (runs into ${e.what || '?'})`}`);
       const problems = [];
       for (const e of endsInfo.filter(Boolean)) if (e.free < e.need) {
-        problems.push(`fiche côté ${e.side.toLowerCase()} : ${e.free} mm libres sur ${e.need}`);
-        marksTodo.push(['line', e, `${g.name} : ${e.free}/${e.need} mm`]);
+        problems.push(`plug at ${e.side}: ${e.free} mm free of ${e.need}`);
+        marksTodo.push(['line', e, `${g.name}: ${e.free}/${e.need} mm`]);
       }
       for (const t of through.values()) {
-        problems.push(`passe dans ${t.name}`);
-        marksTodo.push(['box', t.box.expandByScalar(1.5), `${g.name} passe dans ${t.name}`]);
+        problems.push(`runs through ${t.name}`);
+        marksTodo.push(['box', t.box.expandByScalar(1.5), `${g.name} runs through ${t.name}`]);
       }
-      if (escapes) problems.push('aucun passage libre dans la coque');
+      if (escapes) problems.push('no free path inside the enclosure');
       r.ok = problems.length === 0;
-      if (problems.length) r.problemes = problems;
+      if (problems.length) r.problems = problems;
       r.type = kind;
       out.push(r);
     }
@@ -572,7 +572,7 @@ export function installAgent(ctx) {
     return out;
   }
 
-  // the "Câbles" section of the design panel, refreshed after each change
+  // the Wiring list of the Project tab, refreshed after each change
   let cableTimer = 0;
   function refreshCables() {
     clearTimeout(cableTimer);
@@ -581,8 +581,13 @@ export function installAgent(ctx) {
       const el = $('cable-list');
       if (!el || !el.offsetParent) return;
       const esc = (t) => String(t).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
-      el.innerHTML = cables().map((c) => `<li class="${c.ok ? 'ok' : ''}"><b>${esc(c.cable)}</b> <span class="mono">${c.longueur}</span>
-        <small>${esc(c.acheter || c.couper)}</small>${(c.problemes || []).map((p) => `<small class="bad">${esc(p)}</small>`).join('')}</li>`).join('');
+      const list = cables();
+      el.innerHTML = list.map((c) => `<li class="${c.ok ? 'ok' : ''}"><b>${esc(c.cable)}</b> <span class="mono">${c.length}</span>
+        <small>${esc(c.buy || c.cut)}</small>${(c.problems || []).map((p) => `<small class="bad">${esc(p)}</small>`).join('')}</li>`).join('')
+        || '<li class="ok">No cable between the parts.</li>';
+      const bad = list.filter((c) => !c.ok).length;
+      const count = $('cable-count');
+      if (count) { count.textContent = list.length ? `${list.length}${bad ? ` · ${bad} ⚠` : ''}` : ''; count.classList.toggle('bad', !!bad); }
     }, 250);
   }
   $('cable-show')?.addEventListener('click', (e) => {
@@ -646,7 +651,7 @@ export function installAgent(ctx) {
   // hide the panels for clean screenshots (labels stay unless asked)
   function clean(on = true, { labels = true } = {}) {
     document.body.classList.toggle('ink-clean', on);
-    for (const c of Object.values(comps)) if (c.reference) c.group.visible = !on && ($('chk-mug')?.checked ?? true);
+    for (const c of Object.values(comps)) if (c.reference) c.group.visible = !on && (ctx.refsShown?.() ?? true);
     ctx.setLabels(on ? labels : true);
     ctx.frameView();
   }
@@ -702,7 +707,7 @@ export function installAgent(ctx) {
     state, describe: (id) => describe(root(id)), set, move, turn, drop,
     shape, remove, clearShapes, collisions, fits, measure, cables, refreshCables, board, block, route, markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
     clearMarks: () => clearMarks(), view, clean, say, showBanner, setMarks, section,
-    select: (id) => ctx.select(id), mode: (m) => ctx.setMode(m), wires: (on) => ctx.setShowWires(on),
+    select: (id) => ctx.select(id), mode: (m) => ctx.setMode({ build: 'design', simulate: 'proto' }[m] || m), wires: (on) => ctx.setShowWires(on),
     config: (name) => ctx.getConfig(name),
     // run a script with `ink` and `args` in scope: a path of the project first
     // (ink.run('enclosures/compact-cube.js')), else of the app (tests/baseline/check.js)
@@ -807,7 +812,7 @@ export function installAgent(ctx) {
   section('x'|'y'|'z', mm, {keep:'-'|'+'})   section view · section(null) to stop
   measure([x,y,z],[x,y,z], {label}) · markBox(min, max, text) · clearMarks()
   view('iso'|'iso2'|'front'|'back'|'left'|'right'|'top'|[x,y,z], {ids})
-  clean(true|false) · say('text') · select(id) · mode('design') · wires(false)
+  clean(true|false) · say('text') · select(id) · mode('build'|'simulate') · wires(false)
   config() (the scene as a variant) · load(variant) · undo() · redo()
   project() · library(id?)       the project (parts, wires) · the parts library
   sim() · sim('tp', {usb: true}) · sim({step: 3600})   the simulation: read it, act on a part, run it

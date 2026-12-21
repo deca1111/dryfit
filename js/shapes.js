@@ -12,7 +12,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 //  extrude   a 2D side profile (`profile`: [[x, y], …] in any unit, x to the right,
 //            y up) stretched to dims.x × dims.y and extruded over dims.z
 //            — wedges, sloped desks, anything drawn as a silhouette
-export const SHAPE_TYPES = { box: 'boîte', rbox: 'boîte arrondie', cylinder: 'cylindre', extrude: 'profil extrudé' };
+export const SHAPE_TYPES = { box: 'box', rbox: 'rounded box', cylinder: 'cylinder', extrude: 'extruded profile' };
 export const DESK_PROFILE = [[0, 0], [1, 0], [1, 0.35], [0, 1]]; // a sloped desk, high at the back
 
 export const SHAPE_COLORS = [0x5b9cff, 0xffc857, 0x4cc38a, 0xe2553f, 0xb07cff, 0xe8e6df];
@@ -141,7 +141,7 @@ export function buildShape(def) {
   }
   // label follows a scale drag before it is baked into the dimensions
   function live() {
-    el.textContent = `${def.name} · ${dimsText(def, g.scale)}${def.wall > 0 ? ` · paroi ${def.wall} mm` : ''}`;
+    el.textContent = `${def.name} · ${dimsText(def, g.scale)}${def.wall > 0 ? ` · wall ${def.wall} mm` : ''}`;
     lbl.position.set(0, def.dims.y + 4, 0);
   }
   // turn the gizmo's scale into real dimensions

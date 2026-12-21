@@ -60,19 +60,32 @@ The browser opens on the **home screen**:
 Inside a project, the **workspace**:
 
 ```
-┌ WORKSPACE ───────────────────────────────────────────┐
-│ inkstation ▸ cube-compact ▾       Prototype | Design │
-├─────────────┬──────────────────────────┬─────────────┤
-│ Library     │                          │ Properties  │
-│ Project     │        3D scene          │ of the      │
-│  · parts    │                          │ selection   │
-│  · wiring   │                          │             │
-│  · variants │                          │             │
-└─────────────┴──────────────────────────┴─────────────┘
+┌ dryfit │ inkstation ▾ / compact cube v3 ▾ [Save]   Build | Simulate   ● live  ? ┐
+├ Project | Library ─┬──────────────────────────┬ Properties ───────────────────┤
+│ ▾ Parts           │                          │ the selection: its sheet,     │
+│   Perfboard       │                          │ options, controls; the board  │
+│     ESP32-C3 …    │        3D scene          │ settings when it is selected  │
+│ ▾ Wiring  9 · 1 ⚠ │                          │                               │
+│ ▾ Volumes         │                          │ nothing selected: overview    │
+│                   │   ↶ ↷ 3D Top … Cables    │ (sizes, warnings)      Log ▴  │
+└───────────────────┴──────────────────────────┴───────────────────────────────┘
 ```
 
-The workspace UI itself is redesigned in step 7 of the migration plan; this
-only fixes what screens exist.
+- **Top bar**: the project menu (home, new, open, save a copy, recent), the
+  variants menu (the project's variants, browser backups, .json files) and
+  Save, the mode, the live sync, help (also the `?` key).
+- **Build** (the default): the 3D handle on the selection, the perfboard
+  blocks, volumes; the simulation is paused. The left panel has two tabs:
+  **Project** (the parts tree with the board items under the board, the
+  wiring with what to buy and what fails, the volumes) and **Library** (drag
+  a part onto the mat).
+- **Simulate** (only when the project has a simulation): the clock and the
+  simulation panel replace the left tabs; clicking a switch or a button uses
+  it.
+- **Properties** (right): the selection, else an overview of the build; the
+  log folds at its bottom.
+- **Toolbar** (over the scene): undo / redo, views, X-ray and flip (with a
+  perfboard), labels, cables, reference objects, reset.
 
 ## Concepts
 
@@ -383,8 +396,7 @@ every later step is checked against.
    variants, the current one highlighted; browser backups folded away; the
    old "write into a folder of the browser" mode removed; undo / redo moved to
    the toolbar), a Library drawer to add a part to the scene (placed on a free
-   spot of the mat), and "Remove from project" on a selected part. Still: the
-   rest of the workspace UI (step 7).
+   spot of the mat), and "Remove from project" on a selected part.
 6. **Behaviours.** Part physics into `behavior.js`; the inkstation wake cycle
    into a firmware stub. *Done:* cell, holder, TP4056, sensor, ESP32,
    e-paper, switch, button and mug behaviours; the engine and its power
@@ -394,15 +406,19 @@ every later step is checked against.
    simulation side by side without noise: same refreshes, charge within
    0.005 %, temperatures within 0.002 °C over 30 simulated hours.
 7. **English and workspace UI.** Every UI string, comment and storage key
-   (old `inkstation-sim-*` keys read once), and a redesign of the workspace,
-   which is still the stack of panels inherited from the inkstation
-   simulator: the layout of "The user journey" (left: library and the project
-   tree — parts, wiring, variants; centre: the scene; right: properties of the
-   selection), the Prototype / Design modes rethought (the simulation panel
-   only for a project that has one), the design panel's sections (perfboard,
-   measures, cables, volumes, display) moved into that tree and the
-   properties, the help panel as an overlay, one vocabulary and visible
-   keyboard focus everywhere.
+   in English (old `inkstation-sim-*` keys read once and renamed
+   `dryfit-*`), and the workspace redesigned. *Done:* the layout of "The user
+   journey" (top bar with project and variant menus; left: Project tree and
+   Library tabs; right: Properties, an overview when nothing is selected, the
+   log folded under it), Build / Simulate modes (Build first; Simulate only
+   for a project with a simulation), the old design panel's sections moved
+   into the tree and the properties (the perfboard settings show when the
+   board is selected), display toggles in the toolbar, help as an overlay
+   (`?`), visible keyboard focus, `ink.cables()` keys in English (`length`,
+   `buy`, `cut`, `room`, `problems`). Still in French: the inkstation
+   project's own content (volume names in its variants and enclosure
+   scripts, the e-paper drawing like the real device), which moves out in
+   step 8.
 8. **Move inkstation out.** Its project folder goes to the inkstation repo
    (`hardware/dryfit/`), its README points to dryfit, `inkstation/sim` is
    removed there.

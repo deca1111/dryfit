@@ -8,8 +8,17 @@
 // Each browser publishes a field when it changes locally and applies the fields
 // changed by the others. `known` holds the last value seen or sent for each field,
 // so a browser never re-applies its own echo and two browsers never ping-pong.
-const WHO_KEY = 'inkstation-sim-who';
-const PREFS_KEY = 'inkstation-sim-live-v1';
+const WHO_KEY = 'dryfit-who';
+const PREFS_KEY = 'dryfit-live-v1';
+// the keys of the old inkstation simulator are read once and renamed
+for (const [key, old] of [[WHO_KEY, 'inkstation-sim-who'], [PREFS_KEY, 'inkstation-sim-live-v1']]) {
+  try {
+    if (localStorage.getItem(key) === null && localStorage.getItem(old) !== null) {
+      localStorage.setItem(key, localStorage.getItem(old));
+      localStorage.removeItem(old);
+    }
+  } catch { /* storage unavailable */ }
+}
 
 export function installLive(ctx) {
   const { $, bus } = ctx;
@@ -17,7 +26,7 @@ export function installLive(ctx) {
   const prefs = { sync: true, follow: true, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') };
   const known = {};
   let version = -1, online = false, lastAuthor = null, applyingRemote = false, joined = false;
-  let who = localStorage.getItem(WHO_KEY) || 'Léo';
+  let who = localStorage.getItem(WHO_KEY) || 'Me';
   const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   const norm = (cfg) => { const c = { ...cfg }; delete c.name; delete c.savedAt; return c; };
   const mine = () => ({ ...norm(ctx.getConfig('')), project: ctx.projectDir });
@@ -58,7 +67,7 @@ export function installLive(ctx) {
     }
     if (author && performance.now() - lastLog > 6000) {
       lastLog = performance.now();
-      ctx.log(`${author} a modifié la scène (en direct).`, author === 'Claude' ? 'claude' : '');
+      ctx.log(`${author} changed the scene (live).`, author === 'Claude' ? 'claude' : '');
     }
   }
   setInterval(() => { if (pending && !ctx.isBusy()) applyConfig(...pending); }, 250);
@@ -96,7 +105,7 @@ export function installLive(ctx) {
     const bare = (c) => { const { project, ...rest } = c; return JSON.stringify(rest); };
     if (remote && ctx.sameProject(remote.project) && bare(remote) !== bare(mine()) && first) {
       // someone else's scene wins, but keep ours in the browser list, just in case
-      ctx.backupLocal(`Avant synchro (${new Date().toLocaleString('fr-CA').slice(0, 16)})`);
+      ctx.backupLocal(`Before sync (${new Date().toLocaleString('sv-SE').slice(0, 16)})`);
     }
     joined = true;
     if (remote) await receive(data);
@@ -127,10 +136,10 @@ export function installLive(ctx) {
     const pill = $('live-pill');
     pill.hidden = false;
     pill.className = !online ? 'off' : prefs.sync ? 'on' : 'paused';
-    pill.querySelector('span').textContent = !online ? 'Hors ligne' : prefs.sync ? 'En direct' : 'En pause';
+    pill.querySelector('span').textContent = !online ? 'Offline' : prefs.sync ? 'Live' : 'Paused';
     pill.title = online
-      ? `Synchronisé avec les autres navigateurs ouverts sur ce serveur${lastAuthor ? ` · dernier changement : ${lastAuthor}` : ''}`
-      : 'Serveur de synchro injoignable (lance python dryfit.py)';
+      ? `In sync with the other browsers open on this server${lastAuthor ? ` · last change: ${lastAuthor}` : ''}`
+      : 'The sync server does not answer (start python dryfit.py)';
     $('live-sync').checked = prefs.sync;
     $('live-follow').checked = prefs.follow;
     $('live-who').value = who;
@@ -144,7 +153,7 @@ export function installLive(ctx) {
     updatePill();
   });
   $('live-follow').addEventListener('change', (e) => { prefs.follow = e.target.checked; savePrefs(); });
-  $('live-who').addEventListener('change', (e) => { who = e.target.value.trim() || 'Léo'; localStorage.setItem(WHO_KEY, who); });
+  $('live-who').addEventListener('change', (e) => { who = e.target.value.trim() || 'Me'; localStorage.setItem(WHO_KEY, who); });
 
   // only when the page is served by dryfit.py (plain http.server has no /api)
   fetch('api/live?since=-1', { cache: 'no-store' })

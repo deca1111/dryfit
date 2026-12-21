@@ -41,7 +41,7 @@ function snapshot() {
     ok: !!c.ok,
     length: nums(c.longueur ?? c.length)[0],
     buy: nums(c.acheter ?? c.couper ?? c.buy ?? c.cut),
-    // "<part name> : 26.9 / 20 mm ✓ (blocked by <part>)": only the numbers after the name
+    // "<part name>: 26.9 / 20 mm ✓ (runs into <part>)": only the numbers after the name
     room: (c.degagement ?? c.room ?? []).map((r) => nums(String(r).replace(/\(.*\)/, '').split(':').pop())),
     problems: (c.problemes ?? c.problems ?? []).length,
   }));

@@ -64,5 +64,5 @@ return {
   collisions: ink.collisions({ show: false }).map((c) => `${c.names.join(' ↔ ')}: ${c.depth} mm`),
   outside: ink.fits(shell.id).filter((f) => !f.fits).map((f) => f.name),
   routes: ink.route(),
-  cables: ink.cables().filter((c) => !c.ok).map((c) => `${c.cable}: ${c.problemes.join('; ')}`),
+  cables: ink.cables().filter((c) => !c.ok).map((c) => `${c.cable}: ${c.problems.join('; ')}`),
 };

@@ -29,8 +29,20 @@ const PROJECT_DIR = store.path; // its absolute folder: also its identity in the
 let project = await store.readProject();
 if (project.format !== 'dryfit-project') throw new Error(`${PROJECT_DIR}: dryfit.json is not a dryfit project`);
 document.title = `${project.name} · dryfit`;
-// browser storage is per project (the inkstation keeps the keys it always had)
-const skey = (k) => (store.isDefault ? k : `${k}@${PROJECT_DIR}`);
+// browser storage is per project: dryfit-<name>@<project folder> (the default
+// project keeps the bare keys). The keys of the old inkstation simulator
+// (inkstation-sim-<name>) are read once and renamed.
+function skey(name) {
+  const at = (k) => (store.isDefault ? k : `${k}@${PROJECT_DIR}`);
+  const key = at(`dryfit-${name}`), old = at(`inkstation-sim-${name}`);
+  try {
+    if (localStorage.getItem(key) === null && localStorage.getItem(old) !== null) {
+      localStorage.setItem(key, localStorage.getItem(old));
+      localStorage.removeItem(old);
+    }
+  } catch { /* storage unavailable */ }
+  return key;
+}
 const inProject = (rel) => `${PROJECT_DIR}${PROJECT_DIR.includes('\\') ? '\\' : '/'}${rel}`.replace(/([\\/])[\\/]+/g, '$1');
 // the project's perfboard, if it has one: the part that carries board items
 const BOARD_ID = Object.keys(project.parts).find((id) => project.parts[id].items) ?? null;
@@ -44,7 +56,7 @@ if (!BOARD_ID) document.body.classList.add('noboard');
 const D2R = Math.PI / 180;
 const MAT_W = 400, MAT_D = 300;
 const $ = (id) => document.getElementById(id);
-const fr = (x, d = 1) => x.toFixed(d).replace('.', ',');
+const fr = (x, d = 1) => x.toFixed(d);
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
 // =====================================================================
@@ -128,7 +140,7 @@ const matTex = canvasTex(2000, 1500, (ctx, w, h) => {
   ctx.font = 'bold 22px system-ui, Arial';
   for (let x = 50; x < MAT_W; x += 50) ctx.fillText(`${x / 10}`, x * s + 6, 26);
   ctx.font = 'bold 26px system-ui, Arial';
-  ctx.fillText(`${project.name} · 1 carreau = 1 cm`, 24, h - 24);
+  ctx.fillText(`${project.name} · 1 square = 1 cm`, 24, h - 24);
 });
 const mat = new THREE.Mesh(new THREE.BoxGeometry(MAT_W, 2, MAT_D), [
   ...Array(2).fill(new THREE.MeshStandardMaterial({ color: 0x1f4337 })),
@@ -150,12 +162,13 @@ const pickRoots = [];
 const wires = [];
 let selected = null;
 let showWires = true;
+let showRefs = true; // reference objects (a mug…), for scale
 // undo / redo: snapshots of the whole configuration (see "Configurations" below)
 const hist = { list: [], idx: -1, timer: 0, restoring: false };
 const liveBus = { publish() {}, publishConfig() {} }; // filled in by live.js when dryfit.py is running
-let mode = 'proto';
+let mode = 'design'; // 'design' = Build, 'proto' = Simulate
 // display preferences (mode, cables, mug, labels, open panels, camera…) survive a reload
-const PREFS_KEY = skey('inkstation-sim-prefs-v1');
+const PREFS_KEY = skey('prefs-v1');
 let prefsReady = false;
 let ready = false; // set once the whole scene exists
 
@@ -188,8 +201,8 @@ function addComp(id, built, { pos = [0, 0], ry = 0, dragRoot = null, label, labe
 }
 
 // ---------- the perfboard is rebuilt whenever its layout changes ----------
-const BOARD_KEY = skey('inkstation-sim-board-v1');
-const OPTIONS_KEY = skey('inkstation-sim-options-v1');
+const BOARD_KEY = skey('board-v1');
+const OPTIONS_KEY = skey('options-v1');
 const homeOf = (h = {}) => ({ x: h.p?.[0] ?? 0, z: h.p?.[2] ?? 0, ry: (h.r?.[1] ?? 0) * D2R, y: h.p?.[1] ?? 0 });
 const BOARD_HOME = homeOf(BOARD_DEF?.home);
 // options a variant sets on a part (e.g. the screen's mount), applied by the part itself
@@ -319,7 +332,7 @@ function addPart(id, def) {
   c.part = def.part;
   // reference objects (a mug…) give a sense of scale: not counted in the measures
   c.reference = lib.meta(def.part).category === 'reference';
-  if (c.reference) c.group.visible = $('chk-mug').checked;
+  if (c.reference) c.group.visible = showRefs;
   return c;
 }
 function removePart(id) {
@@ -358,6 +371,7 @@ function rebuildPart(id) {
 for (const [id, def] of Object.entries(project.parts)) if (id !== BOARD_ID) addPart(id, def);
 applyPartOptions();
 SIM = Object.keys(sim.parts).length > 0 || !!firmwareFactory;
+document.querySelector('#toolbar [data-act="refs"]').hidden = !Object.values(comps).some((c) => c.reference);
 document.body.classList.toggle('nosim', !SIM);
 
 // =====================================================================
@@ -571,7 +585,7 @@ function updateFootprint() {
   footprint.visible = true;
 }
 
-const LAYOUT_KEY = skey('inkstation-sim-layout-v1');
+const LAYOUT_KEY = skey('layout-v1');
 function saveLayout() {
   localStorage.setItem(LAYOUT_KEY, JSON.stringify(layoutData()));
   localStorage.setItem(OPTIONS_KEY, JSON.stringify(partOptions));
@@ -816,6 +830,10 @@ function log(msg, kind = '') {
   $('log-list').innerHTML = logItems
     .map((i) => `<li class="${i.kind}"><span class="mono">${simClock(i.t)}</span>${i.msg}</li>`)
     .join('');
+  // the latest message, shown while the log is folded
+  const tmp = document.createElement('div');
+  tmp.innerHTML = msg;
+  $('log-last').textContent = tmp.textContent;
 }
 
 // =====================================================================
@@ -830,26 +848,34 @@ function setSpeed(s) {
   savePrefs();
 }
 $('speeds').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSpeed(Number(b.dataset.speed)); });
-setSpeed(60);
+setSpeed(0); // Build mode: the simulation waits for Simulate
 
-// ---------- info panel ----------
-const DEFAULT_INFO = $('info-body').innerHTML;
+// ---------- properties panel (right): the selection, else the overview ----------
+// what the panel shows: a part, a volume, a wire, a perfboard wire, or nothing (overview)
+function showProperties(what) {
+  $('overview').hidden = what !== 'overview';
+  $('board-card').hidden = !(what === 'part' && selected === BOARD_ID && BOARD_ID);
+  if (what === 'overview') $('info-body').innerHTML = '';
+  $('info-scroll').scrollTop = 0;
+  renderPartList();
+}
 function select(id) {
   if (selected && comps[selected]?.labelEl) comps[selected].labelEl.classList.remove('sel');
   selected = id;
   if (id && comps[id]?.labelEl) comps[id].labelEl.classList.add('sel');
   updateFootprint();
   attachGizmo();
-  if (!id) { $('info-body').innerHTML = DEFAULT_INFO; return; }
-  if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
-  if (comps[id]?.shape) { shapeEditor(id); return; }
+  renderShapeList();
+  if (!id) { showProperties('overview'); return; }
+  if (comps[id]?.shape) { showProperties('shape'); shapeEditor(id); return; }
+  showProperties('part');
   const inf = projectInfo(id) || genericInfo(id);
   const actions = [];
   (sim.parts[id]?.controls || []).forEach((c, i) => {
     if (c.type === 'button') actions.push(`<button data-act="ctl" data-i="${i}">${esc(c.label)}</button>`);
     if (c.type === 'toggle') actions.push(`<button data-act="ctl" data-i="${i}">${esc(c.label)}: ${c.get() ? 'turn off' : 'turn on'}</button>`);
   });
-  if (comps[id].dragRoot === id) actions.push('<button data-act="rotate">Pivoter de 90° (R)</button>');
+  if (comps[id].dragRoot === id) actions.push('<button data-act="rotate" title="R">Turn 90°</button>');
   if (project.parts[id] && id !== BOARD_ID && store.server) actions.push('<button data-act="remove-part" title="Take this part out of the project (dryfit.json), with its wires">Remove from project</button>');
   const declared = (comps[id].part && lib.meta(comps[id].part).options) || {};
   const eff = optionsOf(id);
@@ -861,8 +887,7 @@ function select(id) {
     ${optsHtml ? `<div class="part-opts">${optsHtml}<p class="muted small">Saved with the variant; the project's choice is the default.</p></div>` : ''}
     <dl>${(inf.rows || []).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
     ${inf.tip ? `<p class="tip">💡 ${inf.tip}</p>` : ''}
-    <div class="actions">${actions.join('')}</div>
-    <p class="back">Click on empty space to go back to the help.</p>`;
+    <div class="actions">${actions.join('')}</div>`;
 }
 // what the project says about a part or a board item (dryfit.json "info")
 function projectInfo(id) {
@@ -905,31 +930,31 @@ function wireRealisation(w) {
 }
 function selectWire(i) {
   select(null);
-  if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
+  showProperties('wire');
   const w = wires[i];
   const hex = `#${w.color.toString(16).padStart(6, '0')}`;
   const kind = wireRealisation(w);
   let label = w.label || `${w.from.join('.')} → ${w.to ? w.to.join('.') : ''}`;
-  if (kind === 'solder') label = label.replace('Dupont F-F', 'Fil soudé');
+  if (kind === 'solder') label = label.replace('Dupont F-F', 'Soldered wire');
   $('info-body').innerHTML = `
     <h2><span class="swatch" style="background:${hex}"></span>${label}</h2>
     <p class="sub">${WIRE_KIND[kind] || kind}</p>
-    <p class="back">Clique dans le vide pour revenir à l’aide.</p>`;
+    <dl><dt>From</dt><dd class="mono">${esc(w.from.join('.'))}</dd><dt>To</dt><dd class="mono">${esc(w.to ? w.to.join('.') : '—')}</dd>
+    ${w.curve ? `<dt>Length</dt><dd class="mono">${fr(w.curve.getLength() / 10)} cm</dd>` : ''}</dl>`;
 }
 function selectUnderside(o) {
   select(null);
-  if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
+  showProperties('wire');
   const nc = BOARD_DEF.netColors[o.userData.net];
   const hex = typeof nc === 'string' ? nc : `#${nc.toString(16).padStart(6, '0')}`;
   $('info-body').innerHTML = `
     <h2><span class="swatch" style="background:${hex}"></span>${o.userData.underside}</h2>
     <p class="sub">${o.userData.bare
-      ? 'Fil nu étamé, sous la carte : court et en ligne droite, il ne croise aucune autre pastille.'
-      : 'Petit fil isolé, sous la carte : il peut passer par-dessus les autres sans court-circuit.'}</p>
-    <p class="back">Clique dans le vide pour revenir à l’aide.</p>`;
+      ? 'Bare tinned wire under the board: short and straight, it crosses no other pad.'
+      : 'Thin insulated wire under the board: it can cross the others without a short.'}</p>`;
 }
 $('info').addEventListener('change', (e) => {
-  const k = e.target.closest('[data-opt]')?.dataset.opt;
+  const k = e.target.closest('#info-body [data-opt]')?.dataset.opt;
   if (!k || !selected) return;
   const id = selected;
   setPartOptions(id, { [k]: e.target.value });
@@ -979,7 +1004,7 @@ $('toolbar').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const a = b.dataset.act;
-  if (a === 'library') return toggleLibrary();
+  if (a === 'undo' || a === 'redo') return;
   if (a === 'view3d') goView(VIEW_3D);
   if (a === 'top') goView(VIEW_TOP);
   if ((a === 'xray' || a === 'flip') && !board) return;
@@ -988,7 +1013,7 @@ $('toolbar').addEventListener('click', (e) => {
     b.classList.toggle('on', xray);
     board.setXray(xray);
     savePrefs();
-    if (xray) log('Rayons X : les fils du dessous apparaissent par-dessus tout. Clique sur un fil pour savoir ce qu’il relie.', '');
+    if (xray) log('X-ray: the wiring under the board is drawn over everything. Click a wire to see what it joins.', '');
   }
   if (a === 'flip') {
     flipTarget = flipTarget ? 0 : 1;
@@ -997,16 +1022,37 @@ $('toolbar').addEventListener('click', (e) => {
     const bp = board.group.position;
     if (flipTarget) {
       goView({ pos: new THREE.Vector3(bp.x + 10, 190, bp.z + 150), target: new THREE.Vector3(bp.x, 35, bp.z) });
-      log('Carte retournée : on voit les soudures. Attention, vu de dessous tout est inversé comme dans un miroir (l’avant passe derrière).', '');
+      log('Board turned over: the solder side. Seen from below everything is mirrored (the front goes to the back).', '');
     } else goView(VIEW_3D);
   }
   if (a === 'labels') setLabels(!labels);
+  if (a === 'wires') setShowWires(!showWires);
+  if (a === 'refs') showReference(!showRefs);
   if (a === 'reset') resetLayout();
 });
 
+// ---------- help (the ? button, the ? key) ----------
+function toggleHelp(open = !$('help').open) {
+  if (open && !$('help').open) $('help').showModal();
+  if (!open && $('help').open) $('help').close();
+}
+$('help-btn').addEventListener('click', () => toggleHelp(true));
+$('help').addEventListener('click', (e) => { if (e.target === $('help') || e.target.closest('[data-close]')) toggleHelp(false); });
+document.addEventListener('click', (e) => { if (e.target.closest('#overview [data-act="help"]')) toggleHelp(true); });
+
+// ---------- the log (bottom of the right panel), folded by default ----------
+function setLogOpen(open) {
+  $('log').classList.toggle('collapsed', !open);
+  $('log-head').setAttribute('aria-expanded', String(open));
+  savePrefs();
+}
+$('log-head').addEventListener('click', () => setLogOpen($('log').classList.contains('collapsed')));
+
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+  if ($('help').open) return; // the dialog closes itself on Escape
   const k = e.key.toLowerCase();
+  if (e.key === '?') { e.preventDefault(); toggleHelp(true); return; }
   if (e.ctrlKey || e.metaKey) {
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
     if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
@@ -1020,22 +1066,21 @@ addEventListener('keydown', (e) => {
     if (k === 'l') toggleSpace();
     if ((e.key === 'Delete' || e.key === 'Backspace') && comps[selected]?.shape) removeShape(selected);
   } else if (k === 'r') rotateSelected();
-  if (e.key === ' ') { e.preventDefault(); setSpeed(speed === 0 ? 60 : 0); }
+  if (e.key === ' ' && mode !== 'design' && SIM && !e.target.closest('button')) { e.preventDefault(); setSpeed(speed === 0 ? 60 : 0); }
   if (e.key === 'Escape') select(null);
 });
 
-// Keep the workbench centred in the free space between the side panels.
+// Keep the workbench centred in the free space between the side panels (and
+// below the top bar); the toolbar and the gizmo bar sit in its middle (--cx).
 function frameView() {
   camera.aspect = innerWidth / innerHeight;
-  const left = $('sim').getBoundingClientRect().right;
-  const right = innerWidth >= 1280 ? innerWidth - 344 : innerWidth; // stable, even when the info panel opens
+  const vis = (el) => el && getComputedStyle(el).display !== 'none';
+  const left = vis($('left')) ? $('left').getBoundingClientRect().right : 0;
+  const right = vis($('info')) ? $('info').getBoundingClientRect().left : innerWidth;
+  const top = vis($('topbar')) ? $('topbar').getBoundingClientRect().bottom : 0;
   const dx = (left + right) / 2 - innerWidth / 2;
   document.documentElement.style.setProperty('--cx', `${(left + right) / 2}px`);
-  // bottom bars sit between the time bar and the journal (hidden in design mode)
-  const bl = $('timebar').getBoundingClientRect().right;
-  const br = mode === 'design' ? innerWidth : $('log').getBoundingClientRect().left;
-  document.documentElement.style.setProperty('--bx', `${(bl + br) / 2}px`);
-  camera.setViewOffset(innerWidth, innerHeight, -dx, 0, innerWidth, innerHeight);
+  camera.setViewOffset(innerWidth, innerHeight, -dx, -top / 2, innerWidth, innerHeight);
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', () => {
@@ -1043,12 +1088,6 @@ addEventListener('resize', () => {
   labelRenderer.setSize(innerWidth, innerHeight);
   frameView();
 });
-function setInfoCollapsed(c) {
-  $('info').classList.toggle('collapsed', c);
-  savePrefs();
-}
-$('info-toggle').addEventListener('click', () => setInfoCollapsed(!$('info').classList.contains('collapsed')));
-setInfoCollapsed(innerWidth < 1280);
 frameView();
 
 // ---------- live readouts ----------
@@ -1079,11 +1118,11 @@ function setMode(m) {
   if (m === mode) return;
   mode = m;
   document.body.classList.toggle('design', m === 'design');
-  document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+  document.querySelectorAll('#modes button').forEach((b) => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-pressed', String(b.dataset.mode === m)); });
   if (m === 'design') {
     speedBeforeDesign = speed || 60;
     setSpeed(0);
-    log('Mode conception (simulation en pause) : clique une pièce pour la poignée 3D, glisse les blocs de la carte, ajoute des volumes.', '');
+    log('Build: the simulation is paused. Click a part for its 3D handle, drag the blocks of the board, add volumes.', '');
   } else {
     setSpeed(speedBeforeDesign);
     setShowWires(true);
@@ -1112,15 +1151,15 @@ function boardEndHousings() {
 }
 const topOf = (o) => new THREE.Box3().setFromObject(o).max.y;
 const mm = (x) => fr(x, 0);
-const CONN_NAME = { dupont: 'fiches Dupont', angle: 'fiches coudées' };
+const CONN_NAME = { dupont: 'Dupont plugs', angle: 'right-angle plugs' };
 const itemName = (id) => BOARD_DEF.items[id]?.label || BOARD_DEF.items[id]?.name || id;
 
 // the mounting options of the board items, generated from the project:
 // a module sits on female headers or is soldered, a header takes straight
 // Dupont plugs, a right-angle header or soldered wires
 const ITEM_OPTIONS = {
-  module: ['mount', [['socket', 'sur barrettes femelles'], ['solder', 'soudé directement']]],
-  header: ['conn', [['dupont', 'Dupont droit'], ['angle', 'barrette coudée 90°'], ['solder', 'fils soudés']]],
+  module: ['mount', [['socket', 'on female headers'], ['solder', 'soldered on']]],
+  header: ['conn', [['dupont', 'straight Dupont'], ['angle', '90° header'], ['solder', 'soldered wires']]],
 };
 function renderBoardPanel() {
   if (!BOARD_ID) return;
@@ -1134,7 +1173,16 @@ function renderBoardPanel() {
   $('board-presets').innerHTML = presets.map(([k, p]) => `<button data-preset="${esc(k)}" title="${esc(p.name || k)}">${esc(k[0].toUpperCase() + k.slice(1))}</button>`).join('');
 }
 
+// the overview (properties panel, nothing selected): the project and what it holds
+function renderOverview() {
+  const n = Object.values(comps).filter((c) => c.dragRoot === c.id && !c.shape).length;
+  const nShapes = Object.values(comps).filter((c) => c.shape).length;
+  $('ov-title').textContent = project.name;
+  $('ov-sub').textContent = [`${n} part${n === 1 ? '' : 's'}`, `${wires.length} wire${wires.length === 1 ? '' : 's'}`,
+    nShapes ? `${nShapes} volume${nShapes === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+}
 function updateDesignUi() {
+  renderOverview();
   if (!board) {
     const all = new THREE.Box3();
     for (const c of Object.values(comps)) if (c.dragRoot === c.id && !c.shape && !c.reference) all.expandByObject(c.group);
@@ -1146,20 +1194,20 @@ function updateDesignUi() {
   const l = layout, r = board.report;
   $('rng-cols').value = l.cols;
   $('rng-rows').value = l.rows;
-  $('v-cols').textContent = `${l.cols} trous · ${mm(r.w)} mm`;
-  $('v-rows').textContent = `${l.rows} trous · ${mm(r.d)} mm`;
+  $('v-cols').textContent = `${l.cols} holes, ${mm(r.w)} mm`;
+  $('v-rows').textContent = `${l.rows} holes, ${mm(r.d)} mm`;
   for (const sel of document.querySelectorAll('#item-opts select')) {
     const [opt, values] = ITEM_OPTIONS[BOARD_DEF.items[sel.dataset.item].kind];
     sel.value = l.items[sel.dataset.item]?.[opt] ?? values[0][0];
   }
   $('warnings').innerHTML = r.warnings.length
     ? r.warnings.map((w) => `<li>${w}</li>`).join('')
-    : '<li class="ok">Tout tient sur la carte, sans chevauchement.</li>';
-  $('v-under').textContent = `~${fr(r.wireLen / 10, 0)} cm de fil`;
+    : '<li class="ok">Everything fits on the board, nothing overlaps.</li>';
+  $('v-under').textContent = `~${fr(r.wireLen / 10, 0)} cm of wire`;
 
   const show = mode === 'design' && flipT === 0;
   dimHelper.visible = dimLabel.visible = show;
-  if (flipT > 0) { $('v-box').textContent = 'carte retournée'; $('v-tallest').textContent = ''; return; }
+  if (flipT > 0) { $('v-box').textContent = 'board turned over'; $('v-tallest').textContent = ''; return; }
 
   board.group.updateMatrixWorld(true);
   dimBox.setFromObject(board.group);
@@ -1167,16 +1215,16 @@ function updateDesignUi() {
   for (const list of hs.values()) list.forEach((h) => dimBox.expandByObject(h));
   const size = dimBox.getSize(new THREE.Vector3());
   // the highest thing on the board: a module, a passive block, or the plugs of a header
-  const tops = [['la carte', dimBox.isEmpty() ? 0 : topOf(board.group)]];
+  const tops = [['the board', dimBox.isEmpty() ? 0 : topOf(board.group)]];
   for (const [id, it] of Object.entries(BOARD_DEF.items)) {
     if (board.modules[id]) tops.push([itemName(id), topOf(board.modules[id].group)]);
     else if (it.kind === 'passives' && board.blocks[id]) tops.push([itemName(id), topOf(board.blocks[id])]);
   }
-  for (const [id, list] of hs) tops.push([`${CONN_NAME[l.items[id]?.conn] || 'fiches'} · ${itemName(id)}`, Math.max(...list.map(topOf))]);
+  for (const [id, list] of hs) tops.push([`${CONN_NAME[l.items[id]?.conn] || 'plugs'} of ${itemName(id)}`, Math.max(...list.map(topOf))]);
   const tallest = tops.sort((a, b) => b[1] - a[1])[0];
   const dims = `${mm(size.x)} × ${mm(size.z)} × ${mm(dimBox.max.y)} mm`;
   $('v-box').textContent = dims;
-  $('v-tallest').textContent = `Le plus haut : ${tallest[0]} (${mm(tallest[1])} mm au-dessus du tapis, entretoises de ${l.standoff?.len ?? PB.BOARD_LIFT} mm comprises)`;
+  $('v-tallest').textContent = `Tallest: ${tallest[0]}, ${mm(tallest[1])} mm above the mat (with the ${l.standoff?.len ?? PB.BOARD_LIFT} mm standoffs)`;
   dimEl.textContent = dims;
   dimLabel.position.set(dimBox.max.x, dimBox.max.y + 3, dimBox.max.z);
   dimBox.expandByScalar(0.4); // drawn just outside the parts, so its lines don't flicker against the board edges
@@ -1205,7 +1253,7 @@ $('board-presets').addEventListener('click', (e) => {
   if (!preset) return;
   layout = PB.cloneLayout(preset.board);
   changeLayout(() => {});
-  log(preset.name || 'Disposition chargée.', 'ok');
+  log(preset.name || 'Layout loaded.', 'ok');
 });
 renderBoardPanel();
 
@@ -1233,8 +1281,8 @@ function toggleSpace() {
   const local = tc.space === 'local';
   $('g-space').innerHTML = $(local ? 'ico-local' : 'ico-world').innerHTML + '<kbd>L</kbd>';
   $('g-space').title = local
-    ? 'Axes de la pièce : les flèches suivent son orientation (L pour revenir aux axes du monde)'
-    : 'Axes du monde (L pour passer aux axes de la pièce)';
+    ? 'Part axes: the arrows follow its orientation (L for the world axes)'
+    : 'World axes (L for the part axes)';
   $('g-space').classList.toggle('on', local);
 }
 let snapOn = true;
@@ -1273,20 +1321,23 @@ $('gizmo-bar').addEventListener('click', (e) => {
   }
 });
 
-// ---------- mini time bar, show / hide ----------
+// ---------- show / hide (toolbar): the cables, the reference objects ----------
 function setShowWires(v) {
   showWires = v;
-  $('chk-wires').checked = v;
+  document.querySelector('#toolbar [data-act="wires"]').classList.toggle('on', v);
   for (const w of wires) w.mesh.visible = v;
   rebuildWiresFor(null);
   savePrefs();
 }
-$('chk-wires').addEventListener('change', (e) => setShowWires(e.target.checked));
-function showReference(on) { for (const c of Object.values(comps)) if (c.reference) c.group.visible = on; }
-$('chk-mug').addEventListener('change', (e) => { showReference(e.target.checked); savePrefs(); });
+function showReference(on) {
+  showRefs = on;
+  document.querySelector('#toolbar [data-act="refs"]').classList.toggle('on', on);
+  for (const c of Object.values(comps)) if (c.reference) c.group.visible = on;
+  savePrefs();
+}
 
 // ---------- volumes ----------
-const SHAPES_KEY = skey('inkstation-sim-shapes-v1');
+const SHAPES_KEY = skey('shapes-v1');
 let shapeSeq = 0;
 function addShape(def) {
   def.id = def.id || `shape${++shapeSeq}`;
@@ -1341,11 +1392,11 @@ function boxAroundAll() {
   const m = 3; // clearance on each side
   const size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
   newShape('box', {
-    name: 'Boîte englobante', color: 0xffc857, opacity: 0.16,
+    name: 'Box around all', color: 0xffc857, opacity: 0.16,
     dims: { x: Math.ceil(size.x + 2 * m), y: Math.ceil(size.y + m), z: Math.ceil(size.z + 2 * m) },
     p: [center.x, Math.max(0, b.min.y), center.z],
   });
-  log(`Boîte englobante : ${dimsText(comps[selected].shape)} (3 mm de marge, hors câbles qui dépassent)`, 'ok');
+  log(`Box around all: ${dimsText(comps[selected].shape)} (3 mm clearance; cables that stick out are not counted)`, 'ok');
 }
 $('btn-box').addEventListener('click', () => newShape('box'));
 $('btn-cyl').addEventListener('click', () => newShape('cylinder'));
@@ -1353,12 +1404,13 @@ $('btn-around').addEventListener('click', boxAroundAll);
 
 function renderShapeList() {
   const list = Object.values(comps).filter((c) => c.shape);
+  $('shape-count').textContent = list.length || '';
   $('shape-list').innerHTML = list.length
-    ? list.map((c) => `<li data-id="${c.id}" class="${c.id === selected ? 'sel' : ''}">
+    ? list.map((c) => `<li data-id="${c.id}" class="${c.id === selected ? 'sel' : ''}" tabindex="0">
         <i style="background:#${c.shape.color.toString(16).padStart(6, '0')}"></i>
-        <span>${c.shape.name}</span><span class="muted mono">${dimsText(c.shape)}</span>
-        <button data-del="${c.id}" title="Supprimer">×</button></li>`).join('')
-    : '<li class="muted empty">Aucun volume pour l’instant.</li>';
+        <span>${esc(c.shape.name)}</span><span class="muted mono">${dimsText(c.shape)}</span>
+        <button data-del="${c.id}" title="Delete" aria-label="Delete ${esc(c.shape.name)}">×</button></li>`).join('')
+    : '<li class="empty">No volume yet: add a box to try the shape of the enclosure.</li>';
 }
 $('shape-list').addEventListener('click', (e) => {
   const del = e.target.closest('[data-del]')?.dataset.del;
@@ -1374,17 +1426,16 @@ function shapeEditor(id) {
     `<label class="num"><span>${label}</span><input type="number" min="1" max="600" step="1" data-dim="${key}" value="${Math.round(d.dims[key])}"><em>mm</em></label>`;
   $('info-body').innerHTML = `
     <h2><input class="title-input" data-field="name" value="${esc(d.name)}"></h2>
-    <p class="sub">Un volume pour prototyper la forme de l’objet. Étire-le avec la poignée (S) ou tape ses cotes.</p>
-    <div class="row"><span>Forme</span>
+    <p class="sub">A volume to try the shape of the object. Stretch it with the handle (S) or type its sizes.</p>
+    <div class="row"><span>Shape</span>
       <select data-field="type">${Object.entries(SHAPE_TYPES).map(([k, v]) => `<option value="${k}" ${k === d.type ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div class="nums">${cyl ? num('x', 'Diamètre') + num('y', 'Hauteur') : num('x', 'Largeur (X)') + num('z', 'Profondeur (Z)') + num('y', 'Hauteur (Y)')}
-      <label class="num"><span>Paroi (0 = plein)</span><input type="number" min="0" max="20" step="0.5" data-field="wall" value="${d.wall ?? 0}"><em>mm</em></label>
-      ${d.type === 'rbox' ? `<label class="num"><span>Rayon des arêtes</span><input type="number" min="0" max="100" step="0.5" data-field="radius" value="${d.radius ?? 4}"><em>mm</em></label>` : ''}</div>
-    ${d.type === 'extrude' ? `<p class="sub">Silhouette de profil (${(d.profile || DESK_PROFILE).length} points) étirée à ces cotes. Claude peut en dessiner d’autres.</p>` : ''}
-    <div class="row"><span>Opacité</span><input type="range" min="0.05" max="0.8" step="0.05" data-field="opacity" value="${d.opacity}"></div>
-    <div class="swatches">${SHAPE_COLORS.map((col) => `<button data-color="${col}" style="background:#${col.toString(16).padStart(6, '0')}" class="${col === d.color ? 'on' : ''}"></button>`).join('')}</div>
-    <div class="actions"><button data-act="dup">Dupliquer</button><button data-act="del">Supprimer (Suppr)</button></div>
-    <p class="back">Clique dans le vide pour revenir à l’aide.</p>`;
+    <div class="nums">${cyl ? num('x', 'Diameter') + num('y', 'Height') : num('x', 'Width (X)') + num('z', 'Depth (Z)') + num('y', 'Height (Y)')}
+      <label class="num"><span>Wall (0 = solid)</span><input type="number" min="0" max="20" step="0.5" data-field="wall" value="${d.wall ?? 0}"><em>mm</em></label>
+      ${d.type === 'rbox' ? `<label class="num"><span>Edge radius</span><input type="number" min="0" max="100" step="0.5" data-field="radius" value="${d.radius ?? 4}"><em>mm</em></label>` : ''}</div>
+    ${d.type === 'extrude' ? `<p class="sub">A side profile (${(d.profile || DESK_PROFILE).length} points) stretched to these sizes. Claude can draw others.</p>` : ''}
+    <div class="row"><span>Opacity</span><input type="range" min="0.05" max="0.8" step="0.05" data-field="opacity" value="${d.opacity}"></div>
+    <div class="swatches">${SHAPE_COLORS.map((col) => `<button data-color="${col}" aria-label="Colour #${col.toString(16).padStart(6, '0')}" style="background:#${col.toString(16).padStart(6, '0')}" class="${col === d.color ? 'on' : ''}"></button>`).join('')}</div>
+    <div class="actions"><button data-act="dup">Duplicate</button><button data-act="del" title="Delete">Delete</button></div>`;
   renderShapeList();
 }
 function selectedShape() { return selected && comps[selected]?.shape ? comps[selected] : null; }
@@ -1425,7 +1476,7 @@ $('info').addEventListener('click', (e) => {
   if (act === 'dup') {
     const p = c.group.position;
     newShape(c.shape.type, {
-      dims: { ...c.shape.dims }, color: c.shape.color, opacity: c.shape.opacity, name: `${c.shape.name} (copie)`,
+      dims: { ...c.shape.dims }, color: c.shape.color, opacity: c.shape.opacity, name: `${c.shape.name} (copy)`,
       p: [p.x + 15, p.y, p.z + 15], r: [c.group.rotation.x, c.group.rotation.y, c.group.rotation.z],
     });
   }
@@ -1438,9 +1489,10 @@ renderShapeList();
 // =====================================================================
 // Configurations: save / load / export / import, undo / redo
 // =====================================================================
-const CONFIGS_KEY = skey('inkstation-sim-configs-v1');
+const CONFIGS_KEY = skey('configs-v1');
+let currentVariant = null; // name of the variant last loaded or saved (top bar)
 // the scene as a variant (see js/project.js); angles in degrees
-function getConfig(name = $('cfg-name').value.trim() || 'Sans nom') {
+function getConfig(name = $('cfg-name').value.trim() || currentVariant || 'Unnamed') {
   const parts = {};
   for (const [id, v] of Object.entries(layoutData())) parts[id] = { p: v.p, r: toDeg(v.r), ...(partOptions[id] || {}) };
   return {
@@ -1509,7 +1561,9 @@ function syncProject(next) {
   updateDesignUi();
   SIM = Object.keys(sim.parts).length > 0 || !!sim.firmware;
   document.body.classList.toggle('nosim', !SIM);
+  if (!SIM && mode !== 'design') setMode('design');
   panel?.build();
+  renderPartList();
 }
 // fn changes a copy of the project; checked, applied to the scene, then saved
 // to <project>/dryfit.json through dryfit.py and shared with the other browsers
@@ -1533,7 +1587,7 @@ async function editProject(fn) {
   const saved = await store.writeProject(project).then(() => true, (err) => { console.warn(err); return false; });
   liveBus.publish({ project: { dir: PROJECT_DIR, rev: Date.now() } });
   liveBus.publishConfig();
-  if (!saved) log(`Impossible d’écrire ${inProject('dryfit.json')} : la modification est seulement dans cette page.`, 'warn');
+  if (!saved) log(`Cannot write ${inProject('dryfit.json')}: the change is only in this page.`, 'warn');
   return result;
 }
 // another browser changed the project file: load it again
@@ -1565,7 +1619,7 @@ function recordHistory(now = false) {
 function flushHistory() { if (hist.timer) recordHistory(true); }
 function undo() {
   flushHistory();
-  if (hist.idx <= 0) { log('Rien à annuler.', ''); return; }
+  if (hist.idx <= 0) { log('Nothing to undo.', ''); return; }
   hist.idx--;
   applyConfig(JSON.parse(hist.list[hist.idx]), { fromHistory: true });
   updateHistoryUi();
@@ -1591,7 +1645,7 @@ function localConfigs() {
   try { return JSON.parse(localStorage.getItem(CONFIGS_KEY) || '[]'); } catch { return []; }
 }
 async function saveNamedConfig() {
-  const name = $('cfg-name').value.trim() || `Layout ${new Date().toLocaleDateString('fr-CA')}`;
+  const name = $('cfg-name').value.trim() || `Layout ${new Date().toLocaleDateString('sv-SE')}`;
   $('cfg-name').value = name;
   if (store.server) {
     try {
@@ -1611,15 +1665,34 @@ async function saveNamedConfig() {
   renderConfigLists();
   log(`Variant “${name}” kept in this browser. “Download .json” keeps a file of it.`, 'ok');
 }
-$('cfg-save').addEventListener('click', saveNamedConfig);
+$('cfg-save').addEventListener('click', () => {
+  // nothing named yet: ask for a name first, in the variants menu
+  if (!currentVariant && !$('cfg-name').value.trim()) { toggleVariantMenu(true); $('cfg-name').focus(); return; }
+  saveNamedConfig();
+});
+$('cfg-save2').addEventListener('click', () => { saveNamedConfig(); toggleVariantMenu(false); });
+$('cfg-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { saveNamedConfig(); toggleVariantMenu(false); } });
+// the variants menu (top bar): the layouts of the project, the browser backups, files
+function toggleVariantMenu(open = $('var-menu').hidden) {
+  $('var-menu').hidden = !open;
+  $('var-btn').setAttribute('aria-expanded', String(open));
+  if (open) {
+    const r = $('var-btn').getBoundingClientRect();
+    $('var-menu').style.left = `${Math.max(8, r.left)}px`;
+  }
+}
+$('var-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleProjectMenu(false); toggleVariantMenu(); });
+addEventListener('click', (e) => { if (!e.target.closest('#var-menu, #var-btn, #cfg-save')) toggleVariantMenu(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleVariantMenu(false); });
 function loadConfig(cfg, from) {
   try {
     applyConfig(cfg);
     currentVariant = cfg.name || null;
+    toggleVariantMenu(false);
     renderConfigLists();
     log(`Variant “${cfg.name || 'unnamed'}” loaded (${from}). Ctrl+Z goes back.`, 'ok');
   } catch (err) {
-    log(`Impossible de charger cette config : ${err.message}.`, 'warn');
+    log(`Cannot load this variant: ${err.message}.`, 'warn');
   }
 }
 
@@ -1649,13 +1722,15 @@ function slugify(t) {
 // ---- lists: the variants of the project, and what this browser keeps (the
 // automatic backups, or every save when the page has no dryfit.py to write files) ----
 let projectConfigs = [];
-let currentVariant = null; // name of the variant last loaded or saved
 function renderConfigLists() {
   const loc = localConfigs();
+  $('var-name').textContent = currentVariant || 'Unsaved layout';
+  $('var-name').classList.toggle('saved', !!currentVariant);
+  if (currentVariant && document.activeElement !== $('cfg-name')) $('cfg-name').value = currentVariant;
   const cur = (n) => (n === currentVariant ? ' class="current" aria-current="true"' : '');
   $('cfg-project').innerHTML = projectConfigs.length
     ? projectConfigs.map((c, i) => `<li data-project="${i}"${cur(c.name)} title="Load ${esc(c.file)}"><span>${esc(c.name)}</span></li>`).join('')
-    : `<li class="empty">${store.server ? 'No variant yet: name the layout on screen and save it.' : 'No variant in this project.'}</li>`;
+    : `<li class="empty">${store.server ? 'No variant yet: name this layout above and save it.' : 'No variant in this project.'}</li>`;
   $('cfg-local-title').textContent = store.server ? `Backups in this browser (${loc.length})` : `Saved in this browser (${loc.length})`;
   $('cfg-local-box').hidden = store.server && !loc.length;
   if (!store.server) $('cfg-local-box').open = true;
@@ -1702,8 +1777,9 @@ for (const b of document.querySelectorAll('#prj-menu [data-prj]')) if (b.dataset
 function toggleProjectMenu(open = $('prj-menu').hidden) {
   $('prj-menu').hidden = !open;
   $('prj-btn').setAttribute('aria-expanded', String(open));
+  if (open) $('prj-menu').style.left = `${Math.max(8, $('prj-btn').getBoundingClientRect().left)}px`;
 }
-$('prj-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleProjectMenu(); });
+$('prj-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleVariantMenu(false); toggleProjectMenu(); });
 addEventListener('click', (e) => { if (!e.target.closest('#prj-menu')) toggleProjectMenu(false); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleProjectMenu(false); });
 const parentOf = (p) => p.replace(/[\\/][^\\/]+$/, '');
@@ -1740,18 +1816,72 @@ const others = (session?.recent || []).filter((p) => p.path !== PROJECT_DIR).sli
 $('prj-recent-group').hidden = !others.length;
 $('prj-recent').innerHTML = others.map((p) => `<button role="menuitem" data-path="${esc(p.path)}" title="${esc(p.path)}">${esc(p.name)}</button>`).join('');
 
-// ---- the parts library (drawer): add a part to the scene ----
+// ---- the left panel's tabs: the project (parts, wiring, volumes), the library ----
 let libView = null;
-function toggleLibrary(open = $('lib-drawer').hidden) {
-  $('lib-drawer').hidden = !open;
-  document.querySelector('#toolbar [data-act="library"]').classList.toggle('on', open);
-  if (!open) { closePartSheet(); return; }
-  if (!libView) {
+let leftTab = 'project';
+function setLeftTab(tab) {
+  if (!['project', 'library'].includes(tab)) return;
+  leftTab = tab;
+  for (const b of document.querySelectorAll('#left .tabs [data-tab]')) {
+    b.classList.toggle('on', b.dataset.tab === tab);
+    b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  }
+  $('tab-project').hidden = tab !== 'project';
+  $('tab-library').hidden = tab !== 'library';
+  if (tab !== 'library') closePartSheet();
+  if (tab === 'library' && !libView) {
     libView = libraryView($('lib-grid'), lib, { pxPerMm: 2, onOpen: (id) => openPartSheet(lib, id, sheetOptions(id)) });
     for (const b of $('lib-grid').querySelectorAll('.lib-part')) b.draggable = true;
   }
-  $('lib-search').focus();
+  if (tab === 'project') window.ink?.refreshCables?.(); // the cable list fills only while it shows
+  savePrefs();
 }
+document.querySelector('#left .tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tab]')?.dataset.tab;
+  if (t) { setLeftTab(t); if (t === 'library') $('lib-search').focus(); }
+});
+
+// ---- the parts tree (Project tab): every part, the board items under the board ----
+function partLabel(id) {
+  const c = comps[id];
+  return c?.labelEl?.textContent || project.parts[id]?.label || BOARD_DEF?.items?.[id]?.label || BOARD_DEF?.items?.[id]?.name || id;
+}
+function renderPartList() {
+  if (!$('part-list')) return;
+  const roots = Object.keys(comps).filter((id) => comps[id].dragRoot === id && !comps[id].shape);
+  // a board item: a module mounted on the board is a part of its own (selected as
+  // such); a header, passives or pads select the board. Item ids may be part ids
+  // too (the screen's connector is 'screen'), so items carry data-item.
+  const row = (id, item = false) => {
+    const it = item && BOARD_DEF.items[id];
+    const c = item ? (comps[id]?.dragRoot === BOARD_ID ? comps[id] : null) : comps[id];
+    const label = it ? it.label || it.name || id : partLabel(id);
+    const meta = (c?.part && lib.meta(c.part)) || (it?.part && lib.meta(it.part)) || null;
+    const sub = meta?.name && meta.name !== label ? meta.name : (it ? it.kind || '' : '');
+    const target = c ? id : BOARD_ID;
+    return `<li data-id="${esc(target)}" tabindex="0" class="${item ? 'child' : ''}${c && id === selected ? ' sel' : ''}">
+      <span>${esc(label)}</span><span class="muted">${esc(sub)}</span></li>`;
+  };
+  const html = [];
+  for (const id of roots) {
+    html.push(row(id));
+    if (id === BOARD_ID) for (const it of Object.keys(BOARD_DEF.items || {})) html.push(row(it, true));
+  }
+  $('part-list').innerHTML = html.join('') || '<li class="empty">No part yet: drag one from the Library tab.</li>';
+  $('parts-count').textContent = roots.length || '';
+}
+function pickFromList(e, list) {
+  const li = e.target.closest('li[data-id]');
+  if (!li || e.target.closest('button')) return;
+  if (comps[li.dataset.id]) select(li.dataset.id);
+}
+$('part-list').addEventListener('click', (e) => pickFromList(e, 'parts'));
+for (const el of [$('part-list'), $('shape-list')]) {
+  el.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('li[data-id]')) { e.preventDefault(); e.target.click(); }
+  });
+}
+renderPartList();
 function sheetOptions(partId) {
   const m = lib.meta(partId);
   return {
@@ -1790,7 +1920,6 @@ async function addFromLibrary(partId, at = null) {
     log(`Cannot add ${m.name}: ${err.message}.`, 'warn');
   }
 }
-$('lib-close').addEventListener('click', () => toggleLibrary(false));
 // drag a part from the drawer and drop it on the scene: it lands where it is dropped
 const DND_TYPE = 'application/x-dryfit-part';
 $('lib-grid').addEventListener('dragstart', (e) => {
@@ -1910,10 +2039,10 @@ updateDesignUi();
 function savePrefs() {
   if (!prefsReady) return;
   const open = {};
-  document.querySelectorAll('#sim details').forEach((d) => { const k = d.querySelector('summary')?.textContent.trim(); if (k) open[k] = d.open; });
+  document.querySelectorAll('#left details').forEach((d) => { const k = d.querySelector('summary')?.firstChild?.textContent.trim(); if (k) open[k] = d.open; });
   localStorage.setItem(PREFS_KEY, JSON.stringify({
-    mode, wires: showWires, mug: $('chk-mug').checked, labels, xray,
-    info: $('info').classList.contains('collapsed'),
+    mode, wires: showWires, mug: showRefs, labels, xray, log: !$('log').classList.contains('collapsed'),
+    tab: leftTab,
     speed: mode === 'design' ? speedBeforeDesign : speed, open,
     camera: { pos: camera.position.toArray(), target: controls.target.toArray() },
   }));
@@ -1922,19 +2051,20 @@ function savePrefs() {
   let p = null;
   try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); } catch { /* ignore */ }
   if (p) {
-    if (p.open) document.querySelectorAll('#sim details').forEach((d) => { const k = d.querySelector('summary')?.textContent.trim(); if (k in p.open) d.open = p.open[k]; });
-    if (p.speed !== undefined) setSpeed(p.speed);
-    if (p.mode && p.mode !== mode) setMode(p.mode);
+    if (p.open) document.querySelectorAll('#left details').forEach((d) => { const k = d.querySelector('summary')?.firstChild?.textContent.trim(); if (k in p.open) d.open = p.open[k]; });
+    if (p.mode === 'proto' && SIM) setMode('proto');
+    if (p.speed !== undefined) { if (mode === 'design') speedBeforeDesign = p.speed || 60; else setSpeed(p.speed); }
+    if (p.tab) setLeftTab(p.tab);
     if (p.wires !== undefined) setShowWires(p.wires);
-    if (p.mug !== undefined) { $('chk-mug').checked = p.mug; showReference(p.mug); }
+    if (p.mug !== undefined) showReference(p.mug);
+    if (p.log !== undefined) setLogOpen(p.log);
     if (p.labels !== undefined) setLabels(p.labels);
     if (p.xray && board) { xray = true; document.querySelector('#toolbar [data-act="xray"]').classList.add('on'); board.setXray(true); }
-    if (p.info !== undefined) setInfoCollapsed(p.info);
     if (p.camera) { camAnim = null; camera.position.fromArray(p.camera.pos); controls.target.fromArray(p.camera.target); controls.update(); }
   }
   prefsReady = true;
 })();
-document.querySelectorAll('#sim details').forEach((d) => d.addEventListener('toggle', savePrefs));
+$('left').addEventListener('toggle', (e) => { if (e.target.tagName === 'DETAILS') savePrefs(); }, true);
 controls.addEventListener('end', savePrefs);
 requestAnimationFrame(frame);
 setTimeout(() => $('toast').classList.add('hide'), 9000);
@@ -1943,7 +2073,7 @@ window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
   wires, lib, sim, getProject: () => project, editProject, boardId: BOARD_ID, projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
-  select, setMode, setShowWires, log, undo, redo, setLabels, frameView,
+  select, setMode, setShowWires, log, undo, redo, setLabels, frameView, refsShown: () => showRefs,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },
 });
 window.ink.live = installLive({
@@ -1957,9 +2087,10 @@ window.ink.live = installLive({
     list.unshift(getConfig(name));
     localStorage.setItem(CONFIGS_KEY, JSON.stringify(list.slice(0, 30)));
     renderConfigLists();
-    log(`Ta scène d’avant la synchro est gardée dans « Dans ce navigateur » : ${name}.`, '');
+    log(`Your scene from before the sync is kept in this browser (variants menu): ${name}.`, '');
   },
   setCamera(pos, target) {
     camAnim = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), v: { pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target) } };
   },
 }); // handy for poking around in the console
+window.ink.refreshCables?.(); // the Wiring list, now that the agent API exists
