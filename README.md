@@ -21,6 +21,9 @@ them, and the tool tells you whether everything fits.
 - **Wiring sheet**: an A4 blueprint lying on the desk. Click a pin, then the
   pin it goes to; the cables, connectors and perfboard wires follow in 3D. It
   prints as a wiring diagram.
+- **Groups**: pick several parts and volumes (Shift+click, or a rectangle),
+  move and turn them together, name them, and open a group alone on screen to
+  work inside.
 - **Perfboard layout**: move the modules from hole to hole, swap straight
   Dupont, right-angle headers or soldered wires, see the wiring underneath.
 - **Enclosure scripts**: parametric volumes (extruded profiles, bosses,
@@ -65,6 +68,9 @@ menu first.
   buy and what fails) and its volumes; **Add a part** (or A) opens the
   library: drag a part onto the mat. **Wiring** (or W) goes over to the wiring
   sheet: click two pins to connect them, a line to remove it.
+- **Several things**: Shift+click, or Shift+drag around them; Ctrl+G makes
+  them a group, a double-click opens it alone on screen, Esc goes back out.
+  Ctrl+D duplicates, Delete removes.
 - **Run** (when the project has a simulation): the bench is powered (a green
   glow runs around it), the clock and the firmware stub run, click a switch
   or a button to use it; the left panel shows what each part does, and the

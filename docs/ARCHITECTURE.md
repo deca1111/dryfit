@@ -102,7 +102,9 @@ toggle that is on stays down with its LED lit.
   controls and readouts, usable in both modes: the mug's drink, the USB
   cable), Turn / Remove, and its details folded under *About this part*. The
   selection is marked in the scene with corner brackets drawn over
-  everything; a selected volume also lights its edges.
+  everything; a selected volume also lights its edges. Several things can be
+  selected at once and made a group; a group, or the perfboard, opens alone on
+  screen (`docs/CONSTRUCTION.md`).
 - **The desk**: the mat (40 × 30 cm) lies on a wider desk; parts can be
   dragged off it. A bedside alarm clock behind the mat shows the simulated
   time (the real time without a simulation). It and the reference objects
@@ -232,9 +234,13 @@ A variant (`variants/<name>.json`) is one arrangement of those parts:
   "board":  { "cols": 24, "rows": 10, "mm": [70, 30], "standoff": { "len": 4, "side": "under" },
               "items": { "esp": { "at": [0, 2], "mount": "solder" }, "sensor": { "at": [23, 3], "conn": "solder" } } },
   "parts":  { "screen": { "p": [0, 26.6, 5.5], "r": [60, 0, 0], "mount": "screws" } },
-  "shapes": [ { "type": "extrude", "name": "Shell", "wall": 2.5, "profile": [[26.5, 0], "…"], "p": [0, 0, 0], "r": [0, -90, 0] } ]
+  "shapes": [ { "type": "extrude", "name": "Shell", "wall": 2.5, "profile": [[26.5, 0], "…"], "p": [0, 0, 0], "r": [0, -90, 0] } ],
+  "groups": [ { "id": "lid", "name": "Lid", "members": ["screen", "button", "shape4"] } ]
 }
 ```
+
+`groups` (only when there are some) names sets of parts, volumes and other
+groups, picked, moved and opened together; each member keeps its own pose.
 
 `board` is the perfboard layout (size in holes, optional real size, standoffs,
 where each item sits and how it is mounted: `mount` socket / solder for a

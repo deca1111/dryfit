@@ -1,7 +1,7 @@
 # Building by hand
 
 Design of the construction tools: wiring, selecting several things, groups and
-the perfboard bench. Status (2026-12-21): stage 1 is built, stages 2 to 4 are not.
+the perfboard bench. Status (2026-12-21): stages 1 and 2 are built, 3 and 4 are not.
 
 ## Why
 
@@ -35,8 +35,8 @@ automatic overwrites what was set by hand.
 | `cables` | yes (Wiring section) | |
 | `connect`, `disconnect`, `connections` | yes (the wiring sheet) | 1, done |
 | `wire`, `unwire` (one cable, its kind and colour) | made by the sheet; no way to change the kind or the colour | 3 |
-| `move`, `turn` | with the handle; no typed values for a part | 2 |
-| `select` | one thing at a time | 2 |
+| `move`, `turn` | yes: the handle, or typed values | 2, done |
+| `select`, `group`, `ungroup`, `open`, `duplicate` | yes | 2, done |
 | `board`: size and mounting | yes; not the real size in mm nor the standoffs | 3 |
 | `block` | dragging a block works, nothing says so | 3 |
 | board items and nets | the connectors and their nets follow the sheet; modules and passives by hand in `dryfit.json` | 3 |
@@ -86,42 +86,54 @@ A connector dryfit made is a board item with `"auto": true, "for": "<part>"`. A
 variant saved before it existed does not know its place: it gets the nearest free
 holes when that variant is opened.
 
-## Stage 2: several things at once, and groups
+## Stage 2: several things at once, and groups (built)
 
 **Selecting**
 
-- Shift+click adds or removes a thing, in the scene and in the lists on the left.
-- Shift+drag on empty space draws a selection rectangle (a plain drag still orbits).
+- Shift+click (or Ctrl+click) adds or removes a thing, in the scene, on the
+  labels and in the lists on the left. Ctrl+A picks everything.
+- Shift+drag on empty space draws a selection rectangle (a plain drag still
+  orbits): it adds what is entirely inside.
 - Every selected thing has its brackets; the handle sits at their common centre
-  and moves or turns them together.
-- The inspector says "3 parts" and offers what applies to all: Group, Turn,
-  Duplicate, Remove. For a single part it also gets typed X, Y, Z and angles.
+  and moves or turns them together. Dragging one of them moves them all.
+- The inspector counts them, gives their size together and offers what applies
+  to all: Group, Turn, Duplicate (Ctrl+D), Remove (Delete). A copy has no
+  connections. Each is one step for Ctrl+Z.
+- A single part or volume gets its position and angles as numbers to type.
+- What sits on the perfboard moves with it, and the perfboard can be neither
+  duplicated nor removed (it says why).
 
 **Groups**
 
 - Group (Ctrl+G) and Ungroup (Ctrl+Shift+G). A group has a name, can hold
   parts, volumes and other groups, and shows as a branch of the Parts tree.
-- A click on a member selects the whole group. A double-click opens the group.
+- A click on a member selects the whole group; a click in the Parts tree selects
+  the member alone, and "Take it out" is there. A thing is in one group at most.
+- While running, groups do not count: a click uses the part itself.
 
 **Opening** (the same view for a group and for the perfboard)
 
-- The rest of the scene is hidden, as Underside does now, and the camera
+- A double-click hides the rest of the scene, as Underside does, and the camera
   frames the group. The top of the scene shows `Weather station › Lid`; Esc or
-  a click on the first name closes it.
-- Inside, a click selects a single member, and a part added from the library
-  joins the group.
-- Opening is a way to look: it is not saved, and changes nothing by itself.
+  a click on a name goes back out, and the camera returns to where it was.
+- Inside, a click selects a single member; a part added from the library or a
+  new volume joins the group.
+- Opening is a way to look: it is not saved, and changes nothing by itself. The
+  checks (`collisions`, `fits`, `cables`) still see the whole scene. Run and the
+  wiring sheet close it.
 
-**Data.** Groups are part of a variant, beside the poses:
+**Data.** Groups are part of a variant, beside the poses (no `groups` key when
+there is none):
 
 ```json
 "groups": [{ "id": "lid", "name": "Lid", "members": ["screen", "button", "shape4"] }]
 ```
 
 Members keep their own position in the scene, so existing variants, scripts,
-collisions and the baseline do not change. API: `ink.select([ids])`,
-`ink.group(name, ids)`, `ink.ungroup(id)`, `ink.open(id)`, and `move` / `turn`
-take a group.
+collisions and the baseline do not change. The logic is in `js/groups.js`
+(`node --test tests/groups.test.mjs`). API: `ink.select([ids])`,
+`ink.group(name, ids)`, `ink.ungroup(id)`, `ink.groups()`, `ink.open(id)`,
+`ink.duplicate(ids)`, and `move` / `turn` / `describe` take a group.
 
 ## Stage 3: the perfboard bench
 

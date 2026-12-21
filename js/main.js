@@ -20,6 +20,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { projectDialog, chooseFolder } from './project-dialog.js';
 import { wiringSheet } from './sheet.js';
+import * as G from './groups.js';
 import { placeMissing, connect, disconnect, disconnectPart, resolvePin, netlist } from './wiring.js';
 
 const lib = await loadLibrary();
@@ -177,7 +178,13 @@ let panel = null; // the simulation panel, built once the firmware is in place
 const comps = {};
 const pickRoots = [];
 const wires = [];
-let selected = null;
+let selected = null; // the part or volume that is picked alone (null for several, or a group)
+let picked = []; // everything that is picked: ids of parts, volumes and groups
+let groups = []; // js/groups.js, saved with the variant
+let openId = null; // the group (or the perfboard) that is open: alone on screen
+let openIds = null; // the parts and volumes shown then
+const pivot = new THREE.Object3D(); // what the 3D handle holds when several things are picked
+let flipPose = null; // the board's pose in the layout, while the underside view is on (see startUnderside)
 let showWires = true;
 let showRefs = true; // reference objects (a mug…), for scale
 // undo / redo: snapshots of the whole configuration (see "Configurations" below)
@@ -204,11 +211,13 @@ function addComp(id, built, { pos = [0, 0], ry = 0, dragRoot = null, label, labe
   }
   tag(built.group, id);
   comps[id] = c;
+  placeInView(c);
   if (label) {
     const el = document.createElement('div');
     el.className = 'label';
     el.textContent = label;
-    el.addEventListener('pointerdown', (e) => { e.stopPropagation(); select(id); });
+    el.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.button === 0) clickThing(id, adds(e)); });
+    el.addEventListener('dblclick', (e) => { e.stopPropagation(); openFrom(id); });
     const obj = new CSS2DObject(el);
     obj.position.set(0, labelY, labelZ);
     built.group.add(obj);
@@ -302,7 +311,7 @@ function mountBoard() {
   });
   comps[BOARD_ID].home = BOARD_HOME;
   if (prev) { board.group.rotation.x = prev.rx; board.group.rotation.z = prev.rz; board.group.position.y = prev.y; }
-  if (ready && selected && comps[selected]?.dragRoot === BOARD_ID) attachGizmo();
+  if (ready && picked.length) attachGizmo();
   // what is mounted on the board can be picked too (modules, passives); it moves with the board
   for (const [id, it] of Object.entries(BOARD_DEF.items)) {
     if (board.modules[id]) {
@@ -316,7 +325,7 @@ function mountBoard() {
   applyPartOptions();
   if (!ready) return;
   rebuildWiresFor(BOARD_ID);
-  if (selected && comps[selected]?.labelEl) comps[selected].labelEl.classList.add('sel');
+  markLabels();
   updateFootprint();
   updateDesignUi();
 }
@@ -355,14 +364,14 @@ function addPart(id, def) {
   c.part = def.part;
   // reference objects (a mug…) give a sense of scale: not counted in the measures
   c.reference = lib.meta(def.part).category === 'reference';
-  if (c.reference) c.group.visible = showRefs;
+  placeInView(c);
   return c;
 }
 function removePart(id) {
   const c = comps[id];
   if (!c) return;
   if (tc.object === c.group) tc.detach();
-  if (selected === id) select(null);
+  unpick(id);
   scene.remove(c.group);
   pickRoots.splice(pickRoots.indexOf(c.group), 1);
   c.labelEl?.remove();
@@ -375,7 +384,7 @@ function removePart(id) {
 // the same part built again (an option changed), where it stands
 function rebuildPart(id) {
   const old = comps[id];
-  const was = selected === id;
+  const was = pickedRoots().includes(old);
   if (tc.object === old.group) tc.detach();
   scene.remove(old.group);
   pickRoots.splice(pickRoots.indexOf(old.group), 1);
@@ -389,7 +398,7 @@ function rebuildPart(id) {
   rebuildWiresFor(id);
   updateFootprint();
   panel?.build();
-  if (was) { selected = null; select(id); }
+  if (was) select(picked);
 }
 for (const [id, def] of Object.entries(project.parts)) if (id !== BOARD_ID) addPart(id, def);
 applyPartOptions();
@@ -475,8 +484,8 @@ function endPoint(ref) {
 const UP = new THREE.Vector3(0, 1, 0);
 // set by window.ink: returns a test "is this point inside the enclosure?" (or null)
 let wireGuard = null;
-let flipPose = null; // the board's pose in the layout, while the underside view is on (see startUnderside)
 function buildWire(w) {
+  if (w.kind !== 'usb') w.mesh.visible = showWires && wireInView(w); // the USB cable shows while it is plugged in
   const A = endPoint(w.from);
   let B;
   if (w.kind === 'usb') {
@@ -495,7 +504,7 @@ function buildWire(w) {
     const h = w.housings[i];
     if (!h) return;
     h.userData.needed = E.housing ?? !!(i === 0 ? w.housingA : w.housingB);
-    h.visible = h.userData.needed && showWires && !flipPose;
+    h.visible = h.userData.needed && showWires && wireInView(w);
     if (!h.userData.needed) return;
     h.position.copy(E.p).addScaledVector(E.d, 7);
     h.quaternion.setFromUnitVectors(UP, E.d);
@@ -592,26 +601,33 @@ const brackets = new LineSegments2(new LineSegmentsGeometry(), bracketMat);
 brackets.renderOrder = 20;
 brackets.visible = false;
 scene.add(brackets);
-let litShape = null;
-function updateFootprint() {
-  const c = selected && comps[selected];
-  const shape = c?.shape ? c : null;
-  if (litShape !== shape) { litShape?.setSelected?.(false); shape?.setSelected?.(true); litShape = shape; }
-  const box = c && new THREE.Box3().setFromObject(c.group);
-  if (!box || box.isEmpty()) { brackets.visible = false; return; }
+let litShapes = new Set();
+function bracketPoints(box, pts) {
   box.expandByScalar(3);
   const size = box.getSize(new THREE.Vector3());
   const len = [size.x, size.y, size.z].map((v) => Math.min(Math.max(v * 0.3, 5), v / 2, 22));
-  const pts = [];
   for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
     const sx = x === box.min.x ? 1 : -1, sy = y === box.min.y ? 1 : -1, sz = z === box.min.z ? 1 : -1;
-    pts.push(new THREE.Vector3(x, y, z), new THREE.Vector3(x + sx * len[0], y, z));
-    pts.push(new THREE.Vector3(x, y, z), new THREE.Vector3(x, y + sy * len[1], z));
-    pts.push(new THREE.Vector3(x, y, z), new THREE.Vector3(x, y, z + sz * len[2]));
+    pts.push(x, y, z, x + sx * len[0], y, z, x, y, z, x, y + sy * len[1], z, x, y, z, x, y, z + sz * len[2]);
   }
-  brackets.geometry.dispose();
-  brackets.geometry = new LineSegmentsGeometry().setPositions(pts.flatMap((p) => [p.x, p.y, p.z]));
-  brackets.visible = true;
+}
+function updateFootprint() {
+  const lit = new Set(pickedRoots().filter((c) => c.shape));
+  for (const c of litShapes) if (!lit.has(c)) c.setSelected?.(false);
+  for (const c of lit) if (!litShapes.has(c)) c.setSelected?.(true);
+  litShapes = lit;
+  const pts = []; // one set of brackets for each thing, one for a whole group
+  for (const u of picked) {
+    const box = comps[u] ? new THREE.Box3().setFromObject(comps[u].group) : boxOf(pickedRoots([u]));
+    if (!box.isEmpty()) bracketPoints(box, pts);
+  }
+  brackets.visible = pts.length > 0;
+  if (pts.length) {
+    brackets.geometry.dispose();
+    brackets.geometry = new LineSegmentsGeometry().setPositions(pts);
+  }
+  if (tc?.object === pivot && !tc.dragging) placePivot();
+  updatePose();
 }
 
 const LAYOUT_KEY = skey('layout-v1');
@@ -709,27 +725,36 @@ function floorPoint(e) {
 }
 
 const canvas = renderer.domElement;
+const adds = (e) => mode === 'design' && (e.shiftKey || e.ctrlKey || e.metaKey); // adds to what is picked
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || sheet?.open) return;
   if (tc.object && tc.axis !== null) { controls.enabled = false; drag = { gizmo: true }; return; }
   const hit = pick(e);
-  if (!hit) { drag = { empty: true, x: e.clientX, y: e.clientY }; return; }
+  if (!hit) {
+    drag = { empty: true, x: e.clientX, y: e.clientY, add: adds(e) };
+    if (mode === 'design' && e.shiftKey) { drag.box = true; controls.enabled = false; canvas.setPointerCapture(e.pointerId); }
+    return;
+  }
   controls.enabled = false;
   canvas.setPointerCapture(e.pointerId);
   if (hit.wireId !== undefined) { drag = { wire: hit.wireId, x: e.clientX, y: e.clientY }; return; }
+  const root = comps[comps[hit.compId].dragRoot], unit = unitOf(hit.compId);
+  const many = picked.length > 1 && pickedRoots().includes(root);
   const blockId = hit.object.userData.blockId;
-  if (mode === 'design' && blockId && flipT === 0) {
+  if (mode === 'design' && blockId && flipT === 0 && !many && !isGroup(unit) && !adds(e)) {
     const lp = boardPoint(e);
     const [hi, hj] = lp ? PB.holeAt(layout, lp.x, lp.z) : layout.items[blockId].at;
     const [bi, bj] = layout.items[blockId].at;
     drag = { block: blockId, grab: [hi - bi, hj - bj], hit, x: e.clientX, y: e.clientY, moved: false };
     return;
   }
-  const root = comps[comps[hit.compId].dragRoot];
-  const fp = floorPoint(e) || hit.point;
+  // everything that is picked moves together, and so does a group
+  const roots = many ? pickedRoots() : pickedRoots([unit]);
+  const home = roots.map((c) => c.group.position.clone());
+  const room = (k, max) => [Math.max(...home.map((h) => -max - h[k])), Math.min(...home.map((h) => max - h[k]))];
   drag = {
-    hit, root, x: e.clientX, y: e.clientY, moved: false,
-    off: new THREE.Vector3(root.group.position.x - fp.x, 0, root.group.position.z - fp.z),
+    hit, roots, home, add: adds(e), x: e.clientX, y: e.clientY, moved: false,
+    from: (floorPoint(e) || hit.point).clone(), dx: room('x', DESK_X), dz: room('z', DESK_Z),
   };
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -748,20 +773,20 @@ canvas.addEventListener('pointermove', (e) => {
     }
     return;
   }
-  if (drag && drag.root) {
+  if (drag && drag.roots) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
     drag.moved = true;
     canvas.style.cursor = 'grabbing';
     const fp = floorPoint(e);
     if (!fp) return;
-    const g = drag.root.group;
-    g.position.x = THREE.MathUtils.clamp(fp.x + drag.off.x, -DESK_X, DESK_X);
-    g.position.z = THREE.MathUtils.clamp(fp.z + drag.off.z, -DESK_Z, DESK_Z);
-    rebuildWiresFor(drag.root.id);
+    const dx = THREE.MathUtils.clamp(fp.x - drag.from.x, ...drag.dx), dz = THREE.MathUtils.clamp(fp.z - drag.from.z, ...drag.dz);
+    drag.roots.forEach((c, i) => { c.group.position.x = drag.home[i].x + dx; c.group.position.z = drag.home[i].z + dz; });
+    rebuildWiresFor(drag.roots.length === 1 ? drag.roots[0].id : null);
     updateFootprint();
     if (mode === 'design') updateDesignUi();
     return;
   }
+  if (drag?.box) { drawBox(drag, e); return; }
   if (drag) return;
   const hit = pick(e);
   canvas.style.cursor = !hit ? (sheet?.hit(raycaster) ? 'pointer' : 'default')
@@ -776,20 +801,28 @@ canvas.addEventListener('pointerup', (e) => {
   controls.enabled = true;
   canvas.style.cursor = 'default';
   if (d.gizmo) return;
+  $('marquee').hidden = true;
   if (d.empty) {
+    if (d.box && Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4) { pickBox(d, e); return; }
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4) return;
     pick(e);
-    if (sheet?.hit(raycaster)) sheet.setOpen(true); else select(null);
+    if (sheet?.hit(raycaster)) sheet.setOpen(true); else if (!d.add) select(null);
     return;
   }
   if (d.wire !== undefined) { selectWire(d.wire); return; }
   if (d.block && d.moved) { saveBoard(); return; }
-  if (d.moved) { saveLayout(); return; }
+  if (d.moved) { saveMoved(d.roots); return; }
   if (d.hit.object.userData.underside) { selectUnderside(d.hit.object); return; }
   const id = d.hit.compId;
-  select(id);
+  clickThing(id, d.add);
   if (mode === 'design' || !SIM) return;
   sim.parts[id]?.click?.(sim);
+});
+
+canvas.addEventListener('dblclick', (e) => {
+  if (mode !== 'design' || sheet?.open) return;
+  const hit = pick(e);
+  if (hit?.compId) openFrom(hit.compId);
 });
 
 const controls = new OrbitControls(camera, canvas);
@@ -808,8 +841,33 @@ tc.setTranslationSnap(1);
 tc.setRotationSnap(THREE.MathUtils.degToRad(15));
 scene.add(tc.getHelper ? tc.getHelper() : tc);
 tc.addEventListener('dragging-changed', (e) => { controls.enabled = !e.value; });
+// several things, or a group: the handle holds a pivot at their common centre,
+// and they follow it
+let hold = null; // where everything was when the handle was grabbed
+const setPose = (c, m) => m.decompose(c.group.position, c.group.quaternion, new THREE.Vector3());
+function placePivot() {
+  boxOf(pickedRoots()).getCenter(pivot.position).round(); // whole mm: the 1 mm steps stay 1 mm
+  pivot.rotation.set(0, 0, 0);
+  pivot.updateMatrixWorld();
+}
+scene.add(pivot);
+tc.addEventListener('mouseDown', () => {
+  if (tc.object !== pivot) return;
+  pivot.updateMatrix();
+  hold = { inv: pivot.matrix.clone().invert(), from: pickedRoots().map((c) => { c.group.updateMatrix(); return [c, c.group.matrix.clone()]; }) };
+});
 function gizmoRoot() { return Object.values(comps).find((c) => c.group === tc.object); }
 tc.addEventListener('objectChange', () => {
+  if (tc.object === pivot) {
+    if (!hold) return;
+    pivot.updateMatrix();
+    const by = pivot.matrix.clone().multiply(hold.inv);
+    for (const [c, m] of hold.from) setPose(c, by.clone().multiply(m));
+    rebuildWiresFor(null);
+    updateFootprint();
+    updateDesignUi();
+    return;
+  }
   const root = gizmoRoot();
   if (!root) return;
   if (root.shape) root.live();
@@ -818,6 +876,12 @@ tc.addEventListener('objectChange', () => {
   updateDesignUi();
 });
 tc.addEventListener('mouseUp', () => {
+  if (tc.object === pivot && hold) {
+    const roots = hold.from.map(([c]) => c);
+    hold = null;
+    settle(roots);
+    return;
+  }
   const root = gizmoRoot();
   if (!root) return;
   if (root.shape) {
@@ -905,20 +969,324 @@ function showProperties(what) {
   $('info-scroll').scrollTop = 0;
   renderPartList();
 }
-function select(id) {
-  if (id && !comps[id]) id = null; // an id that is not in the scene: back to the overview
-  if (id) $('toast').classList.add('hide');
-  if (selected && comps[selected]?.labelEl) comps[selected].labelEl.classList.remove('sel');
-  selected = id;
-  if (id && comps[id]?.labelEl) comps[id].labelEl.classList.add('sel');
+// Selection. A click in the scene picks the whole group a thing is in; from
+// the inside (the group is open) or from the lists, it picks the thing itself.
+const isGroup = (id) => !!id && !comps[id] && !!G.find(groups, id);
+function leavesOf(u) { return comps[u] ? [comps[u].dragRoot] : G.leaves(groups, u).filter((id) => comps[id]); }
+function pickedRoots(units = picked) { return [...new Set(units.flatMap(leavesOf))].map((id) => comps[id]); }
+function boxOf(roots) {
+  const b = new THREE.Box3();
+  for (const c of roots) b.expandByObject(c.group);
+  return b;
+}
+const nameOf = (u) => (isGroup(u) ? G.find(groups, u).name : comps[u]?.shape ? comps[u].shape.name : partLabel(u));
+function unitOf(id) {
+  if (mode !== 'design') return id;
+  const root = comps[id].dragRoot, u = G.topOf(groups, root, openId);
+  return u === root ? id : u;
+}
+function select(what) {
+  let list = [...new Set([].concat(what ?? []))].filter((u) => comps[u] || isGroup(u)); // ids that are not in the scene: left out
+  if (list.length > 1) {
+    list = [...new Set(list.map((u) => comps[u]?.dragRoot ?? u))]; // what sits on the board goes with it
+    list = list.filter((u) => !G.pathTo(groups, G.parentOf(groups, u)?.id).some((g) => list.includes(g.id))); // a group brings its members
+  }
+  if (list.length) $('toast').classList.add('hide');
+  picked = list;
+  selected = list.length === 1 && comps[list[0]] ? list[0] : null;
+  markLabels();
   updateFootprint();
   attachGizmo();
   renderShapeList();
-  if (!id) { showProperties('overview'); return; }
-  if (comps[id]?.shape) { showProperties('shape'); shapeEditor(id); return; }
+  if (!list.length) { showProperties('overview'); return; }
+  if (!selected) { showProperties('many'); renderMany(); return; }
+  if (comps[selected].shape) { showProperties('shape'); shapeEditor(selected); return; }
   showProperties('part');
-  renderInspector(id);
+  renderInspector(selected);
 }
+function markLabels() {
+  const on = new Set([...picked, ...picked.filter(isGroup).flatMap(leavesOf)]);
+  for (const c of Object.values(comps)) c.labelEl?.classList.toggle('sel', on.has(c.id));
+}
+function unpick(id) { if (picked.includes(id)) select(picked.filter((u) => u !== id)); }
+function clickThing(id, add = false) { if (add) toggle(unitOf(id)); else select(unitOf(id)); }
+function toggle(u) {
+  const id = comps[u]?.dragRoot ?? u;
+  const now = picked.map((x) => comps[x]?.dragRoot ?? x);
+  select(now.includes(id) ? now.filter((x) => x !== id) : [...now, id]);
+}
+// Shift + drag on empty space: everything that is entirely inside the rectangle
+function drawBox(d, e) {
+  const m = $('marquee');
+  m.hidden = false;
+  Object.assign(m.style, { left: `${Math.min(d.x, e.clientX)}px`, top: `${Math.min(d.y, e.clientY)}px`, width: `${Math.abs(e.clientX - d.x)}px`, height: `${Math.abs(e.clientY - d.y)}px` });
+}
+function pickBox(d, e) {
+  const [x0, x1] = [d.x, e.clientX].sort((a, b) => a - b), [y0, y1] = [d.y, e.clientY].sort((a, b) => a - b);
+  const inside = (c) => {
+    const b = boxOf([c]), p = new THREE.Vector3();
+    if (b.isEmpty() || !c.group.visible) return false;
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+      p.set(x, y, z).project(camera);
+      const px = (p.x + 1) / 2 * innerWidth, py = (1 - p.y) / 2 * innerHeight;
+      if (p.z > 1 || px < x0 || px > x1 || py < y0 || py > y1) return false;
+    }
+    return true;
+  };
+  const got = new Set(Object.values(comps).filter((c) => c.dragRoot === c.id && inside(c)).map((c) => c.id));
+  const units = [...new Set([...got].map(unitOf))].filter((u) => leavesOf(u).every((id) => got.has(id)));
+  if (units.length) select([...picked, ...units]);
+}
+
+// ---- several things, or a group ----
+function renderMany() {
+  const g = picked.length === 1 ? G.find(groups, picked[0]) : null;
+  const roots = pickedRoots(), volumes = roots.filter((c) => c.shape).length;
+  const count = G.countText(roots.length - volumes, volumes);
+  const size = boxOf(roots).getSize(new THREE.Vector3());
+  const ico = (u) => (isGroup(u) ? 'group' : comps[u]?.shape ? 'cube' : CATEGORY_ICON[(comps[u]?.part && lib.meta(comps[u].part).category) || 'prototyping'] || 'chip');
+  const rows = (g ? g.members : picked).filter((u) => comps[u] || isGroup(u)).map((u) => `<li data-pick="${esc(u)}" tabindex="0"><svg class="ico"><use href="#i-${ico(u)}"/></svg><span>${esc(nameOf(u))}</span>
+      <button class="del" data-out="${esc(u)}" title="${g ? 'Take it out of the group (it stays where it is)' : 'Leave it out of the selection'}" aria-label="Leave out ${esc(nameOf(u))}"><svg class="ico"><use href="#i-close"/></svg></button></li>`);
+  const act = (a, icon, text, title, key = '') => `<button data-act="${a}" title="${title}"><svg class="ico"><use href="#i-${icon}"/></svg><span>${text}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`;
+  const host = picked.filter(isGroup);
+  $('info-body').innerHTML = `
+    <header class="insp-head">
+      <span class="sec-ico groups"><svg class="ico"><use href="#i-group"/></svg></span>
+      <div>${g ? `<input class="title-input" data-group-name value="${esc(g.name)}" aria-label="Name of the group" spellcheck="false">` : `<h2>${picked.length} things</h2>`}
+        <p class="sub">${g ? 'Group of ' : ''}${count}</p></div>
+    </header>
+    <ul class="tree many">${rows.join('')}</ul>
+    <dl><dt>Size together (W × D × H)</dt><dd class="num-t">${mm(size.x)} × ${mm(size.z)} × ${mm(size.y)} mm</dd></dl>
+    <div class="actions">${g ? act('open', 'eye', 'Open', 'Alone on screen, to work on what is inside (Enter, or a double-click)', 'Enter')
+      : act('group', 'group', 'Group', 'Make them one thing, with a name', 'Ctrl+G')}
+      ${!g && host.length === 1 ? act('add-to', 'plus', `Add to ${esc(nameOf(host[0]))}`, 'Put the others in this group') : ''}
+      ${act('rotate', 'reset', 'Turn 90°', 'Turn them together, a quarter turn')}
+      ${act('duplicate', 'copy', 'Duplicate', 'A copy beside it, without its connections (Ctrl+D)')}
+      ${g ? act('ungroup', 'ungroup', 'Ungroup', 'Its members stay where they are (Ctrl+Shift+G)') : ''}
+      ${act('remove', 'close', 'Remove', 'Take them out of the project (Delete)')}</div>`;
+}
+const taken = (id) => !!comps[id] || !!project.parts[id] || !!G.find(groups, id);
+const GROUPS_KEY = skey('groups-v1');
+function setGroups(next) { putGroups(next); recordHistory(); }
+function putGroups(next) { // checks them too: a part or a volume may be gone
+  groups = G.clean(next, (id) => !!comps[id]);
+  localStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
+  if (openId && openId !== BOARD_ID && !G.find(groups, openId)) openThing(null);
+  refreshView();
+  renderCrumb();
+  renderPartList();
+}
+function makeGroup(units = picked, name = null) {
+  units = [...new Set(units.map((u) => comps[u]?.dragRoot ?? u))];
+  if (units.length < 2) throw new Error('pick at least two things first: Shift + click them, or Shift + drag around them');
+  let n = 1;
+  while (taken(`group-${n}`) || groups.some((g) => g.name === `Group ${n}`)) n++;
+  const id = G.freshId(name || `Group ${n}`, taken);
+  setGroups(G.make(groups, id, name || `Group ${n}`, units));
+  select(id);
+  return id;
+}
+function groupPicked() {
+  try { makeGroup(); } catch (err) { flash(`${err.message[0].toUpperCase()}${err.message.slice(1)}.`); return; }
+  $('info-body').querySelector('[data-group-name]')?.select(); // the name can be typed at once
+}
+function ungroup(ids = picked.filter(isGroup)) {
+  if (!ids.length) return;
+  const members = ids.flatMap((id) => G.find(groups, id).members);
+  setGroups(ids.reduce((l, id) => G.ungroup(l, id), groups));
+  select(members);
+}
+
+// ---- opening: a group, or the perfboard, alone on screen. Only a way to look:
+// nothing moves, nothing is saved, the checks still see the whole scene ----
+let openBack = null; // the camera to come back to
+function inView(c) { return flipPose ? c.dragRoot === BOARD_ID : !openIds || openIds.has(c.dragRoot); }
+function wireInView(w) { return !flipPose && (!openIds || [...wireRoots(w)].every((id) => openIds.has(id))); }
+function placeInView(c) {
+  if (c.dragRoot !== c.id) return;
+  const wanted = !c.reference || showRefs || !!openIds?.has(c.id), on = inView(c);
+  c.group.visible = wanted && on;
+  c.group.userData.viewOff = wanted && !on; // hidden by the view only: still there for the checks (js/agent.js)
+}
+function refreshView() {
+  openIds = openId ? new Set(leavesOf(openId)) : null;
+  for (const c of Object.values(comps)) placeInView(c);
+  const desk = !flipPose && !openIds;
+  deskClock.group.visible = desk && showRefs;
+  if (sheet) sheet.group.visible = desk;
+  for (const w of wires) {
+    const on = showWires && wireInView(w);
+    if (w.kind !== 'usb') w.mesh.visible = on;
+    for (const h of w.housings) if (h) h.visible = on && !!h.userData.needed;
+  }
+}
+function openThing(id, { fly = true } = {}) {
+  id = id || null;
+  if (id && !isGroup(id) && id !== BOARD_ID) throw new Error(`${id} is not a group (nor the perfboard)`);
+  if (id === openId) return;
+  if (flipPose) endUnderside();
+  if (id && !openId) openBack = { pos: camera.position.clone(), target: controls.target.clone() };
+  const left = openId;
+  openId = id;
+  refreshView();
+  renderCrumb();
+  select(!id && left && mode === 'design' ? unitOfLeft(left) : null); // back outside: what was open is picked
+  updateDesignUi();
+  if (id) { if (fly) goView(frameOf(pickedRoots([id]))); }
+  else if (openBack) {
+    if (fly) goView(openBack); else { camAnim = null; camera.position.copy(openBack.pos); controls.target.copy(openBack.target); controls.update(); }
+    openBack = null;
+  }
+}
+const unitOfLeft = (id) => (comps[id] || isGroup(id) ? G.topOf(groups, id) : null);
+const goUp = () => openThing(G.parentOf(groups, openId)?.id); // one level out
+function openFrom(id) {
+  const u = unitOf(id);
+  if (isGroup(u)) openThing(u);
+  else if (BOARD_ID && comps[id].dragRoot === BOARD_ID) openThing(BOARD_ID);
+}
+// a new part or volume goes in the group that is open
+function joinOpen(id) {
+  if (openId === BOARD_ID) openThing(null);
+  else if (openId) setGroups(G.moveTo(groups, openId, [id]));
+}
+function frameOf(roots, dir = camera.position.clone().sub(controls.target)) {
+  const ball = boxOf(roots).getBoundingSphere(new THREE.Sphere());
+  const d = THREE.MathUtils.clamp((ball.radius * 1.5) / Math.sin(camera.fov * D2R / 2), controls.minDistance, controls.maxDistance);
+  return { target: ball.center, pos: ball.center.clone().addScaledVector(dir.normalize(), d) };
+}
+function renderCrumb() {
+  document.body.classList.toggle('opened', !!openId);
+  $('crumb').hidden = !openId;
+  if (!openId) return;
+  const path = isGroup(openId) ? G.pathTo(groups, openId) : [...G.pathTo(groups, G.parentOf(groups, openId)?.id), { id: openId, name: partLabel(openId) }];
+  const chev = '<svg class="ico"><use href="#i-chev-down"/></svg>';
+  $('crumb').innerHTML = `<button data-open="" title="Back to the whole scene">${esc(project.name)}</button>${
+    path.map((g, i) => chev + (i < path.length - 1 ? `<button data-open="${esc(g.id)}">${esc(g.name)}</button>` : `<b>${esc(g.name)}</b>`)).join('')
+  }<button class="cap-icon" data-open="${esc(path.at(-2)?.id || '')}" title="Close it (Esc)" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>`;
+}
+$('crumb').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) openThing(b.dataset.open); });
+
+// ---- one or several things: turn, copy, remove ----
+function saveMoved(roots) {
+  if (roots.some((c) => !c.shape)) saveLayout();
+  if (roots.some((c) => c.shape)) saveShapes();
+}
+function settle(roots) { // things have moved: everything follows
+  rebuildWiresFor(roots.length === 1 ? roots[0].id : null);
+  updateFootprint();
+  updateDesignUi();
+  saveMoved(roots);
+}
+function turnAround(roots, axis, angle) { // around their common centre
+  const c = boxOf(roots).getCenter(new THREE.Vector3()).round();
+  const by = new THREE.Matrix4().makeTranslation(c).multiply(new THREE.Matrix4().makeRotationAxis(axis, angle)).multiply(new THREE.Matrix4().makeTranslation(c.clone().negate()));
+  for (const r of roots) { r.group.updateMatrix(); setPose(r, by.clone().multiply(r.group.matrix)); }
+  settle(roots);
+}
+async function removeThings(units = picked) {
+  const roots = pickedRoots(units);
+  const parts = roots.filter((c) => !c.shape && c.id !== BOARD_ID).map((c) => c.id), volumes = roots.filter((c) => c.shape).map((c) => c.id);
+  if (!parts.length && !volumes.length) { if (roots.length) flash('The perfboard stays: it can only be taken out of dryfit.json by hand.'); return; }
+  const what = units.length === 1 ? nameOf(units[0]) : `${parts.length + volumes.length} things`;
+  const drop = () => { volumes.forEach(dropShape); setGroups(groups); if (volumes.length) saveShapes(); };
+  select(null);
+  try {
+    if (parts.length) await editProject((pr) => { for (const id of parts) { disconnectPart(pr, wiringEnv(), id); delete pr.parts[id]; } }, drop);
+    else drop();
+  } catch (err) { flash(`Cannot remove ${what}: ${err.message}.`); return; }
+  const one = parts.length + volumes.length === 1;
+  flash(`${what} removed${roots.some((c) => c.id === BOARD_ID) ? ' (not the perfboard)' : ''}. Ctrl+Z brings ${one ? 'it' : 'them'} back.`, 'ok');
+}
+async function duplicateThings(units = picked) {
+  const roots = pickedRoots(units).filter((c) => c.id !== BOARD_ID);
+  if (!roots.length) { if (units.length) flash('A project has one perfboard at most: it cannot be duplicated.'); return []; }
+  const ids = new Map(), used = new Set(), labels = new Set(Object.keys(project.parts).map(partLabel));
+  const parts = roots.filter((c) => !c.shape), volumes = roots.filter((c) => c.shape), by = [15, 0, 15];
+  for (const c of parts) {
+    const base = c.id.replace(/-\d+$/, '');
+    let n = 2;
+    while (taken(`${base}-${n}`) || used.has(`${base}-${n}`)) n++;
+    ids.set(c.id, `${base}-${n}`);
+    used.add(`${base}-${n}`);
+  }
+  const nextLabel = (id) => {
+    const base = partLabel(id).replace(/ \d+$/, '');
+    let n = 2;
+    while (labels.has(`${base} ${n}`)) n++;
+    labels.add(`${base} ${n}`);
+    return `${base} ${n}`;
+  };
+  const place = () => {
+    for (const c of parts) if (partOptions[c.id]) partOptions[ids.get(c.id)] = structuredClone(partOptions[c.id]);
+    applyPartOptions();
+    for (const c of parts) {
+      const g = comps[ids.get(c.id)].group;
+      g.position.copy(c.group.position).add(new THREE.Vector3(...by));
+      g.quaternion.copy(c.group.quaternion);
+    }
+    const all = shapesData();
+    for (const c of volumes) {
+      const { id, ...def } = structuredClone(all.find((d) => d.id === c.id));
+      ids.set(id, addShape({ ...def, name: `${def.name} (copy)`, p: def.p.map((v, i) => v + by[i]) }).id);
+    }
+    let next = groups;
+    for (const u of units) {
+      if (isGroup(u)) next = G.duplicate(next, u, ids, taken);
+      const parent = G.parentOf(groups, comps[u]?.dragRoot ?? u);
+      const copy = ids.get(comps[u]?.dragRoot ?? u);
+      if (parent && copy) next = G.moveTo(next, parent.id, [copy]);
+    }
+    setGroups(next);
+    if (volumes.length) saveShapes();
+  };
+  const r1 = (v) => Math.round(v * 10) / 10;
+  try {
+    if (parts.length) {
+      await editProject((pr) => {
+        for (const c of parts) {
+          const g = c.group;
+          pr.parts[ids.get(c.id)] = { ...structuredClone(pr.parts[c.id]), label: nextLabel(c.id),
+            home: { p: g.position.toArray().map((v, i) => r1(v + by[i])), r: toDeg([g.rotation.x, g.rotation.y, g.rotation.z]).map(r1) } };
+        }
+      }, () => { place(); select(units.map((u) => ids.get(comps[u]?.dragRoot ?? u))); });
+    } else { place(); select(units.map((u) => ids.get(u))); }
+  } catch (err) { flash(`Cannot duplicate: ${err.message}.`); return []; }
+  log(`${picked.map((u) => esc(nameOf(u))).join(', ')} added${parts.length ? ', without connections' : ''}.`, 'ok');
+  return picked;
+}
+
+// ---- the pose, typed: millimetres and degrees, on the axes of the handle ----
+function poseHtml(id) {
+  if (mode !== 'design' || comps[id].dragRoot !== id || flipPose) return '';
+  const row = (k, name, step, unit) => `<span>${name}</span>${['x', 'y', 'z'].map((a) => `<input type="number" step="${step}" data-pose="${k}${a}" aria-label="${name} ${a.toUpperCase()}, in ${unit}">`).join('')}`;
+  return `<section class="insp-sec pose"><h3 title="Y is up, the mat is at 0. The point measured is the origin of the part, not always its centre.">Pose <small>mm and degrees</small></h3>
+    <div class="pose-grid"><span></span><b class="ax-x">X</b><b class="ax-y">Y</b><b class="ax-z">Z</b>${row('p', 'Position', 1, 'mm')}${row('r', 'Angle', 15, 'degrees')}</div></section>`;
+}
+function updatePose() {
+  const g = selected && comps[selected]?.group;
+  if (!g || flipPose) return;
+  for (const i of $('info-body').querySelectorAll('[data-pose]')) {
+    if (i === document.activeElement && tc && !tc.dragging && !drag) continue; // being typed
+    const [k, a] = i.dataset.pose;
+    i.value = +(k === 'p' ? g.position[a] : g.rotation[a] / D2R).toFixed(1) + 0;
+  }
+}
+$('info').addEventListener('change', (e) => {
+  const [k, a] = e.target.dataset?.pose || [];
+  if (!k || !selected) return;
+  const c = comps[selected], v = parseFloat(e.target.value);
+  if (Number.isFinite(v)) {
+    if (k === 'p') c.group.position[a] = v; else c.group.rotation[a] = v * D2R;
+    settle([c]);
+  } else { e.target.blur(); updatePose(); }
+});
+// which group it is in, for a single part or volume
+function groupLine(id) {
+  const g = mode === 'design' && G.parentOf(groups, id);
+  return g ? `<p class="in-group"><svg class="ico"><use href="#i-group"/></svg><button class="link" data-act="pick-group" title="Pick the whole group">${esc(g.name)}</button><button class="link" data-act="leave" title="It stays where it is">Take it out</button></p>` : '';
+}
+
 // The inspector (right): what the part is, then what can be changed on it:
 // its options (how the real part is made or mounted, saved with the variant)
 // and its simulation (what happens to it: the mug's drink, the USB cable, a
@@ -933,6 +1301,8 @@ function renderInspector(id) {
   const icon = CATEGORY_ICON[meta.category] || (id === BOARD_ID ? 'board' : 'chip');
   const actions = [];
   if (comps[id].dragRoot === id) actions.push('<button data-act="rotate" title="Turn it a quarter turn (R)"><svg class="ico"><use href="#i-reset"/></svg><span>Turn 90°</span></button>');
+  if (project.parts[id] && id !== BOARD_ID && store.server && mode === 'design') actions.push('<button data-act="duplicate" title="A copy beside it, without its connections (Ctrl+D)"><svg class="ico"><use href="#i-copy"/></svg><span>Duplicate</span></button>');
+  if (id === BOARD_ID && mode === 'design' && openId !== BOARD_ID) actions.push('<button data-act="open" title="Alone on screen, to work on its blocks (a double-click)"><svg class="ico"><use href="#i-eye"/></svg><span>Open</span></button>');
   if (project.parts[id] && id !== BOARD_ID && store.server) actions.push('<button data-act="remove-part" title="Take this part out of the project (dryfit.json), with its wires"><svg class="ico"><use href="#i-close"/></svg><span>Remove</span></button>');
   const declared = meta.options || {};
   const eff = optionsOf(id);
@@ -948,14 +1318,17 @@ function renderInspector(id) {
       <span class="sec-ico parts"><svg class="ico"><use href="#i-${icon}"/></svg></span>
       <div><h2>${inf.title}</h2><p class="sub">${inf.sub}</p></div>
     </header>
+    ${groupLine(id)}
     ${optsHtml ? `<section class="insp-sec"><h3 title="How the real part is made or mounted. Saved with the variant; the project's choice is the default.">Options</h3>${optsHtml}</section>` : ''}
     ${simulated ? `<section class="insp-sec"><h3 title="What happens to the part in the simulation">Simulation ${mode === 'design' ? '<small>paused, press Run</small>' : '<small class="live">live</small>'}</h3><div class="insp-sim"></div></section>` : ''}
+    ${poseHtml(id)}
     ${actions.length ? `<div class="actions">${actions.join('')}</div>` : ''}
     ${inf.tip ? `<p class="hint-line"><svg class="ico"><use href="#i-bulb"/></svg><span>${inf.tip}</span></p>` : ''}
     ${rows.length ? `<details class="insp-about" ${aboutOpen ? 'open' : ''}><summary><span>About this part</span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
       <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>` : ''}`;
   if (simulated) inspector = mountPart($('info-body').querySelector('.insp-sim'), inst, sim, { canvas: false });
   $('info-body').querySelector('.insp-about')?.addEventListener('toggle', (e) => { aboutOpen = e.target.open; });
+  updatePose();
 }
 // what the project says about a part or a board item (dryfit.json "info")
 function projectInfo(id) {
@@ -1030,25 +1403,42 @@ $('info').addEventListener('change', (e) => {
   log(`${id}: ${k} = ${e.target.value}.`, '');
 });
 $('info').addEventListener('click', (e) => {
+  const out = e.target.closest('[data-out]')?.dataset.out;
+  if (out) {
+    if (picked.length === 1) { const g = picked[0]; setGroups(G.moveTo(groups, G.parentOf(groups, g)?.id ?? null, [out])); select(isGroup(g) ? g : out); }
+    else select(picked.filter((u) => u !== out));
+    return;
+  }
+  const row = e.target.closest('[data-pick]')?.dataset.pick;
+  if (row) { select(row); return; }
   const act = e.target.closest('button')?.dataset.act;
-  if (!act) return;
   if (act === 'rotate') rotateSelected();
-  if (act === 'remove-part') removeSelectedPart();
+  if (act === 'remove-part' || act === 'remove') removeThings();
+  if (act === 'duplicate') duplicateThings();
+  if (act === 'group') groupPicked();
+  if (act === 'ungroup') ungroup();
+  if (act === 'open') openThing(picked[0]);
+  if (act === 'add-to') { const g = picked.find(isGroup); setGroups(G.moveTo(groups, g, picked.filter((u) => u !== g))); select(g); }
+  if (act === 'pick-group') select(G.parentOf(groups, selected).id);
+  if (act === 'leave') { const id = selected; setGroups(G.moveTo(groups, G.parentOf(groups, G.parentOf(groups, id).id)?.id ?? null, [id])); select(comps[id] && !openIds ? id : null); }
 });
-function removeSelectedPart() {
-  const id = selected, name = project.parts[id]?.label ?? id;
-  if (!project.parts[id] || id === BOARD_ID) return;
-  select(null);
-  window.ink.removePart(id).then(() => { log(`“${esc(name)}” removed from the project, with its connections.`, 'ok'); flash(`${name} removed. Ctrl+Z brings it back.`, 'ok'); },
-    (err) => log(`Cannot remove ${esc(id)}: ${esc(err.message)}.`, 'warn'));
-}
+$('info').addEventListener('change', (e) => {
+  if (e.target.dataset.groupName === undefined || !isGroup(picked[0])) return;
+  const name = e.target.value.trim();
+  if (name) setGroups(G.rename(groups, picked[0], name)); else e.target.value = nameOf(picked[0]);
+  attachGizmo(); // its name, on the handle's bar
+});
+$('info').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('input')) { if (e.target.dataset.pose === undefined) e.target.blur(); }
+  if (e.key === 'Escape' && e.target.matches('input')) e.target.blur();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-pick]')) { e.preventDefault(); e.stopPropagation(); select(e.target.dataset.pick); }
+});
 function rotateSelected() {
-  if (!selected) return;
+  if (!picked.length) return;
+  if (!selected) { turnAround(pickedRoots(), new THREE.Vector3(0, 1, 0), Math.PI / 2); return; }
   const root = comps[comps[selected].dragRoot];
   root.group.rotation.y += Math.PI / 2;
-  rebuildWiresFor(root.id);
-  updateFootprint();
-  saveLayout();
+  settle([root]);
 }
 
 // ---------- toolbar ----------
@@ -1074,8 +1464,9 @@ $('toolbar').addEventListener('click', (e) => {
   if (!b) return;
   const a = b.dataset.act;
   if (a === 'undo' || a === 'redo') return;
-  if (a === 'view3d') goView(VIEW_3D);
-  if (a === 'top') goView(VIEW_TOP);
+  const alone = openId && !flipPose && pickedRoots([openId]);
+  if (a === 'view3d') goView(alone ? frameOf(alone, VIEW_3D.pos.clone().sub(VIEW_3D.target)) : VIEW_3D);
+  if (a === 'top') goView(alone ? frameOf(alone, VIEW_TOP.pos.clone()) : VIEW_TOP);
   if ((a === 'xray' || a === 'flip') && !board) return;
   if (a === 'xray') {
     xray = !xray;
@@ -1138,6 +1529,12 @@ addEventListener('keydown', (e) => {
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
     if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
     if (k === 's') { e.preventDefault(); saveNamedConfig(); }
+    if (mode === 'design' && 'gda'.includes(k)) {
+      e.preventDefault();
+      if (k === 'g') { if (e.shiftKey) ungroup(); else groupPicked(); }
+      if (k === 'd') duplicateThings();
+      if (k === 'a') select([...new Set(Object.values(comps).filter((c) => c.dragRoot === c.id && c.group.visible && !c.reference).map((c) => unitOf(c.id)))]);
+    }
     return;
   }
   if (mode === 'design') {
@@ -1145,12 +1542,13 @@ addEventListener('keydown', (e) => {
     if (k === 'r') setGizmo('rotate');
     if (k === 's') setGizmo('scale');
     if (k === 'l') toggleSpace();
-    if (e.key === 'Delete' || e.key === 'Backspace') { if (comps[selected]?.shape) removeShape(selected); else removeSelectedPart(); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && picked.length) removeThings();
+    if (e.key === 'Enter' && isGroup(picked[0]) && picked.length === 1 && !e.target.closest('button, li, summary')) openThing(picked[0]);
   } else if (k === 'r') rotateSelected();
   if (k === 'a' && mode === 'design') setLibraryOpen(!libOpen);
   if (k === 'w') sheet.setOpen(true);
   if (e.key === ' ' && mode !== 'design' && SIM && !e.target.closest('button')) { e.preventDefault(); setSpeed(speed === 0 ? lastSpeed : 0); }
-  if (e.key === 'Escape') { if (libOpen && !selected) setLibraryOpen(false); else select(null); }
+  if (e.key === 'Escape') { if (libOpen && !picked.length) setLibraryOpen(false); else if (picked.length || !openId) select(null); else goUp(); }
 });
 
 // Keep the workbench centred in the free space between the side panels (and
@@ -1210,7 +1608,7 @@ function startUnderside() {
   flipView = { pos: camera.position.clone(), target: controls.target.clone() };
   tc.detach();
   $('gizmo-bar').classList.remove('show');
-  showOnlyBoard(true);
+  refreshView();
 }
 function endUnderside() { // at once, back to the layout
   flipT = flipTarget = 0;
@@ -1219,14 +1617,7 @@ function endUnderside() { // at once, back to the layout
   board.group.position.y = flipPose.y;
   board.group.rotation.copy(flipPose.r);
   flipPose = null;
-  showOnlyBoard(false);
-}
-function showOnlyBoard(on) {
-  for (const c of Object.values(comps)) if (c.dragRoot !== BOARD_ID) c.group.visible = !on && (!c.reference || showRefs);
-  deskClock.group.visible = !on && showRefs;
-  sheet.group.visible = !on;
-  for (const w of wires) w.mesh.visible = showWires && !on;
-  rebuildWiresFor(null); // the plugs
+  refreshView();
 }
 const dimBox = new THREE.Box3();
 const dimHelper = new THREE.Box3Helper(dimBox, 0xffc857);
@@ -1255,6 +1646,8 @@ function setMode(m) {
     log('Stopped: back to building. Click a part for its 3D handle, drag the blocks of the board, add volumes.', '');
     window.ink?.refreshCables?.();
   } else {
+    if (openId) openThing(null);
+    if (!selected) select(null);
     setLibraryOpen(false);
     setSpeed(speedBeforeDesign);
     setShowWires(true);
@@ -1339,7 +1732,7 @@ function updateDesignUi() {
     : '<li class="ok">Everything fits on the board, nothing overlaps.</li>';
   $('v-under').textContent = `~${fr(r.wireLen / 10, 0)} cm of wire`;
 
-  const show = mode === 'design' && flipT === 0;
+  const show = mode === 'design' && flipT === 0 && inView(comps[BOARD_ID]);
   dimHelper.visible = dimLabel.visible = show;
   if (flipT > 0) { $('v-box').textContent = 'the solder side'; $('v-tallest').textContent = ''; return; }
 
@@ -1393,13 +1786,14 @@ renderBoardPanel();
 
 // ---------- gizmo bar ----------
 function attachGizmo() {
-  const c = selected && comps[selected];
-  if (mode !== 'design' || !c || flipT > 0) { tc.detach(); $('gizmo-bar').classList.remove('show'); return; }
-  const root = comps[c.dragRoot];
-  tc.attach(root.group);
-  $('g-name').textContent = root.shape ? root.shape.name : (root.labelEl?.textContent || root.id);
-  if (tc.mode === 'scale' && !root.shape) setGizmo('translate');
-  $('g-scale').disabled = !root.shape;
+  if (mode !== 'design' || !picked.length || flipT > 0) { tc.detach(); $('gizmo-bar').classList.remove('show'); return; }
+  const root = selected && comps[comps[selected].dragRoot];
+  if (root) tc.attach(root.group); else { placePivot(); tc.attach(pivot); }
+  $('g-name').textContent = !root ? (picked.length === 1 ? nameOf(picked[0]) : `${picked.length} things`)
+    : root.shape ? root.shape.name : (root.labelEl?.textContent || root.id);
+  if (tc.mode === 'scale' && !root?.shape) setGizmo('translate');
+  $('g-scale').hidden = !root?.shape; // only volumes stretch
+  $('gizmo-bar').querySelector('[data-g="level"]').hidden = !root; // one thing at a time
   $('gizmo-bar').classList.add('show');
 }
 function setGizmo(m) {
@@ -1427,12 +1821,6 @@ function toggleSnap() {
   tc.setScaleSnap(snapOn ? 0.05 : null);
   $('g-snap').classList.toggle('on', snapOn);
 }
-function afterTransform(root) {
-  rebuildWiresFor(root.id);
-  updateFootprint();
-  updateDesignUi();
-  if (root.shape) { root.live(); saveShapes(); } else saveLayout();
-}
 $('gizmo-bar').addEventListener('click', (e) => {
   const g = e.target.closest('button')?.dataset.g;
   const root = gizmoRoot();
@@ -1441,17 +1829,16 @@ $('gizmo-bar').addEventListener('click', (e) => {
   if (g === 'space') toggleSpace();
   if (g === 'snap') toggleSnap();
   if (g === 'close') { select(null); return; }
-  if (!root) return;
   if (g === 'floor') {
-    root.group.updateMatrixWorld(true);
-    const b = new THREE.Box3().setFromObject(root.group);
-    root.group.position.y -= b.min.y;
-    afterTransform(root);
+    const roots = pickedRoots(), low = boxOf(roots).min.y;
+    for (const c of roots) c.group.position.y -= low;
+    settle(roots);
   }
+  if (!root) return;
   if (g === 'level') {
     root.group.rotation.x = 0;
     root.group.rotation.z = 0;
-    afterTransform(root);
+    settle([root]);
   }
 });
 
@@ -1459,15 +1846,13 @@ $('gizmo-bar').addEventListener('click', (e) => {
 function setShowWires(v) {
   showWires = v;
   document.querySelector('#toolbar [data-act="wires"]').classList.toggle('on', v);
-  for (const w of wires) w.mesh.visible = v && !flipPose;
-  rebuildWiresFor(null);
+  refreshView();
   savePrefs();
 }
 function showReference(on) {
   showRefs = on;
   document.querySelector('#toolbar [data-act="refs"]').classList.toggle('on', on);
-  for (const c of Object.values(comps)) if (c.reference) c.group.visible = on && !flipPose;
-  deskClock.group.visible = on && !flipPose;
+  refreshView();
   savePrefs();
 }
 
@@ -1497,7 +1882,7 @@ function saveShapes() {
   renderShapeList();
   recordHistory();
 }
-function removeShape(id) {
+function dropShape(id) {
   const c = comps[id];
   if (!c) return;
   if (tc.object === c.group) tc.detach();
@@ -1505,7 +1890,12 @@ function removeShape(id) {
   pickRoots.splice(pickRoots.indexOf(c.group), 1);
   disposeTree(c.group);
   delete comps[id];
-  select(null);
+  unpick(id);
+}
+function removeShape(id) {
+  if (!comps[id]) return;
+  dropShape(id);
+  if (groups.length) setGroups(groups);
   saveShapes();
 }
 function newShape(type, extra = {}) {
@@ -1515,15 +1905,14 @@ function newShape(type, extra = {}) {
     dims: type === 'cylinder' ? { x: 60, y: 40, z: 60 } : { x: 100, y: 40, z: 60 },
     p: [Math.round(t.x), 0, Math.round(t.z)], ...extra,
   });
+  joinOpen(c.id);
   saveShapes();
   select(c.id);
   return c;
 }
 function boxAroundAll() {
-  const b = new THREE.Box3();
-  for (const c of Object.values(comps)) {
-    if (c.dragRoot === c.id && !c.shape && !c.reference) b.expandByObject(c.group);
-  }
+  const b = boxOf(Object.values(comps).filter((c) => c.dragRoot === c.id && !c.shape && !c.reference && inView(c))); // of the open group, if one is
+  if (b.isEmpty()) { flash('There is no part to put a box around yet.'); return; }
   const m = 3; // clearance on each side
   const size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
   newShape('box', {
@@ -1541,7 +1930,7 @@ function renderShapeList() {
   const list = Object.values(comps).filter((c) => c.shape);
   $('shape-count').textContent = list.length || '';
   $('shape-list').innerHTML = list.length
-    ? list.map((c) => `<li data-id="${c.id}" class="${c.id === selected ? 'sel' : ''}" tabindex="0">
+    ? list.map((c) => `<li data-id="${c.id}" class="${picked.includes(c.id) ? 'sel' : ''}${openIds && !openIds.has(c.id) ? ' off' : ''}" tabindex="0">
         <i style="background:#${c.shape.color.toString(16).padStart(6, '0')}"></i>
         <span class="nm" title="${esc(c.shape.name)}">${esc(c.shape.name)}</span><span class="dims">${dimsText(c.shape)}</span>
         <button class="del" data-del="${c.id}" title="Delete (Delete)" aria-label="Delete ${esc(c.shape.name)}"><svg class="ico"><use href="#i-close"/></svg></button></li>`).join('')
@@ -1550,8 +1939,7 @@ function renderShapeList() {
 $('shape-list').addEventListener('click', (e) => {
   const del = e.target.closest('[data-del]')?.dataset.del;
   if (del) { removeShape(del); return; }
-  const id = e.target.closest('li')?.dataset.id;
-  if (id) select(id);
+  pickFromList(e);
 });
 
 function shapeEditor(id) {
@@ -1561,6 +1949,7 @@ function shapeEditor(id) {
     `<label class="num"><span>${label}</span><input type="number" min="1" max="600" step="1" data-dim="${key}" value="${Math.round(d.dims[key])}"><em>mm</em></label>`;
   $('info-body').innerHTML = `
     <h2><input class="title-input" data-field="name" value="${esc(d.name)}"></h2>
+    ${groupLine(id)}
     <p class="sub">A volume to try the shape of the object. Stretch it with the handle (S) or type its sizes.</p>
     <div class="row"><span>Shape</span>
       <select data-field="type">${Object.entries(SHAPE_TYPES).map(([k, v]) => `<option value="${k}" ${k === d.type ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -1570,13 +1959,15 @@ function shapeEditor(id) {
     ${d.type === 'extrude' ? `<p class="sub">A side profile (${(d.profile || DESK_PROFILE).length} points) stretched to these sizes. Claude can draw others.</p>` : ''}
     <div class="row"><span>Opacity</span><input type="range" min="0.05" max="0.8" step="0.05" data-field="opacity" value="${d.opacity}"></div>
     <div class="swatches">${SHAPE_COLORS.map((col) => `<button data-color="${col}" aria-label="Colour #${col.toString(16).padStart(6, '0')}" style="background:#${col.toString(16).padStart(6, '0')}" class="${col === d.color ? 'on' : ''}"></button>`).join('')}</div>
-    <div class="actions"><button data-act="dup">Duplicate</button><button data-act="del" title="Delete">Delete</button></div>`;
+    ${poseHtml(id)}
+    <div class="actions"><button data-act="duplicate" title="A copy beside it (Ctrl+D)"><svg class="ico"><use href="#i-copy"/></svg><span>Duplicate</span></button><button data-act="remove" title="Delete it (Delete)"><svg class="ico"><use href="#i-close"/></svg><span>Delete</span></button></div>`;
+  updatePose();
   renderShapeList();
 }
 function selectedShape() { return selected && comps[selected]?.shape ? comps[selected] : null; }
 $('info').addEventListener('input', (e) => {
   const c = selectedShape();
-  if (!c) return;
+  if (!c || e.target.dataset.pose) return;
   const t = e.target;
   if (t.dataset.dim) {
     const v = Math.max(1, Number(t.value) || 1);
@@ -1606,19 +1997,11 @@ $('info').addEventListener('click', (e) => {
   if (!c) return;
   const col = e.target.closest('[data-color]')?.dataset.color;
   if (col) { c.shape.color = Number(col); c.refresh(); saveShapes(); shapeEditor(c.id); }
-  const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'del') removeShape(c.id);
-  if (act === 'dup') {
-    const p = c.group.position;
-    newShape(c.shape.type, {
-      dims: { ...c.shape.dims }, color: c.shape.color, opacity: c.shape.opacity, name: `${c.shape.name} (copy)`,
-      p: [p.x + 15, p.y, p.z + 15], r: [c.group.rotation.x, c.group.rotation.y, c.group.rotation.z],
-    });
-  }
 });
 try {
   for (const def of JSON.parse(localStorage.getItem(SHAPES_KEY) || '[]')) addShape(def);
 } catch { /* ignore */ }
+try { groups = G.clean(JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]'), (id) => !!comps[id]); } catch { /* ignore */ }
 renderShapeList();
 
 // =====================================================================
@@ -1665,7 +2048,7 @@ function isScene(saved) {
     if (s ? !same(s, v) : !within({ x: v.p[0], z: v.p[2] }, comps[id].home)) return false;
   }
   const bare = (l) => (l || []).map(({ id, ...s }) => s);
-  return same(bare(saved.shapes), bare(now.shapes));
+  return same(bare(saved.shapes), bare(now.shapes)) && same(saved.groups || [], now.groups || []);
 }
 function updateVariantUi() {
   const edited = !!savedVariant && !isScene(savedVariant);
@@ -1705,12 +2088,13 @@ function getConfig(name = $('cfg-name').value.trim() || currentVariant || 'Unnam
   return {
     format: VARIANT_FORMAT, version: 1, name, savedAt: new Date().toISOString().slice(0, 10),
     ...(layout ? { board: PB.cloneLayout(layout) } : {}), parts, shapes: shapesData().map((s) => ({ ...s, r: toDeg(s.r) })),
+    ...(groups.length ? { groups: structuredClone(groups) } : {}),
   };
 }
 // load a variant, or an old inkstation config (migrated on the fly)
 function applyConfig(input, { fromHistory = false, keepSelection = false } = {}) {
   const cfg = migrateConfig(input);
-  const keep = keepSelection ? selected : null;
+  const keep = keepSelection ? picked : [];
   hist.restoring = true;
   try {
     select(null);
@@ -1724,7 +2108,7 @@ function applyConfig(input, { fromHistory = false, keepSelection = false } = {})
       if (Object.keys(opts).length) partOptions[id] = opts;
     }
     mountBoard();
-    for (const c of Object.values(comps)) if (c.shape) removeShape(c.id);
+    for (const c of Object.values(comps)) if (c.shape) dropShape(c.id);
     shapeSeq = 0;
     for (const def of cfg.shapes || []) addShape({ ...structuredClone(def), r: toRad(def.r) });
     applyLayout(pose);
@@ -1732,12 +2116,13 @@ function applyConfig(input, { fromHistory = false, keepSelection = false } = {})
     saveBoard();
     saveLayout();
     saveShapes();
+    setGroups(cfg.groups || []);
     if (!fromHistory && cfg.name) $('cfg-name').value = cfg.name;
     updateDesignUi();
   } finally {
     hist.restoring = false;
   }
-  if (keep && comps[keep]) select(keep);
+  if (keep.length) select(keep);
   if (!fromHistory) recordHistory(true);
 }
 
@@ -1778,11 +2163,12 @@ function syncProject(next) {
   document.body.classList.toggle('nosim', !SIM);
   if (!SIM && mode !== 'design') setMode('design');
   panel?.build();
-  renderPartList();
+  putGroups(groups);
 }
-// fn changes a copy of the project; checked, applied to the scene, then saved
+// fn changes a copy of the project; checked, applied to the scene (after: what
+// follows there, in the same step), then saved
 // to <project>/dryfit.json through dryfit.py and shared with the other browsers
-async function editProject(fn) {
+async function editProject(fn, after = null) {
   flushHistory();
   const next = JSON.parse(JSON.stringify(project));
   next.parts ||= {};
@@ -1799,6 +2185,7 @@ async function editProject(fn) {
   // the new wires must reach real anchors, or the edit is undone
   const lost = (next.wires || []).length - wires.length;
   if (lost > 0) { syncProject(before); throw new Error(`${lost} wire(s) point to anchors that do not exist (see the console)`); }
+  after?.(); // the rest of the same step: where the new parts go, their group
   saveBoard();
   saveLayout();
   recordHistory(true);
@@ -2119,30 +2506,58 @@ function renderPartList() {
   // a board item: a module mounted on the board is a part of its own (selected as
   // such); a header, passives or pads select the board. Item ids may be part ids
   // too (the screen's connector is 'screen'), so items carry data-item.
-  const row = (id, item = false) => {
+  const off = (id) => (openIds && !leavesOf(id).every((x) => openIds.has(x)) ? ' off' : '');
+  const row = (id, depth = 0, item = false) => {
     const it = item && BOARD_DEF.items[id];
     const c = item ? (comps[id]?.dragRoot === BOARD_ID ? comps[id] : null) : comps[id];
     const label = it ? it.label || it.name || id : partLabel(id);
     const meta = (c?.part && lib.meta(c.part)) || (it?.part && lib.meta(it.part)) || null;
     const sub = meta?.name && meta.name !== label ? meta.name : (it ? it.kind || '' : '');
     const target = c ? id : BOARD_ID;
-    return `<li data-id="${esc(target)}" tabindex="0" class="${item ? 'child' : ''}${c && id === selected ? ' sel' : ''}">
+    return `<li data-id="${esc(target)}" tabindex="0" style="--d:${depth}" class="${depth ? 'child' : ''}${c && picked.includes(id) ? ' sel' : ''}${off(target)}">
       <span>${esc(label)}</span><span class="muted">${esc(sub)}</span></li>`;
   };
-  const html = [];
-  for (const id of roots) {
-    html.push(row(id));
-    if (id === BOARD_ID) for (const it of Object.keys(BOARD_DEF.items || {})) html.push(row(it, true));
-  }
+  const html = [], done = new Set();
+  const add = (id, depth) => {
+    done.add(id);
+    const g = !comps[id] && G.find(groups, id);
+    if (g) {
+      const shut = folded.has(id), n = leavesOf(id).length;
+      html.push(`<li data-id="${esc(id)}" tabindex="0" style="--d:${depth}" class="group${depth ? ' child' : ''}${picked.includes(id) ? ' sel' : ''}${off(id)}">
+        <svg class="ico"><use href="#i-group"/></svg><span>${esc(g.name)}</span><span class="muted">${n} thing${n > 1 ? 's' : ''}</span>
+        <button class="fold${shut ? '' : ' open'}" data-fold="${esc(id)}" title="${shut ? 'Show' : 'Hide'} what is in it" aria-expanded="${!shut}"><svg class="ico"><use href="#i-chev-down"/></svg></button></li>`);
+      if (!shut) for (const m of g.members) if (comps[m] || isGroup(m)) add(m, depth + 1);
+      return;
+    }
+    const s = comps[id].shape;
+    if (s) {
+      html.push(`<li data-id="${esc(id)}" tabindex="0" style="--d:${depth}" class="child${picked.includes(id) ? ' sel' : ''}${off(id)}">
+        <i style="background:#${s.color.toString(16).padStart(6, '0')}"></i><span>${esc(s.name)}</span><span class="muted">volume</span></li>`);
+      return;
+    }
+    html.push(row(id, depth));
+    if (id === BOARD_ID) for (const it of Object.keys(BOARD_DEF.items || {})) html.push(row(it, depth + 1, true));
+  };
+  for (const id of [...roots, ...groups.map((g) => g.id)]) { const u = G.topOf(groups, id); if (!done.has(u)) add(u, 0); }
   $('part-list').innerHTML = html.join('') || '<li class="empty">No part yet: Add a part, below.</li>';
   $('parts-count').textContent = roots.length || '';
 }
-function pickFromList(e, list) {
+const folded = new Set(); // the groups whose members are hidden in the list
+// a click in a list picks the thing itself, even inside a group
+function pickFromList(e) {
   const li = e.target.closest('li[data-id]');
-  if (!li || e.target.closest('button')) return;
-  if (comps[li.dataset.id]) select(li.dataset.id);
+  if (!li) return;
+  const fold = e.target.closest('[data-fold]')?.dataset.fold;
+  if (fold) { if (!folded.delete(fold)) folded.add(fold); renderPartList(); return; }
+  if (e.target.closest('button')) return;
+  const id = li.dataset.id;
+  if (!comps[id] && !isGroup(id)) return;
+  if (openIds && !leavesOf(id).every((x) => openIds.has(x))) openThing(null); // it is outside
+  if (adds(e)) toggle(id);
+  else if (e.detail === 2 && mode === 'design' && (isGroup(id) || id === BOARD_ID)) openThing(id); // the list is drawn again at each click: no dblclick here
+  else select(id);
 }
-$('part-list').addEventListener('click', (e) => pickFromList(e, 'parts'));
+$('part-list').addEventListener('click', pickFromList);
 for (const el of [$('part-list'), $('shape-list')]) {
   el.addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('li[data-id]')) { e.preventDefault(); e.target.click(); }
@@ -2163,7 +2578,7 @@ function sheetOptions(partId) {
 function freeSpot(partId) {
   const probe = lib.build(partId);
   const size = new THREE.Box3().setFromObject(probe.group).getSize(new THREE.Vector3());
-  const taken = Object.values(comps).filter((c) => c.dragRoot === c.id && !c.shape && c.group.visible)
+  const taken = Object.values(comps).filter((c) => c.dragRoot === c.id && !c.shape && (c.group.visible || c.group.userData.viewOff))
     .map((c) => new THREE.Box3().setFromObject(c.group).expandByScalar(5));
   for (let z = MAT_D / 2 - 20 - size.z / 2; z > -MAT_D / 2 + size.z / 2; z -= 10) {
     for (let x = -MAT_W / 2 + 20 + size.x / 2; x < MAT_W / 2 - size.x / 2; x += 10) {
@@ -2179,7 +2594,7 @@ async function addFromLibrary(partId, at = null) {
   const name = partId.split('/').pop().replace(/[^a-z0-9]+/gi, '-');
   const base = /^[a-z]/i.test(name) ? name : `${m.category}-${name}`;
   let id = base, n = 2;
-  while (project.parts[id] || comps[id]) id = `${base}-${n++}`;
+  while (taken(id)) id = `${base}-${n++}`;
   try {
     await window.ink.add(id, partId, { p: at || freeSpot(partId), label: m.name });
     select(id);
@@ -2256,7 +2671,7 @@ function simFrame(now, dt) {
     const v = mag < 0.01 ? 0 : THREE.MathUtils.clamp(Math.log10(1 + mag) * 0.22, 0.03, 0.75);
     const dir = I >= 0 ? 1 : -1;
     for (const s of sparks) {
-      s.visible = showWires && !flipPose && mag > 0.01;
+      s.visible = showWires && wireInView(w) && mag > 0.01;
       if (s.visible) lit.add(s);
       if (!s.visible) continue;
       s.userData.u = (s.userData.u + dir * v * dt + 1) % 1;
@@ -2266,7 +2681,7 @@ function simFrame(now, dt) {
   for (const sparks of sparksByWire.values()) for (const s of sparks) if (!lit.has(s)) s.visible = false;
   sparkMat.opacity = 0.35 + Math.min(0.65, Math.log10(1 + rail + charge) * 0.3);
   // a USB cable shows while its charger is plugged in
-  for (const w of wires) if (w.kind === 'usb') w.mesh.visible = usbPlug.visible = !!sim.parts[w.from[0]]?.usb && showWires && !flipPose;
+  for (const w of wires) if (w.kind === 'usb') w.mesh.visible = usbPlug.visible = !!sim.parts[w.from[0]]?.usb && showWires && wireInView(w);
 }
 
 function frame(now) {
@@ -2318,6 +2733,7 @@ sheet = wiringSheet({
   target: () => controls.target,
   beforeOpen() { // the desk as it is: no underside view, no drawer, nothing selected
     if (flipPose) { const v = flipView; endUnderside(); if (v) { camera.position.copy(v.pos); controls.target.copy(v.target); } }
+    if (openId) openThing(null, { fly: false });
     setLibraryOpen(false);
     select(null);
     if (!$('toast').className.startsWith('msg-')) $('toast').classList.add('hide');
@@ -2337,7 +2753,7 @@ function savePrefs() {
     mode, wires: showWires, mug: showRefs, labels, xray, log: !$('log').classList.contains('collapsed'),
     lib: libOpen,
     speed: mode === 'design' ? speedBeforeDesign : speed, open,
-    camera: { pos: (sheet?.back || { pos: camera.position }).pos.toArray(), target: (sheet?.back || controls).target.toArray() },
+    camera: ((c) => ({ pos: c.pos.toArray(), target: c.target.toArray() }))(sheet?.back || openBack || { pos: camera.position, target: controls.target }),
   }));
 }
 (function restorePrefs() {
@@ -2367,7 +2783,8 @@ window.ink = installAgent({
   wires, lib, sim, getProject: () => project, editProject, connectPins, disconnectPin,
   sheet: (what, theme) => (what === 'svg' ? sheet.svg(theme ? { theme } : {}) : sheet.setOpen(!!what)), disconnectPart: (pr, id) => disconnectPart(pr, wiringEnv(), id), getNetlist: () => netlist(project, wiringEnv()), boardId: BOARD_ID, projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
-  select, setMode, setShowWires, log, undo, redo, setLabels, frameView, refsShown: () => showRefs,
+  select, isGroup, leavesOf, makeGroup, ungroup, openThing, joinOpen, turnAround, settle, removeThings, duplicateThings, getGroups: () => groups, getPicked: () => picked, taken,
+  setMode, setShowWires, log, undo, redo, setLabels, frameView, refsShown: () => showRefs,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },
 });
 window.ink.live = installLive({

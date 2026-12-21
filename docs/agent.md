@@ -59,6 +59,7 @@ its own repo, not in dryfit.
 |---|---|
 | What is there | `ink.state()` (parts, volumes, overall size), `ink.describe(id)` (position, box, size), `ink.project()`, `ink.library()` (part ids) / `ink.library(partId)` (its `part.json`: pins, options, description) |
 | Place | `ink.set(id, {p, r, ...options})`, `ink.move(id, [dx, dy, dz])`, `ink.turn(id, 'y', 90)`, `ink.drop(id, idBelow)` |
+| Several at once | `ink.move` and `ink.turn` also take a list of ids or a group. `ink.group('Lid', ['screen', 'shape4'])`, `ink.ungroup('lid')`, `ink.groups()`: named sets, saved with the variant. `ink.select([ids])`, `ink.duplicate(ids)` (copies, not connected). `ink.open('lid')` shows a group alone on screen, `ink.open(null)` the whole scene: only the view changes, the checks still see everything |
 | Add or remove a part | `ink.add(id, 'sensors/aht20-bmp280', {p, r, label})`, `ink.removePart(id)` |
 | Connect | `ink.connect('screen.BUSY', 'esp.GPIO10')`, `ink.disconnect('screen.BUSY')`: pin to pin; the cable, the connector on the perfboard and the wire under it follow. `ink.connections()` lists them and the free pins. `ink.sheet()` opens the wiring sheet, `ink.sheet('svg', 'paper')` returns the drawing |
 | One cable | `ink.wire([partA, pinA], [partB, pinB], {kind: 'dupont'│'ribbon'│'solder', color, label})`, `ink.unwire(partA, partB)` |

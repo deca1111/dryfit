@@ -100,11 +100,18 @@ simulated hardware (in the spirit of Wokwi).
 - History: a step is `{scene, project}`; undo writes `dryfit.json` too. Every
   project edit goes through `editProject`. When another browser reloads the
   project it publishes nothing and applies the shared scene again.
+- Selection: `picked` holds ids of parts, volumes and groups (`selected` is the
+  id when one part or volume is picked alone); `pickedRoots()` is what moves.
+  `js/groups.js` (pure logic, `node --test tests/groups.test.mjs`): groups,
+  saved in the variant as `groups`. `openThing(id)` shows a group or the
+  perfboard alone: only through `refreshView()` / `placeInView()`, which set every
+  `visible`; `userData.viewOff` marks what the view hides, so the checks of
+  `ink` still count it.
 - `js/shapes.js`: design volumes (box, cylinder, extrude with wall).
 - `js/agent.js`: the `window.ink` API (state/describe/set/move/turn, shape,
   collisions (OBB SAT), fits, measure, view, section, run, save, board, block,
   route, cables, project, library, add/removePart, connect/disconnect/
-  connections/sheet, wire/unwire). `ink.run(path)`
+  connections/sheet, wire/unwire, group/ungroup/open/duplicate). `ink.run(path)`
   looks in the project first, then in the app. Cable router: 2.5 mm voxel grid
   inside the thickest-walled volume, A* on 26 neighbours, then string pulling.
 - `js/live.js`: client side of the live sync (ignores the scenes of other
@@ -125,7 +132,7 @@ simulated hardware (in the spirit of Wokwi).
   nets and presets, wires), `variants/*.json` (saved scenes, format
   `{format:'dryfit-variant', version:1, name, board:{cols, rows, mm?,
   standoff?, items:{id:{at, mount|conn}}}, parts:{id:{p, r°, ...options}},
-  shapes}`), `enclosures/*.js` (parametric scripts, run with
+  shapes, groups?}`), `enclosures/*.js` (parametric scripts, run with
   `ink.run(path, args)`; `compact-cube.js` is the current proposal, v3),
   `firmware/stub.js`.
 - `tests/projects/inkstation/`: a frozen copy of it (2026-12-20, named
@@ -178,7 +185,8 @@ Examples / Library.
 
 Next: building by hand, without an agent (`docs/CONSTRUCTION.md`: selection of
 several things and groups, wiring, the perfboard bench, the checks), in four
-stages. Stage 1 (undo of the project, the wiring sheet) is done (2026-12-21);
-next is stage 2, selecting several things and groups. Rule: whatever `window.ink` can do to a project, the interface can do
+stages. Stages 1 (undo of the project, the wiring sheet) and 2 (several
+things at once, groups) are done (2026-12-21); next is stage 3, the perfboard
+bench. Rule: whatever `window.ink` can do to a project, the interface can do
 too. Then the GitHub issues (build documents: #8), and new parts for the
 builds that use dryfit (the rocket).

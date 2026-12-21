@@ -19,14 +19,27 @@ export function installAgent(ctx) {
   scene.add(marks);
 
   // ---------------------------------------------------------------- parts
+  // hidden only because a group is open on screen: still part of the scene
+  const seen = (o) => o.visible || !!o.userData.viewOff;
   // the movable things of the scene; reference objects (the mug) only when asked
   const roots = ({ shapes = false, reference = false } = {}) => Object.values(comps)
-    .filter((c) => c.dragRoot === c.id && (shapes || !c.shape) && (reference || !c.reference) && c.group.visible);
+    .filter((c) => c.dragRoot === c.id && (shapes || !c.shape) && (reference || !c.reference) && seen(c.group));
   const root = (id) => {
     const c = comps[id];
     if (!c) throw new Error(`unknown part: ${id} (see ink.state().parts)`);
     return comps[c.dragRoot];
   };
+  // a part, a volume or a group: the things that move
+  const units = (ids) => [].concat(ids).map((id) => {
+    if (!comps[id] && !ctx.isGroup(id)) throw new Error(`unknown part, volume or group: ${id} (see ink.state().parts, ink.groups())`);
+    return id;
+  });
+  const members = (ids) => [...new Set(units(ids).flatMap(ctx.leavesOf))].map((id) => comps[id]);
+  function describeGroup(id) {
+    const g = ctx.getGroups().find((x) => x.id === id), b = new THREE.Box3();
+    for (const c of members(id)) b.union(worldBox(c));
+    return { id, name: g.name, members: [...g.members], min: v3(b.min), max: v3(b.max), size: v3(b.getSize(new THREE.Vector3())) };
+  }
   const nameOf = (c) => (c.shape ? c.shape.name : c.labelEl?.textContent || c.id);
   function worldBox(c) {
     c.group.updateMatrixWorld(true);
@@ -81,15 +94,27 @@ export function installAgent(ctx) {
     return describe(now);
   }
   function move(id, [dx = 0, dy = 0, dz = 0]) {
+    if (Array.isArray(id) || ctx.isGroup(id)) {
+      const list = members(id);
+      for (const c of list) c.group.position.add(new THREE.Vector3(dx, dy, dz));
+      ctx.settle(list);
+      return Array.isArray(id) ? list.map(describe) : describeGroup(id);
+    }
     const c = root(id);
     c.group.position.add(new THREE.Vector3(dx, dy, dz));
     changed(c);
     return describe(c);
   }
   // rotate about a world axis ('x' | 'y' | 'z'), around the part's own origin
+  // (a group, or several things: around their common centre)
   function turn(id, axis, deg) {
-    const c = root(id);
     const ax = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }[axis];
+    if (Array.isArray(id) || ctx.isGroup(id)) {
+      const list = members(id);
+      ctx.turnAround(list, ax, deg * D2R);
+      return Array.isArray(id) ? list.map(describe) : describeGroup(id);
+    }
+    const c = root(id);
     c.group.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ax, deg * D2R));
     changed(c);
     return describe(c);
@@ -114,6 +139,7 @@ export function installAgent(ctx) {
     const p = d.p || [0, 0, 0], r = d.r || [0, 0, 0];
     delete d.p; delete d.r;
     const c = ctx.addShape({ ...d, p, r: r.map((a) => a * D2R) });
+    ctx.joinOpen(c.id);
     ctx.saveShapes();
     return describe(c);
   }
@@ -146,7 +172,7 @@ export function installAgent(ctx) {
     });
     return out;
   }
-  function isShown(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
+  function isShown(o) { for (let p = o; p; p = p.parent) if (!seen(p)) return false; return true; }
   // separating axis test; returns the smallest overlap (mm) or 0 if separated
   function satOverlap(A, B) {
     const axes = [...A.axes, ...B.axes];
@@ -638,7 +664,7 @@ export function installAgent(ctx) {
   // frame the electronics (or the given ids) from a named direction or a vector
   function view(dir = 'iso', { ids, margin = 1.15 } = {}) {
     const box = new THREE.Box3();
-    const list = ids ? ids.map(root) : roots({ shapes: true });
+    const list = ids ? members(ids) : roots({ shapes: true });
     list.forEach((c) => box.union(worldBox(c)));
     if (box.isEmpty()) return;
     const sphere = box.getBoundingSphere(new THREE.Sphere());
@@ -652,7 +678,7 @@ export function installAgent(ctx) {
   // hide the panels for clean screenshots (labels stay unless asked)
   function clean(on = true, { labels = true } = {}) {
     document.body.classList.toggle('ink-clean', on);
-    for (const c of Object.values(comps)) if (c.reference) c.group.visible = !on && (ctx.refsShown?.() ?? true);
+    for (const c of Object.values(comps)) if (c.reference) c.group.visible = !on && !c.group.userData.viewOff && (ctx.refsShown?.() ?? true);
     ctx.setLabels(on ? labels : true);
     ctx.frameView();
   }
@@ -705,10 +731,24 @@ export function installAgent(ctx) {
   }
 
   const ink = {
-    state, describe: (id) => describe(root(id)), set, move, turn, drop,
+    state, describe: (id) => (ctx.isGroup(id) ? describeGroup(id) : describe(root(id))), set, move, turn, drop,
     shape, remove, clearShapes, collisions, fits, measure, cables, refreshCables, board, block, route, markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
     clearMarks: () => clearMarks(), view, clean, say, showBanner, setMarks, section,
-    select: (id) => ctx.select(id), mode: (m) => ctx.setMode({ build: 'design', simulate: 'proto', run: 'proto', stop: 'design' }[m] || m), wires: (on) => ctx.setShowWires(on),
+    // one thing, several, a group, or nothing: select('tp'), select(['tp', 'shape1']), select(null)
+    select(ids) { ctx.select(ids ? units(ids) : null); return ctx.getPicked(); },
+    // groups: named sets of parts, volumes and other groups, saved with the variant
+    groups: () => structuredClone(ctx.getGroups()),
+    group(name, ids = ctx.getPicked()) { return describeGroup(ctx.makeGroup(units(ids), name)); },
+    ungroup(id) {
+      if (!ctx.isGroup(id)) throw new Error(`${id} is not a group (see ink.groups())`);
+      ctx.ungroup([id]);
+      return structuredClone(ctx.getGroups());
+    },
+    // alone on screen: open('lid'), open(null) for the whole scene. Only the view changes
+    open(id = null) { ctx.openThing(id); return id; },
+    // copies beside the originals, without their connections; returns the new ids
+    duplicate: (ids) => ctx.duplicateThings(units(ids)).then((l) => [...l]),
+    mode: (m) => ctx.setMode({ build: 'design', simulate: 'proto', run: 'proto', stop: 'design' }[m] || m), wires: (on) => ctx.setShowWires(on),
     config: (name) => ctx.getConfig(name),
     // run a script with `ink` and `args` in scope: a path of the project first
     // (ink.run('enclosures/compact-cube.js')), else of the app (tests/baseline/check.js)
@@ -757,14 +797,17 @@ export function installAgent(ctx) {
     // add a library part to the project (saved in dryfit.json):
     // add('sensor2', 'sensors/aht20-bmp280', { p: [60, 0, 40], r: [0, 90, 0], label: 'Outside sensor' })
     async add(id, part, { p = [0, 0, 0], r = [0, 0, 0], label, params } = {}) {
-      if (comps[id]) throw new Error(`${id} already exists`);
+      if (ctx.taken(id)) throw new Error(`${id} already exists`);
       if (!/^[A-Za-z][\w-]*$/.test(id)) throw new Error('an id is a letter followed by letters, digits, - or _');
       if (!ctx.lib.meta(part)) throw new Error(`unknown part ${part} (see ink.library())`);
       if (ctx.lib.meta(part).category === 'prototyping') throw new Error('a perfboard is set up in dryfit.json by hand');
       await ctx.editProject((pr) => {
         pr.parts[id] = { part, ...(label ? { label } : {}), ...(params ? { params } : {}), home: { p, r } };
+      }, () => {
+        set(id, { p, r }); // the home keeps only a turn about y: place it exactly
+        ctx.joinOpen(id); // the group that is open on screen, if there is one
       });
-      return set(id, { p, r }); // the home keeps only a turn about y: place it exactly
+      return describe(root(id));
     },
     // remove a part and the wires that end on it
     async removePart(id) {
@@ -817,6 +860,9 @@ export function installAgent(ctx) {
   set(id, {p:[x,y,z], r:[rx,ry,rz], ...options})   place a part, set its options (see library(part).options:
        screen mount 'standoffs'|'screws', sensor header 'none'|'up'|'down', holder cell 'none'|'liitokala-34b'|…)
   move(id,[dx,dy,dz]) · turn(id,'x'|'y'|'z',deg) · drop(id, y|idBelow)
+       move and turn also take a group, or a list of ids: they go together, turned about their common centre
+  group('Lid', ['screen', 'shape4']) · ungroup('lid') · groups()   named sets, saved with the variant
+  open('lid') · open(null)        a group alone on screen (the view only) · duplicate(ids)   copies, not connected
   shape({type, dims:[x,y,z], p, r, name, color, opacity, radius, profile})
         type: box | rbox | cylinder | extrude (profile = outline [[z,y],…] extruded along x)
         wall: wall thickness in mm (shows the usable inside of the shell)
@@ -829,7 +875,7 @@ export function installAgent(ctx) {
   section('x'|'y'|'z', mm, {keep:'-'|'+'})   section view · section(null) to stop
   measure([x,y,z],[x,y,z], {label}) · markBox(min, max, text) · clearMarks()
   view('iso'|'iso2'|'front'|'back'|'left'|'right'|'top'|[x,y,z], {ids})
-  clean(true|false) · say('text') · select(id) · mode('run'|'build') · wires(false)
+  clean(true|false) · say('text') · select(id | [ids] | null) · mode('run'|'build') · wires(false)
   config() (the scene as a variant) · load(variant) · undo() · redo()
   project() · library(id?)       the project (parts, wires) · the parts library
   sim() · sim('tp', {usb: true}) · sim({step: 3600})   the simulation: read it, act on a part, run it
