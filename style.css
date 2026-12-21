@@ -122,11 +122,11 @@ summary::-webkit-details-marker { display: none; }
 /* ================================================================ workspace */
 /* ---------- top: three islands over the desk ---------- */
 #topbar { position: fixed; top: var(--gap); left: var(--gap); right: var(--gap); height: 46px; z-index: 20;
-  display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--gap); align-items: center; pointer-events: none; }
 .hud { pointer-events: auto; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 7px;
   background: var(--glass); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
   border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); min-width: 0; }
-.hud-left { padding-left: 14px; flex: 0 1 auto; }
+.hud-left { padding-left: 14px; justify-self: start; max-width: 100%; }
 #topbar a.name { color: var(--text); text-decoration: none; font-weight: 700; font-size: 17px; letter-spacing: -0.02em; margin-right: 6px; }
 #topbar a.name b { color: var(--red); font-weight: 700; }
 #topbar a.name:hover { color: #fff; }
@@ -138,14 +138,18 @@ summary::-webkit-details-marker { display: none; }
 #brand-project { font-weight: 600; }
 #var-name { color: var(--muted); }
 #var-name.saved { color: var(--text); }
+/* changes since the last save */
+#var-btn .dot { display: none; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: 2px; }
+#var-btn.edited .dot { display: block; }
 .crumb-sep { color: var(--faint); }
 #cfg-save { margin-left: 4px; padding: 6px 12px 6px 10px; }
 #cfg-save .ico { width: 16px; height: 16px; }
 
 /* the power of the bench: Run, the clock, the speed */
-#transport { margin: 0 auto; gap: 8px; padding: 0 7px; flex: none;
+/* its size never changes: Stop falls exactly where Run was */
+#transport { grid-column: 2; gap: 8px; padding: 0 7px;
   transition: box-shadow 0.3s, border-color 0.3s; }
-button.run { border-radius: 999px; padding: 6px 15px 6px 11px; background: var(--red); color: #fff; font-weight: 600; letter-spacing: 0.01em;
+button.run { border-radius: 999px; padding: 6px 13px 6px 9px; width: 82px; flex: none; justify-content: center; background: var(--red); color: #fff; font-weight: 600; letter-spacing: 0.01em;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 0 var(--red-lip), 0 3px 10px rgba(224, 71, 47, 0.35); }
 button.run:hover { background: var(--red-hi); }
 button.run .ico { width: 15px; height: 15px; }
@@ -163,17 +167,14 @@ body:not(.design) #transport { border-color: rgba(111, 227, 155, 0.4);
 body:not(.design) .lcd { color: #8dffae; text-shadow: 0 0 7px rgba(141, 255, 174, 0.5); }
 body.paused .lcd #clk-time { animation: lcd-blink 1.2s steps(2, jump-none) infinite; }
 @keyframes lcd-blink { 50% { opacity: 0.25; } }
-.run-only { display: none; }
-body:not(.design) .run-only { display: flex; }
-.speed-group { align-items: center; gap: 6px; }
-.speeds { display: flex; gap: 4px; }
-.speeds button { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
-.speeds button.on { color: #8dffae; }
+.speed-group { display: flex; align-items: center; gap: 6px; }
+#speed { width: 84px; font-size: 12px; }
+body:not(.design) #speed { color: #8dffae; }
 #sim-pause .ico { width: 15px; height: 15px; }
 #sim-pause.on { color: var(--amber); }
 body.nosim #transport { display: none; }
 
-.hud-right { padding: 0 7px; }
+.hud-right { padding: 0 7px; grid-column: 3; justify-self: end; }
 #live-pill, #live-pill:active { display: flex; align-items: center; gap: 7px; border-radius: 999px; padding: 5px 11px 5px 10px; font-size: 12px;
   background: none; box-shadow: none; transform: none; }
 #live-pill:hover { background: rgba(255, 255, 255, 0.07); }
@@ -506,11 +507,11 @@ body.lib-open #toolbar button:not(.cap-icon) span { display: none; }
   :root { --left-w: 264px; --right-w: 284px; --lib-w: 380px; }
   #clk-date { display: none; }
   .crumb { max-width: 170px; }
+  #cfg-save { padding: 6px 9px; }
+  #cfg-save span { display: none; }
 }
 @media (max-width: 1150px) {
   :root { --left-w: 244px; --right-w: 262px; --lib-w: 340px; }
-  .speeds button { padding: 4px 6px; font-size: 11.5px; }
-  #cfg-save span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

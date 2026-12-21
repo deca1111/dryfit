@@ -76,8 +76,14 @@ toggle that is on stays down with its LED lit.
 
 - **Top**: the project menu (home, new, open, save a copy, recent), the
   variants menu (the project's variants, browser backups, .json files) and
-  Save; in the middle the power of the bench (Run / Stop, its LCD clock,
-  pause and speed while running); the live sync and help (also the `?` key).
+  Save; in the middle of the screen the power of the bench (Run / Stop, its
+  LCD clock, pause, speed), always the same size, so Stop is where Run was;
+  the live sync and help (also the `?` key).
+- **Opening a project** shows the scene of the last visit, under the name of
+  the variant it comes from (an amber dot: changes that are not saved). The
+  first time, or when the scene has no known name, it is the project's
+  `defaultVariant` (a file of `variants/`, without `.json`), else its first
+  variant; an unnamed scene is kept in the browser backups first.
 - **Building** (the default, the bench is off): a click selects, with the
   3D handle; the perfboard blocks, volumes. The left panel is the project:
   the parts tree (board items under the board), the wiring (what to buy, what
@@ -101,8 +107,9 @@ toggle that is on stays down with its LED lit.
   time (the real time without a simulation). It and the reference objects
   are *Objects* in the toolbar.
 - **Log**: its own island at the bottom right, folded to its last line.
-- **Toolbar** (over the scene): undo / redo, views, X-ray and flip (with a
-  perfboard), labels, cables, objects, reset.
+- **Toolbar** (over the scene): undo / redo, views, X-ray and Underside (with
+  a perfboard: the board alone, solder side up, only a way to look at it),
+  labels, cables, objects, reset.
 
 ## Concepts
 

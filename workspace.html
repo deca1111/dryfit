@@ -63,7 +63,7 @@
       <a class="name" href="./" title="Home: projects and parts library"><b>dry</b>fit</a>
       <button id="prj-btn" class="crumb" aria-haspopup="menu" aria-expanded="false" title="Project: open, new, save a copy"><span id="brand-project"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
       <span class="crumb-sep" aria-hidden="true">/</span>
-      <button id="var-btn" class="crumb" aria-haspopup="menu" aria-expanded="false" title="Variants: the saved layouts of this project"><span id="var-name">Unsaved layout</span><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
+      <button id="var-btn" class="crumb" aria-haspopup="menu" aria-expanded="false" title="Variants: the saved layouts of this project"><span id="var-name">…</span><i class="dot" aria-hidden="true"></i><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
       <button id="cfg-save" class="primary" title="Save the scene as a variant of the project (Ctrl+S)"><svg class="ico"><use href="#i-save"/></svg><span>Save</span></button>
     </div>
     <div id="transport" class="hud" aria-label="Simulation">
@@ -74,9 +74,9 @@
         <span class="lcd-digits"><span class="ghost" aria-hidden="true">88:88:88</span><span id="clk-time">08:00:00</span></span>
         <span id="clk-date"></span>
       </div>
-      <div class="run-only speed-group">
+      <div class="speed-group">
         <button id="sim-pause" class="cap-icon" title="Pause (Space)" aria-label="Pause"><svg class="ico"><use href="#i-pause"/></svg></button>
-        <div id="speeds" class="speeds" role="group" aria-label="Speed"></div>
+        <select id="speed" aria-label="Speed of the simulation" title="Speed of the simulation: simulated time per second"></select>
       </div>
     </div>
     <div class="hud hud-right">
@@ -234,7 +234,7 @@
     <button data-act="top" title="Seen from above"><svg class="ico"><use href="#i-top"/></svg><span>Top</span></button>
     <span class="sep board-only"></span>
     <button data-act="xray" class="led" title="The wiring under the board, drawn over everything"><svg class="ico"><use href="#i-xray"/></svg><span>X-ray</span></button>
-    <button data-act="flip" class="led" title="Turn the board over to see the solder side"><svg class="ico"><use href="#i-flip"/></svg><span>Flip</span></button>
+    <button data-act="flip" class="led" title="Look at the solder side of the board, on its own (nothing moves in the layout)"><svg class="ico"><use href="#i-flip"/></svg><span>Underside</span></button>
     <span class="sep"></span>
     <button data-act="labels" class="led on" title="Part names in the scene"><svg class="ico"><use href="#i-tag"/></svg><span>Labels</span></button>
     <button data-act="wires" class="led on" title="Show the cables"><svg class="ico"><use href="#i-cable"/></svg><span>Cables</span></button>

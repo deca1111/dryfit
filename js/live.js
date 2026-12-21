@@ -1,7 +1,7 @@
 // Live sync between browsers through dryfit.py (/api/live).
 // The server keeps one shared state made of fields:
-//   config  the scene (the variant: board layout, part positions, volumes),
-//           tagged with its project folder; a browser on another project ignores it
+//   config  the scene (the variant: board layout, part positions, volumes) and
+//           the name of the variant it comes from, tagged with its project folder; a browser on another project ignores it
 //   project {dir, rev}: that project's dryfit.json changed (parts or wires added)
 //   banner  Claude's last message      marks   collision zones, dimension lines
 //   camera  the last view Claude framed (followed only if "Suivre les vues" is on)
@@ -25,11 +25,12 @@ export function installLive(ctx) {
   const client = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
   const prefs = { sync: true, follow: true, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') };
   const known = {};
+  const sent = {}; // the last values this browser sent, by field: a late echo of one is not news
   let version = -1, online = false, lastAuthor = null, applyingRemote = false, joined = false;
   let who = localStorage.getItem(WHO_KEY) || 'Me';
   const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   const norm = (cfg) => { const c = { ...cfg }; delete c.name; delete c.savedAt; return c; };
-  const mine = () => ({ ...norm(ctx.getConfig('')), project: ctx.projectDir });
+  const mine = () => ({ ...norm(ctx.getConfig('')), variant: ctx.getVariant(), project: ctx.projectDir });
 
   // ---------------------------------------------------------------- publish
   function publish(patch) {
@@ -39,6 +40,7 @@ export function installLive(ctx) {
       const s = JSON.stringify(v);
       if (s === known[k]) continue;
       known[k] = s;
+      sent[k] = [...(sent[k] || []).slice(-19), s];
       send[k] = v;
     }
     if (!Object.keys(send).length) return;
@@ -87,6 +89,8 @@ export function installLive(ctx) {
       if (k === 'project') continue;
       const s = JSON.stringify(v);
       if (s === known[k]) continue;
+      // our own value from before a newer one (an undo right after a move): the newer one is on its way
+      if (data.client === client && sent[k]?.includes(s)) continue;
       known[k] = s;
       if (!prefs.sync) continue;
       if (k === 'config') applyConfig(v, data.author);
@@ -102,7 +106,7 @@ export function installLive(ctx) {
     const data = await (await fetch('api/live?since=-1', { cache: 'no-store' })).json();
     setOnline(true);
     const remote = data.state?.config;
-    const bare = (c) => { const { project, ...rest } = c; return JSON.stringify(rest); };
+    const bare = (c) => { const { project, variant, ...rest } = c; return JSON.stringify(rest); };
     if (remote && ctx.sameProject(remote.project) && bare(remote) !== bare(mine()) && first) {
       // someone else's scene wins, but keep ours in the browser list, just in case
       ctx.backupLocal(`Before sync (${new Date().toLocaleString('sv-SE').slice(0, 16)})`);
@@ -116,7 +120,7 @@ export function installLive(ctx) {
     let first = true;
     for (;;) {
       try {
-        if (!joined) { await join(first); first = false; }
+        if (!joined) { await join(first); if (first) ctx.onReady(); first = false; }
         poll = new AbortController();
         const r = await fetch(`api/live?since=${version}`, { cache: 'no-store', signal: poll.signal });
         if (!r.ok) throw new Error(r.status);
@@ -159,7 +163,7 @@ export function installLive(ctx) {
   fetch('api/live?since=-1', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : Promise.reject()))
     .then(() => { updatePill(); loop(); })
-    .catch(() => { /* static server: no live sync */ });
+    .catch(() => ctx.onReady()); // static server: no live sync
 
   return {
     get online() { return online; },

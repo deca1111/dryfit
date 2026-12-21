@@ -467,6 +467,7 @@ function endPoint(ref) {
 const UP = new THREE.Vector3(0, 1, 0);
 // set by window.ink: returns a test "is this point inside the enclosure?" (or null)
 let wireGuard = null;
+let flipPose = null; // the board's pose in the layout, while the underside view is on (see startUnderside)
 function buildWire(w) {
   const A = endPoint(w.from);
   let B;
@@ -486,7 +487,7 @@ function buildWire(w) {
     const h = w.housings[i];
     if (!h) return;
     h.userData.needed = E.housing ?? !!(i === 0 ? w.housingA : w.housingB);
-    h.visible = h.userData.needed && showWires;
+    h.visible = h.userData.needed && showWires && !flipPose;
     if (!h.userData.needed) return;
     h.position.copy(E.p).addScaledVector(E.d, 7);
     h.quaternion.setFromUnitVectors(UP, E.d);
@@ -615,11 +616,8 @@ function layoutData() {
   const data = {};
   for (const c of Object.values(comps)) if (c.dragRoot === c.id && !c.shape) {
     const g = c.group;
-    const flipped = c.id === BOARD_ID && flipT > 0;
-    data[c.id] = {
-      p: [g.position.x, flipped ? PB.BOARD_LIFT : g.position.y, g.position.z],
-      r: [flipped ? 0 : g.rotation.x, g.rotation.y, g.rotation.z],
-    };
+    const { y, r } = c.id === BOARD_ID && flipPose ? flipPose : { y: g.position.y, r: g.rotation }; // not the pose of the underside view
+    data[c.id] = { p: [g.position.x, y, g.position.z], r: [r.x, r.y, r.z] };
   }
   return data;
 }
@@ -646,8 +644,10 @@ function resetLayout() {
   saveLayout();
 }
 ready = true;
+let hadScene = false; // a scene was there before this visit (this browser, or the live sync)
 try {
   const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null');
+  hadScene = !!saved;
   if (saved) applyLayout(saved); else rebuildWiresFor(null);
 } catch { rebuildWiresFor(null); }
 
@@ -861,21 +861,27 @@ function log(msg, kind = '') {
 // =====================================================================
 // the speed of the clock while running (simulated seconds per second); 0 = paused
 const SPEEDS = [[1, '×1', 'Real time'], [60, '1 min/s', 'One minute per second'], [3600, '1 h/s', 'One hour per second'], [86400, '1 day/s', 'One day per second']];
-$('speeds').innerHTML = SPEEDS.map(([s, l, t]) => `<button data-speed="${s}" title="${t}">${l}</button>`).join('');
+$('speed').innerHTML = SPEEDS.map(([s, l, t]) => `<option value="${s}" title="${t}">${l}</option>`).join('');
 let lastSpeed = 60; // the speed a pause comes back to
 function setSpeed(s) {
   speed = s;
   sim.speed = s;
   if (s) lastSpeed = s;
-  document.querySelectorAll('#speeds button').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === (s || lastSpeed)));
+  if (mode !== 'design') $('speed').value = lastSpeed;
   const paused = s === 0;
-  $('sim-pause').classList.toggle('on', paused);
+  $('sim-pause').disabled = mode === 'design';
+  $('sim-pause').classList.toggle('on', paused && mode !== 'design');
   $('sim-pause').title = paused ? 'Resume (Space)' : 'Pause (Space)';
   $('sim-pause').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
   document.body.classList.toggle('paused', paused && mode !== 'design');
   savePrefs();
 }
-$('speeds').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSpeed(Number(b.dataset.speed)); });
+// while building, the speed is the one the next Run starts at
+$('speed').addEventListener('change', (e) => {
+  const s = Number(e.target.value);
+  if (mode === 'design') { speedBeforeDesign = lastSpeed = s; savePrefs(); } else setSpeed(s);
+  e.target.blur(); // Space pauses again
+});
 $('sim-pause').addEventListener('click', () => setSpeed(speed === 0 ? lastSpeed : 0));
 setSpeed(0); // building: the clock waits for Run
 
@@ -1063,12 +1069,12 @@ $('toolbar').addEventListener('click', (e) => {
   if (a === 'flip') {
     flipTarget = flipTarget ? 0 : 1;
     b.classList.toggle('on', !!flipTarget);
-    if (flipTarget) { tc.detach(); $('gizmo-bar').classList.remove('show'); }
     const bp = board.group.position;
     if (flipTarget) {
+      if (!flipPose) startUnderside();
       goView({ pos: new THREE.Vector3(bp.x + 10, 190, bp.z + 150), target: new THREE.Vector3(bp.x, 35, bp.z) });
-      log('Board turned over: the solder side. Seen from below everything is mirrored (the front goes to the back).', '');
-    } else goView(VIEW_3D);
+      log('The solder side of the board, on its own: the other parts are hidden, nothing moves in the layout. Seen from below everything is mirrored.', '');
+    } else if (flipView) goView(flipView);
   }
   if (a === 'labels') setLabels(!labels);
   if (a === 'wires') setShowWires(!showWires);
@@ -1161,7 +1167,35 @@ function updateUi() {
 // Design mode: board size, mounting options, measurements
 // =====================================================================
 
+// The underside view: the board alone, lifted and turned solder side up. It is
+// only a way to look at it: the rest of the scene is hidden meanwhile, and the
+// board comes back to its own pose, whatever that is (tilted, upside down…).
 let flipT = 0, flipTarget = 0;
+let flipView = null; // the camera to come back to
+const SOLDER_UP = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0));
+function startUnderside() {
+  const g = board.group;
+  flipPose = { y: g.position.y, r: g.rotation.clone(), q: g.quaternion.clone() };
+  flipView = { pos: camera.position.clone(), target: controls.target.clone() };
+  tc.detach();
+  $('gizmo-bar').classList.remove('show');
+  showOnlyBoard(true);
+}
+function endUnderside() { // at once, back to the layout
+  flipT = flipTarget = 0;
+  document.querySelector('#toolbar [data-act="flip"]').classList.remove('on');
+  if (!flipPose) return;
+  board.group.position.y = flipPose.y;
+  board.group.rotation.copy(flipPose.r);
+  flipPose = null;
+  showOnlyBoard(false);
+}
+function showOnlyBoard(on) {
+  for (const c of Object.values(comps)) if (c.dragRoot !== BOARD_ID) c.group.visible = !on && (!c.reference || showRefs);
+  deskClock.group.visible = !on && showRefs;
+  for (const w of wires) w.mesh.visible = showWires && !on;
+  rebuildWiresFor(null); // the plugs
+}
 const dimBox = new THREE.Box3();
 const dimHelper = new THREE.Box3Helper(dimBox, 0xffc857);
 dimHelper.visible = false;
@@ -1274,7 +1308,7 @@ function updateDesignUi() {
 
   const show = mode === 'design' && flipT === 0;
   dimHelper.visible = dimLabel.visible = show;
-  if (flipT > 0) { $('v-box').textContent = 'board turned over'; $('v-tallest').textContent = ''; return; }
+  if (flipT > 0) { $('v-box').textContent = 'the solder side'; $('v-tallest').textContent = ''; return; }
 
   board.group.updateMatrixWorld(true);
   dimBox.setFromObject(board.group);
@@ -1392,15 +1426,15 @@ $('gizmo-bar').addEventListener('click', (e) => {
 function setShowWires(v) {
   showWires = v;
   document.querySelector('#toolbar [data-act="wires"]').classList.toggle('on', v);
-  for (const w of wires) w.mesh.visible = v;
+  for (const w of wires) w.mesh.visible = v && !flipPose;
   rebuildWiresFor(null);
   savePrefs();
 }
 function showReference(on) {
   showRefs = on;
   document.querySelector('#toolbar [data-act="refs"]').classList.toggle('on', on);
-  for (const c of Object.values(comps)) if (c.reference) c.group.visible = on;
-  deskClock.group.visible = on;
+  for (const c of Object.values(comps)) if (c.reference) c.group.visible = on && !flipPose;
+  deskClock.group.visible = on && !flipPose;
   savePrefs();
 }
 
@@ -1558,7 +1592,78 @@ renderShapeList();
 // Configurations: save / load / export / import, undo / redo
 // =====================================================================
 const CONFIGS_KEY = skey('configs-v1');
-let currentVariant = null; // name of the variant last loaded or saved (top bar)
+// The variant the scene comes from (top bar): remembered with the scene, shared
+// by the live sync. savedVariant is what its file holds, to tell when the scene
+// has changes that are not saved.
+const VARIANT_KEY = skey('variant');
+let currentVariant = localStorage.getItem(VARIANT_KEY) || null;
+let savedVariant = null;
+const variantEntry = (name) => projectConfigs.find((c) => c.name === name);
+async function readSaved(name) {
+  const entry = variantEntry(name);
+  const cfg = entry ? await store.readVariant(entry.file) : localConfigs().find((c) => c.name === name);
+  return cfg ? migrateConfig(cfg) : null;
+}
+// cfg: what is saved under that name, read from its file when not given
+function setVariant(name, cfg = null) {
+  currentVariant = name || null;
+  savedVariant = cfg && migrateConfig(cfg);
+  if (currentVariant) localStorage.setItem(VARIANT_KEY, currentVariant); else localStorage.removeItem(VARIANT_KEY);
+  updateVariantUi();
+  if (currentVariant && !cfg) {
+    readSaved(name).then((c) => { if (currentVariant === name) { savedVariant = c; updateVariantUi(); } }, () => {});
+  }
+}
+// every value of a is in b (numbers to 0.01)
+function within(a, b) {
+  if (typeof a === 'number') return typeof b === 'number' && Math.abs(a - b) < 0.01;
+  if (a === null || typeof a !== 'object') return a === b;
+  if (!b || typeof b !== 'object' || (Array.isArray(a) && a.length !== b.length)) return false;
+  return Object.keys(a).every((k) => within(a[k], b[k]));
+}
+// is the scene what this saved variant holds?
+function isScene(saved) {
+  const now = getConfig('');
+  const same = (a, b) => within(a, b) && within(b, a);
+  if (layout && saved.board && !same(saved.board, now.board)) return false;
+  for (const [id, v] of Object.entries(now.parts)) {
+    const s = saved.parts?.[id];
+    if (s ? !same(s, v) : !within({ x: v.p[0], z: v.p[2] }, comps[id].home)) return false;
+  }
+  const bare = (l) => (l || []).map(({ id, ...s }) => s);
+  return same(bare(saved.shapes), bare(now.shapes));
+}
+function updateVariantUi() {
+  const edited = !!savedVariant && !isScene(savedVariant);
+  $('var-name').textContent = currentVariant || 'New layout';
+  $('var-name').classList.toggle('saved', !!currentVariant);
+  $('var-btn').classList.toggle('edited', edited);
+  $('var-btn').title = !currentVariant ? 'This layout has no name yet: Save keeps it as a variant of the project'
+    : edited ? `“${currentVariant}”, with changes that are not saved (pick it again in the list to drop them)`
+      : 'Variants: the saved layouts of this project';
+}
+// A project opens on a real layout: the scene of the last visit under its own
+// name, else the project's default variant (dryfit.json), else its first one.
+async function settleVariant() {
+  if (currentVariant && (variantEntry(currentVariant) || localConfigs().some((c) => c.name === currentVariant))) { setVariant(currentVariant); return; }
+  const before = snapshot();
+  const all = [];
+  for (const e of projectConfigs) try { all.push([e, migrateConfig(await store.readVariant(e.file))]); } catch { /* unreadable: not a candidate */ }
+  if (snapshot() !== before) return; // the scene changed meanwhile: leave it
+  const same = all.find(([, cfg]) => isScene(cfg));
+  if (same) { setVariant(same[0].name, same[1]); renderConfigLists(); return; }
+  const def = all.find(([e]) => e.file === `${project.defaultVariant}.json`) || all[0];
+  if (!def) { setVariant(null); return; }
+  if (hadScene) backupScene(`Unnamed layout (${new Date().toLocaleString('sv-SE').slice(0, 16)})`);
+  loadConfig(def[1], def[0].file, def[0].name);
+}
+function backupScene(name) {
+  const list = localConfigs();
+  list.unshift(getConfig(name));
+  localStorage.setItem(CONFIGS_KEY, JSON.stringify(list.slice(0, 30)));
+  renderConfigLists();
+  log(`The scene that was open is kept in this browser (variants menu): ${esc(name)}.`, '');
+}
 // the scene as a variant (see js/project.js); angles in degrees
 function getConfig(name = $('cfg-name').value.trim() || currentVariant || 'Unnamed') {
   const parts = {};
@@ -1575,8 +1680,7 @@ function applyConfig(input, { fromHistory = false, keepSelection = false } = {})
   hist.restoring = true;
   try {
     select(null);
-    flipT = flipTarget = 0;
-    document.querySelector('#toolbar [data-act="flip"]').classList.remove('on');
+    endUnderside();
     if (BOARD_ID) layout = cfg.board?.items ? PB.cloneLayout(cfg.board) : defaultLayout();
     const pose = {};
     for (const k of Object.keys(partOptions)) delete partOptions[k];
@@ -1704,6 +1808,7 @@ function redo() {
 function updateHistoryUi() {
   $('cfg-undo').disabled = hist.idx <= 0;
   $('cfg-redo').disabled = hist.idx >= hist.list.length - 1;
+  updateVariantUi();
 }
 $('cfg-undo').addEventListener('click', undo);
 $('cfg-redo').addEventListener('click', redo);
@@ -1718,9 +1823,11 @@ async function saveNamedConfig() {
   if (store.server) {
     try {
       const file = await store.writeVariant(getConfig(name));
-      currentVariant = name;
+      await loadVariantList();
+      setVariant(name, getConfig(name));
+      renderConfigLists();
+      liveBus.publishConfig();
       log(`Variant “${name}” saved: ${inProject(`variants/${file}`)}.`, 'ok');
-      refreshProjectConfigs();
       return;
     } catch (err) {
       log(`The server could not write it (${err.message}): the variant is kept in this browser.`, 'warn');
@@ -1729,7 +1836,7 @@ async function saveNamedConfig() {
   const list = localConfigs().filter((c) => c.name !== name);
   list.unshift(getConfig(name));
   localStorage.setItem(CONFIGS_KEY, JSON.stringify(list));
-  currentVariant = name;
+  setVariant(name, getConfig(name));
   renderConfigLists();
   log(`Variant “${name}” kept in this browser. “Download .json” keeps a file of it.`, 'ok');
 }
@@ -1752,10 +1859,11 @@ function toggleVariantMenu(open = $('var-menu').hidden) {
 $('var-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleProjectMenu(false); toggleVariantMenu(); });
 addEventListener('click', (e) => { if (!e.target.closest('#var-menu, #var-btn, #cfg-save')) toggleVariantMenu(false); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleVariantMenu(false); });
-function loadConfig(cfg, from) {
+function loadConfig(cfg, from, name = cfg.name) {
   try {
     applyConfig(cfg);
-    currentVariant = cfg.name || null;
+    setVariant(name, cfg);
+    liveBus.publishConfig();
     toggleVariantMenu(false);
     renderConfigLists();
     log(`Variant “${cfg.name || 'unnamed'}” loaded (${from}). Ctrl+Z goes back.`, 'ok');
@@ -1792,8 +1900,7 @@ function slugify(t) {
 let projectConfigs = [];
 function renderConfigLists() {
   const loc = localConfigs();
-  $('var-name').textContent = currentVariant || 'Unsaved layout';
-  $('var-name').classList.toggle('saved', !!currentVariant);
+  updateVariantUi();
   if (currentVariant && document.activeElement !== $('cfg-name')) $('cfg-name').value = currentVariant;
   const cur = (n) => (n === currentVariant ? ' class="current" aria-current="true"' : '');
   $('cfg-project').innerHTML = projectConfigs.length
@@ -1824,14 +1931,11 @@ $('cfg-project').addEventListener('click', async (e) => {
   if (i === undefined) return;
   const entry = projectConfigs[Number(i)];
   try {
-    loadConfig(await store.readVariant(entry.file), entry.file);
+    loadConfig(await store.readVariant(entry.file), entry.file, entry.name);
   } catch { log(`Cannot read ${inProject(`variants/${entry.file}`)}.`, 'warn'); }
 });
-function refreshProjectConfigs() {
-  store.listVariants().then((l) => { projectConfigs = l; renderConfigLists(); })
-    .catch(() => renderConfigLists());
-}
-refreshProjectConfigs();
+async function loadVariantList() { try { projectConfigs = await store.listVariants(); } catch { /* none */ } }
+await loadVariantList();
 renderConfigLists();
 recordHistory(true);
 updateHistoryUi();
@@ -2059,7 +2163,7 @@ function simFrame(now, dt) {
     const v = mag < 0.01 ? 0 : THREE.MathUtils.clamp(Math.log10(1 + mag) * 0.22, 0.03, 0.75);
     const dir = I >= 0 ? 1 : -1;
     for (const s of sparks) {
-      s.visible = showWires && mag > 0.01;
+      s.visible = showWires && !flipPose && mag > 0.01;
       if (s.visible) lit.add(s);
       if (!s.visible) continue;
       s.userData.u = (s.userData.u + dir * v * dt + 1) % 1;
@@ -2069,7 +2173,7 @@ function simFrame(now, dt) {
   for (const sparks of sparksByWire.values()) for (const s of sparks) if (!lit.has(s)) s.visible = false;
   sparkMat.opacity = 0.35 + Math.min(0.65, Math.log10(1 + rail + charge) * 0.3);
   // a USB cable shows while its charger is plugged in
-  for (const w of wires) if (w.kind === 'usb') w.mesh.visible = usbPlug.visible = !!sim.parts[w.from[0]]?.usb && showWires;
+  for (const w of wires) if (w.kind === 'usb') w.mesh.visible = usbPlug.visible = !!sim.parts[w.from[0]]?.usb && showWires && !flipPose;
 }
 
 function frame(now) {
@@ -2082,12 +2186,11 @@ function frame(now) {
   if (flipT !== flipTarget) {
     flipT = flipTarget > flipT ? Math.min(flipTarget, flipT + dt / 0.9) : Math.max(flipTarget, flipT - dt / 0.9);
     const e = flipT < 0.5 ? 4 * flipT ** 3 : 1 - Math.pow(-2 * flipT + 2, 3) / 2;
-    board.group.rotation.x = Math.PI * e;
-    board.group.position.y = PB.BOARD_LIFT + 40 * e;
-    rebuildWiresFor(BOARD_ID);
+    board.group.quaternion.slerpQuaternions(flipPose.q, SOLDER_UP, e);
+    board.group.position.y = flipPose.y + (PB.BOARD_LIFT + 40 - flipPose.y) * e;
+    if (flipT === 0) { endUnderside(); attachGizmo(); }
     updateFootprint();
     updateDesignUi();
-    if (flipT === 0) attachGizmo();
   }
   for (const c of Object.values(comps)) if (c.update && !c.shape) c.update(dt, time); // animated parts (the mug's steam)
 
@@ -2129,7 +2232,7 @@ function savePrefs() {
   if (p) {
     if (p.open) document.querySelectorAll('#left details[data-sec]').forEach((d) => { if (d.dataset.sec in p.open) d.open = p.open[d.dataset.sec]; });
     if (p.mode === 'proto' && SIM) setMode('proto');
-    if (p.speed !== undefined) { if (mode === 'design') speedBeforeDesign = p.speed || 60; else setSpeed(p.speed); }
+    if (p.speed !== undefined) { if (mode === 'design') { speedBeforeDesign = lastSpeed = p.speed || 60; $('speed').value = lastSpeed; } else setSpeed(p.speed); }
     if (p.lib || p.tab === 'library') setLibraryOpen(true);
     if (p.wires !== undefined) setShowWires(p.wires);
     if (p.mug !== undefined) showReference(p.mug);
@@ -2157,14 +2260,18 @@ window.ink.live = installLive({
   // scenes published before projects were named match no project
   sameProject: (dir) => store.sameProject(dir),
   isBusy: () => !!drag || tc.dragging,
-  applyRemoteConfig(cfg) { applyConfig(cfg, { fromHistory: true, keepSelection: true }); recordHistory(true); },
-  backupLocal(name) {
-    const list = localConfigs();
-    list.unshift(getConfig(name));
-    localStorage.setItem(CONFIGS_KEY, JSON.stringify(list.slice(0, 30)));
-    renderConfigLists();
-    log(`Your scene from before the sync is kept in this browser (variants menu): ${name}.`, '');
+  getVariant: () => currentVariant,
+  onReady: settleVariant, // once the shared scene is there, or there is no server
+  applyRemoteConfig({ variant, ...cfg }) {
+    hadScene = true;
+    applyConfig(cfg, { fromHistory: true, keepSelection: true });
+    if (variant && variant !== currentVariant) {
+      currentVariant = variant;
+      loadVariantList().then(() => { setVariant(variant); renderConfigLists(); });
+    }
+    recordHistory(true);
   },
+  backupLocal: backupScene,
   setCamera(pos, target) {
     camAnim = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), v: { pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target) } };
   },

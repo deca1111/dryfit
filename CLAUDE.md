@@ -59,7 +59,10 @@ simulated hardware (in the spirit of Wokwi).
   settings when the board is selected), the selection brackets
   (`updateFootprint`), the desk clock (`js/desk-clock.js`, shown with the
   Objects toggle), help overlay, folding log (bottom right). Parts can leave
-  the mat for the desk around it (`DESK_X`, `DESK_Z`). Opens
+  the mat for the desk around it (`DESK_X`, `DESK_Z`). The scene knows the
+  variant it comes from (`setVariant`, `isScene` for the "edited" dot,
+  `settleVariant` at opening: last visit, else `defaultVariant`). Underside
+  (`startUnderside`) is a view: `flipPose` keeps the board's real pose. Opens
   `workspace.html?project=<folder>` (default: the folder dryfit.py was
   started on, else back to the home screen) through `js/storage.js`,
   and builds everything from its `dryfit.json`: parts, wires, the perfboard
