@@ -808,7 +808,7 @@ export function installAgent(ctx) {
   fits(shapeId, {wall})           does each part fit in the volume (wall: the volume's own)?
   cables({show})                  length of each cable, Dupont to buy, room in front of the plugs, path
   board({cols, rows, mm, standoff:{len, side:'under'|'over'}, items:{esp:{at:[c,r], mount}, screen:{conn}, …}})
-  block(id, [col, row])           move an item on the board (esp, screen, sensor, divider, power, button)
+  block(id, [col, row])           move an item on the board (its id in dryfit.json)
   section('x'|'y'|'z', mm, {keep:'-'|'+'})   section view · section(null) to stop
   measure([x,y,z],[x,y,z], {label}) · markBox(min, max, text) · clearMarks()
   view('iso'|'iso2'|'front'|'back'|'left'|'right'|'top'|[x,y,z], {ids})

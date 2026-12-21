@@ -4,57 +4,115 @@
 
 dryfit is a local 3D workbench that runs in the browser. You lay out real,
 off-the-shelf parts (dev boards, battery holders, chargers, perfboards,
-switches, cables) at real size inside an enclosure you are designing, and the
-tool tells you whether everything fits:
+switches, cables) at real size on a cutting mat, draw the enclosure around
+them, and the tool tells you whether everything fits.
 
-- collisions between parts and walls, "does it fit" checks, dimension lines,
-  section views;
-- automatic cable routing inside the enclosure, with real lengths, the Dupont
-  length to buy and the free room in front of each plug;
-- parametric enclosure scripts (extruded profiles, bosses, holes, rails);
-- a scripting API, `window.ink`, so an AI agent (Claude) can drive the scene
-  while you watch live in your own browser and give directions.
+<p align="center">
+  <img src="docs/images/workspace.png" alt="The dryfit workspace: the parts tree on the left, an ESP32-C3 weather station in a bevelled enclosure in the middle, the overview with sizes and warnings on the right" width="900">
+</p>
 
-It started as the assembly simulator of
-[inkstation](https://github.com/deca1111/inkstation) (an ESP32-C3 e-paper
-weather station) and is being turned into a general tool for other builds
-(model rockets, other electronics). The history of that simulator is kept here.
+- **Real parts at real size**, from a library modelled from the real modules
+  (photos with a ruler, datasheets): pins, options as sold (a header you
+  solder yourself, a cell in its holder).
+- **Fit checks**: collisions between parts and walls, "does it fit in this
+  shell", dimension lines, section views.
+- **Cables**: routed automatically inside the enclosure, with their real
+  length, the Dupont cable to buy and the room in front of each plug.
+- **Perfboard layout**: move the modules from hole to hole, swap straight
+  Dupont, right-angle headers or soldered wires, see the wiring underneath.
+- **Enclosure scripts**: parametric volumes (extruded profiles, bosses,
+  rails, holes) written in a few lines of JavaScript.
+- **Simulation**: the battery, the chargers, the switches, the sensors and a
+  stand-in for your firmware run against a clock, to estimate the battery
+  life and see the screen update.
+- **Made for AI agents**: everything the UI does is reachable from
+  `window.ink`, so an agent (Claude, for instance) can drive the scene while
+  you watch it live in your own browser and give directions.
 
-## Run it
+## Quick start
+
+You need Python 3 and a recent desktop browser. Three.js loads from a CDN,
+so the first start needs internet access.
 
 ```
-python dryfit.py                   # the home screen: new, open, recent projects, parts library
-python dryfit.py path/to/my-build  # any project folder; a new or empty one becomes a project
+git clone https://github.com/deca1111/dryfit
+cd dryfit
+python dryfit.py
 ```
 
-It opens http://localhost:8123 in your browser (`--port`, `--no-browser`):
-the home screen (new project, open, recent projects, examples, the parts
-library), or straight the workspace of the folder given. The server uses the
-Python standard library only. It keeps every browser open on it in sync, live,
-and writes layouts (variants) and the project file straight into the project
-folder.
+The browser opens on the home screen. Open the **Weather station** example,
+or create a project: pick a folder anywhere on disk (usually in the repo of
+the hardware it describes) and dryfit writes its skeleton there.
 
-A project folder holds `dryfit.json` (parts and wires), `variants/` (saved
-layouts), `enclosures/` (parametric scripts) and `firmware/`.
+```
+python dryfit.py path/to/my-build   # straight into a project; a new or empty folder becomes one
+python dryfit.py --port 8200 --no-browser
+```
 
-In the page, type `ink.help()` in the browser console for the API. An enclosure
-script of the project runs with:
+To keep your changes to an example, use **Save a copy as…** in the project
+menu first.
+
+## Using it
+
+- **Build** mode: drag parts on the mat, click one for its 3D handle
+  (T move, R rotate, L its own axes), its properties and options on the
+  right. The left panel lists the project's parts, its wiring (with what to
+  buy and what fails) and its volumes; the **Library** tab adds a part by
+  dragging it onto the mat.
+- **Simulate** mode (when the project has a simulation): the clock runs, the
+  firmware stub wakes the board, click a switch or a button to use it.
+- **Variants**: save layouts from the top bar and switch between them;
+  Ctrl+Z undoes anything.
+- Press **?** for the controls.
+
+A project is a folder:
+
+```
+my-build/
+├─ dryfit.json      the parts, the perfboard and its nets, the wires
+├─ variants/        saved layouts
+├─ enclosures/      parametric enclosure scripts
+└─ firmware/stub.js optional: plays the firmware in the simulation
+```
+
+## With an AI agent
+
+Point your agent to [docs/agent.md](docs/agent.md): how to start dryfit on a
+project, open it in a browser it controls, and use `window.ink` (place parts,
+draw volumes, check collisions and cables, run enclosure scripts, save
+variants). In the page, `ink.help()` lists the whole API. Every browser open
+on the server shares the scene, so you see what the agent does as it does it.
 
 ```js
 await ink.run('enclosures/compact-cube.js', { D: 53, H: 52 })
+ink.collisions()            // what goes into what, in mm
+ink.cables().filter((c) => !c.ok)
 ```
+
+## The parts library
+
+| Category | Parts |
+|---|---|
+| Boards | ESP32-C3 Super Mini |
+| Displays | WeAct 2.9" e-paper module (black / white / red) |
+| Sensors | AHT20 + BMP280 module |
+| Power | TP4056 USB-C charger, 18650 holder, 18650 cell |
+| Switches | KCD11 rocker switch, PBS-110 push button |
+| Prototyping | perfboard (any size, with its modules, headers, passives and nets) |
+| Reference | a mug, for scale |
+
+Missing a part? [CONTRIBUTING.md](CONTRIBUTING.md) walks through adding one.
 
 ## Status
 
-Early. Parts live in a library (`parts/`). The inkstation build is a dryfit
-project in its own repo
-([`inkstation/hardware/dryfit`](https://github.com/deca1111/inkstation/tree/main/hardware/dryfit):
-parts, wires, variants, enclosure scripts, and a firmware stub that plays its
-wake cycle against the parts' simulated behaviours); a frozen copy of it in
-`tests/projects/inkstation/` feeds the regression tests. An example project
-comes with the first public release.
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for where it
-is going.
+Early, and used for real: it started as the assembly simulator of
+[inkstation](https://github.com/deca1111/inkstation), an ESP32-C3 e-paper
+weather station, whose dryfit project now lives in
+[its own repo](https://github.com/deca1111/inkstation/tree/main/hardware/dryfit).
+It is meant for other builds too (model rockets, other electronics).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it is built; the
+[issues](https://github.com/deca1111/dryfit/issues) list what comes next
+(importing STEP / STL models, keep-out zones, running the real firmware…).
 
 ## License
 

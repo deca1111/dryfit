@@ -1,0 +1,377 @@
+{
+  "format": "dryfit-variant",
+  "version": 1,
+  "name": "Compact cube",
+  "savedAt": "2026-12-21",
+  "board": {
+    "cols": 24,
+    "rows": 10,
+    "items": {
+      "esp": {
+        "at": [0, 2],
+        "mount": "solder"
+      },
+      "screen": {
+        "at": [9, 0],
+        "conn": "dupont"
+      },
+      "sensor": {
+        "at": [23, 3],
+        "conn": "solder"
+      },
+      "divider": {
+        "at": [9, 3]
+      },
+      "power": {
+        "at": [9, 7]
+      },
+      "button": {
+        "at": [12, 7]
+      }
+    },
+    "mm": [70, 30],
+    "standoff": {
+      "len": 4,
+      "side": "under"
+    }
+  },
+  "parts": {
+    "board": {
+      "p": [-2.5, 6.5, 8.5],
+      "r": [0, 0, 0]
+    },
+    "screen": {
+      "p": [0, 26.581415712957913, 5.473720558371175],
+      "r": [60, 0, 0],
+      "mount": "screws"
+    },
+    "sensor": {
+      "p": [45.5, 9.8, -8],
+      "r": [-90, 0, 90]
+    },
+    "tp": {
+      "p": [-31.8, 2.5, -15.2],
+      "r": [0, 0, 0]
+    },
+    "battery": {
+      "p": [-5.200000000000003, 46.5, -13],
+      "r": [180, 0, 0]
+    },
+    "switch": {
+      "p": [-31.5, 24, 4],
+      "r": [0, 0, 90]
+    },
+    "button": {
+      "p": [41, 37.9, -11.500000000000002],
+      "r": [0, 0, 0]
+    },
+    "mug": {
+      "p": [165, 0, -95],
+      "r": [0, 0, 0]
+    }
+  },
+  "shapes": [
+    {
+      "type": "extrude",
+      "color": 11111423,
+      "opacity": 0.14,
+      "name": "Shell",
+      "wall": 2.5,
+      "profile": [
+        [26.5, 0],
+        [26.5, 12.162831425915826],
+        [3.4999999999999964, 52],
+        [-26.5, 52],
+        [-26.5, 0]
+      ],
+      "dims": {
+        "x": 53,
+        "y": 52,
+        "z": 98
+      },
+      "p": [0, 0, 0],
+      "r": [0, -90, 0],
+      "id": "shape1"
+    },
+    {
+      "type": "box",
+      "color": 16739166,
+      "opacity": 0.5,
+      "name": "Window · screen",
+      "dims": {
+        "x": 70,
+        "y": 3.1,
+        "z": 32
+      },
+      "p": [-3.5, 30.681415712957914, 12.57512886940357],
+      "r": [60, 0, 0],
+      "id": "shape2"
+    },
+    {
+      "type": "cylinder",
+      "color": 13219583,
+      "opacity": 0.7,
+      "name": "Ceiling boss (M3 insert) · cell holder screw",
+      "dims": {
+        "x": 7,
+        "y": 3,
+        "z": 7
+      },
+      "p": [-5.200000000000003, 46.5, -13],
+      "r": [0, 0, 0],
+      "id": "shape3"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.55,
+      "name": "Rib · holder anti-rotation",
+      "dims": {
+        "x": 1.6,
+        "y": 7,
+        "z": 21
+      },
+      "p": [-45.5, 42.5, -13],
+      "r": [0, 0, 0],
+      "id": "shape4"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.55,
+      "name": "Rib · holder anti-rotation",
+      "dims": {
+        "x": 1.6,
+        "y": 7,
+        "z": 21
+      },
+      "p": [35.099999999999994, 42.5, -13],
+      "r": [0, 0, 0],
+      "id": "shape5"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Sensor rail · cheek",
+      "dims": {
+        "x": 4.6,
+        "y": 14.6,
+        "z": 1.6
+      },
+      "p": [44.2, 2.500000000000001, -15.8],
+      "r": [0, 0, 0],
+      "id": "shape6"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Sensor rail · back rest",
+      "dims": {
+        "x": 2,
+        "y": 14.6,
+        "z": 1.2
+      },
+      "p": [45.5, 2.500000000000001, -14.4],
+      "r": [0, 0, 0],
+      "id": "shape7"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Sensor rail · lip",
+      "dims": {
+        "x": 1.2,
+        "y": 14.6,
+        "z": 1
+      },
+      "p": [42.5, 2.500000000000001, -14.5],
+      "r": [0, 0, 0],
+      "id": "shape8"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Sensor rail · cheek",
+      "dims": {
+        "x": 4.6,
+        "y": 14.6,
+        "z": 1.6
+      },
+      "p": [44.2, 2.500000000000001, -0.19999999999999996],
+      "r": [0, 0, 0],
+      "id": "shape9"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Sensor rail · back rest",
+      "dims": {
+        "x": 2,
+        "y": 14.6,
+        "z": 1.2
+      },
+      "p": [45.5, 2.500000000000001, -1.6],
+      "r": [0, 0, 0],
+      "id": "shape10"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Sensor rail · lip",
+      "dims": {
+        "x": 1.2,
+        "y": 14.6,
+        "z": 1
+      },
+      "p": [42.5, 2.500000000000001, -1.5],
+      "r": [0, 0, 0],
+      "id": "shape11"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Sensor rail · top stop",
+      "dims": {
+        "x": 2,
+        "y": 1.2,
+        "z": 17.2
+      },
+      "p": [45.5, 17.1, -8],
+      "r": [0, 0, 0],
+      "id": "shape12"
+    },
+    {
+      "type": "cylinder",
+      "color": 13219583,
+      "opacity": 0.55,
+      "name": "Body corner boss (M3 insert) · bottom screw",
+      "dims": {
+        "x": 7,
+        "y": 9,
+        "z": 7
+      },
+      "p": [-43, 2.5, 20.5],
+      "r": [0, 0, 0],
+      "id": "shape13"
+    },
+    {
+      "type": "cylinder",
+      "color": 13219583,
+      "opacity": 0.55,
+      "name": "Body corner boss (M3 insert) · bottom screw",
+      "dims": {
+        "x": 7,
+        "y": 9,
+        "z": 7
+      },
+      "p": [43, 2.5, 20.5],
+      "r": [0, 0, 0],
+      "id": "shape14"
+    },
+    {
+      "type": "cylinder",
+      "color": 13219583,
+      "opacity": 0.55,
+      "name": "Body corner boss (M3 insert) · bottom screw",
+      "dims": {
+        "x": 7,
+        "y": 9,
+        "z": 7
+      },
+      "p": [-43, 2.5, -2.5],
+      "r": [0, 0, 0],
+      "id": "shape15"
+    },
+    {
+      "type": "cylinder",
+      "color": 13219583,
+      "opacity": 0.55,
+      "name": "Body corner boss (M3 insert) · bottom screw",
+      "dims": {
+        "x": 7,
+        "y": 9,
+        "z": 7
+      },
+      "p": [43, 2.5, -20.5],
+      "r": [0, 0, 0],
+      "id": "shape16"
+    },
+    {
+      "type": "box",
+      "color": 13219583,
+      "opacity": 0.6,
+      "name": "Recess · TP4056 stop",
+      "dims": {
+        "x": 2,
+        "y": 4,
+        "z": 17
+      },
+      "p": [-16.7, 2.5, -15.2],
+      "r": [0, 0, 0],
+      "id": "shape17"
+    },
+    {
+      "type": "box",
+      "color": 16739166,
+      "opacity": 0.6,
+      "name": "Notch · charging USB-C (bottom of the left side, closed by the bottom plate)",
+      "dims": {
+        "x": 3.1,
+        "y": 8.9,
+        "z": 12
+      },
+      "p": [-47.75, 0, -15.2],
+      "r": [0, 0, 0],
+      "id": "shape18"
+    },
+    {
+      "type": "box",
+      "color": 16739166,
+      "opacity": 0.6,
+      "name": "Hole · switch",
+      "dims": {
+        "x": 3.1,
+        "y": 13,
+        "z": 8.6
+      },
+      "p": [-47.75, 17.5, 4],
+      "r": [0, 0, 0],
+      "id": "shape19"
+    },
+    {
+      "type": "cylinder",
+      "color": 16739166,
+      "opacity": 0.6,
+      "name": "Hole · button",
+      "dims": {
+        "x": 7.5,
+        "y": 3.1,
+        "z": 7.5
+      },
+      "p": [41, 49.2, -11.500000000000002],
+      "r": [0, 0, 0],
+      "id": "shape20"
+    },
+    {
+      "type": "box",
+      "color": 16739166,
+      "opacity": 0.6,
+      "name": "Vents · sensor (slots)",
+      "dims": {
+        "x": 3.1,
+        "y": 6,
+        "z": 10
+      },
+      "p": [47.75, 3.200000000000001, -8],
+      "r": [0, 0, 0],
+      "id": "shape21"
+    }
+  ]
+}

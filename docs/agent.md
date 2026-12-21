@@ -1,0 +1,108 @@
+# dryfit for AI agents
+
+You are an AI agent working on a hardware project (often in another repo) and
+the user wants to dry-fit it in dryfit: put the real parts at real size in an
+enclosure, check what collides, route the cables, try layouts. This page is
+what you need. The user watches the same scene live in their own browser and
+gives directions; you do the geometry and report numbers.
+
+## Start
+
+1. Find the dryfit clone (ask the user for its path if you do not know it).
+2. Start the server on the project folder (it becomes a project if it is new
+   or empty):
+
+   ```
+   python <dryfit>/dryfit.py <project folder> --no-browser
+   ```
+
+   It serves http://localhost:8123 (`--port` for another). If the user already
+   runs it on that port, use theirs.
+3. Open `http://localhost:8123/workspace.html?project=<folder>` (URL-encoded
+   absolute path, or a path relative to the dryfit clone) in a browser you can
+   run JavaScript in (a browser automation tool, a preview pane).
+4. Sign your changes: `ink.live.as('Claude')`. Then `ink.help()` lists the API.
+
+Every browser open on the same server shares the scene: what you move, the
+volumes you draw, your marks and `ink.say('…')` messages show up on the
+user's screen, and their camera follows your `ink.view()` calls unless they
+turned that off.
+
+## The project on disk
+
+```
+my-project/
+├─ dryfit.json      parts (library id, label, home position, options, info),
+│                   the perfboard and its nets if there is one, the wires
+├─ variants/        saved layouts (positions, board layout, options, volumes)
+├─ enclosures/      parametric enclosure scripts, run with ink.run()
+└─ firmware/stub.js optional: plays the firmware in the simulation
+```
+
+`ink.add`, `ink.removePart`, `ink.wire` and `ink.unwire` edit `dryfit.json`
+through the server. Positions you change with `ink.set` / `ink.move` are the
+scene's; `ink.save('Name')` writes them as a variant. Commit the project in
+its own repo, not in dryfit.
+
+## Units and axes
+
+- 1 unit = 1 mm. Y is up, the top of the mat is y = 0.
+- In designs: x = width, z+ = toward the front.
+- A part's `p` is its position; a volume's `p` is the centre of its base
+  (y from 0 up). Angles `r` are in degrees, XYZ order.
+- An `extrude` volume takes a side profile `[[z, y], …]` and is extruded
+  along x with `r: [0, -90, 0]`.
+
+## The API, by task
+
+| Task | Calls |
+|---|---|
+| What is there | `ink.state()` (parts, volumes, overall size), `ink.describe(id)` (position, box, size), `ink.project()`, `ink.library()` (part ids) / `ink.library(partId)` (its `part.json`: pins, options, description) |
+| Place | `ink.set(id, {p, r, ...options})`, `ink.move(id, [dx, dy, dz])`, `ink.turn(id, 'y', 90)`, `ink.drop(id, idBelow)` |
+| Add or remove a part | `ink.add(id, 'sensors/aht20-bmp280', {p, r, label})`, `ink.removePart(id)` |
+| Wire | `ink.wire([partA, pinA], [partB, pinB], {kind: 'dupont'│'ribbon'│'solder', color, label})`, `ink.unwire(partA, partB)` |
+| Volumes (the enclosure) | `ink.shape({type: 'box'│'rbox'│'cylinder'│'extrude', dims: [x, y, z], p, r, name, wall})`, `ink.remove(id)`, `ink.clearShapes()` |
+| Check | `ink.collisions()`, `ink.fits(shellId)`, `ink.cables()` (length, Dupont to buy, room in front of each plug, `problems`), `ink.measure(a, b, {label})` |
+| Perfboard | `ink.board({cols, rows, mm, standoff, items})`, `ink.block(item, [col, row])` |
+| Look | `ink.view('iso'│'front'│'top'│…, {ids})`, `ink.section('x', mm)`, `ink.clean(true)` for screenshots |
+| Talk | `ink.say('text')`, `ink.markBox(min, max, text)`, `ink.clearMarks()` |
+| Layouts | `ink.save('Name')`, `ink.config()`, `ink.load(variant)`, `ink.undo()` |
+| Simulation | `ink.mode('simulate')`, `ink.sim()`, `ink.sim('switch', {on: false})`, `ink.sim({step: 3600})` |
+| Scripts | `await ink.run('enclosures/box.js', {W: 80})` |
+
+Volumes whose name starts with "Hole", "Window", "Vent" or "Opening" are
+openings: they are not matter for the cable router.
+
+## Enclosure scripts
+
+A script is the body of an async function with `ink` and `args` in scope; what
+it returns comes back from `ink.run`. A path is looked up in the project
+first, then in the dryfit clone. Typical shape:
+
+```js
+// enclosures/box.js: a rounded box around the electronics
+const P = { W: 80, D: 50, H: 40, t: 2, ...args };
+ink.clearShapes();
+const shell = ink.shape({ type: 'rbox', name: 'Shell', dims: [P.W, P.H, P.D], p: [0, 0, 0], wall: P.t, opacity: 0.15 });
+ink.shape({ type: 'cylinder', name: 'Hole · USB-C', dims: [9, 4, 9], p: [-P.W / 2, 5, 0], r: [0, 0, 90] });
+return { collisions: ink.collisions({ show: false }), fits: ink.fits(shell.id), cables: ink.cables().filter((c) => !c.ok) };
+```
+
+See `examples/weather-station/enclosures/compact-cube.js` for a complete one
+(bevel, bosses, rails, openings, a check of the battery path). Running a script
+replaces the volumes of the shared scene: save a variant first if the current
+one matters.
+
+## Ways of working that pay off
+
+- **Check with numbers, not pictures.** A perspective screenshot hides 2 mm
+  overlaps. Use `ink.describe`, `ink.collisions`, `ink.fits`, `ink.cables` and
+  `ink.measure`, and quote the numbers to the user.
+- **Model from the real part.** If the project needs a part the library does
+  not have, add it to the dryfit library (see `CONTRIBUTING.md`), from photos
+  with a ruler or a datasheet, never from memory. A part never lives in a
+  project.
+- **Say what you do.** `ink.say()` before a long change, so the user knows why
+  the scene moves.
+- **Leave the user's layout alone** unless asked: work on a copy
+  (`ink.save('Before …')`) and offer to come back to it.

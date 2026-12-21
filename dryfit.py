@@ -155,8 +155,8 @@ def recent_projects():
 
 
 def examples():
-    """Projects shipped with dryfit: the folders of projects/ holding a dryfit.json."""
-    base = os.path.join(ROOT, "projects")
+    """Projects shipped with dryfit: the folders of examples/ holding a dryfit.json."""
+    base = os.path.join(ROOT, "examples")
     out = []
     for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
         p = os.path.realpath(os.path.join(base, name))

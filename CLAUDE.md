@@ -21,11 +21,13 @@
 A local 3D workbench in the browser (Three.js r0.170, no build step, plain ES
 modules) to dry-fit real hardware in an enclosure: positions, collisions,
 cable routing and assembly order, driven by an AI agent through `window.ink`.
-Extracted from `inkstation/sim` (history kept). It is becoming a standalone
-app with its own parts library, used by hardware projects that live in their
-own folders and repos: see `docs/ARCHITECTURE.md` (target design, decided
-2026-12-20). Later idea: run the real ESP32 firmware against the simulated
-hardware (in the spirit of Wokwi).
+Extracted from `inkstation/sim` (history kept). A standalone, public app with
+its own parts library, used by hardware projects that live in their own
+folders and repos: see `docs/ARCHITECTURE.md`. `README.md` is for people who
+find the repo, `docs/agent.md` for AI agents driving it from another repo,
+`CONTRIBUTING.md` for adding a part (from `parts/_template/`). Later ideas are
+GitHub issues (#1 to #7), e.g. running the real ESP32 firmware against the
+simulated hardware (in the spirit of Wokwi).
 
 ## Files
 
@@ -108,6 +110,9 @@ hardware (in the spirit of Wokwi).
 - `tests/projects/inkstation/`: a frozen copy of it (2026-12-20, named
   "inkstation snapshot") for the baseline; never edit it to follow the real
   project.
+- `examples/weather-station/`: the example on the home screen (the inkstation
+  in English: e-paper text, volume names; variants "Parts on the mat" and
+  "Compact cube"). Shipped to users: keep it working and in English.
 - `tests/projects/no-board/`: a project without perfboard or simulation, to
   check the engine holds no inkstation content
   (`http://localhost:8123/workspace.html?project=tests/projects/no-board`).
@@ -137,9 +142,10 @@ hardware (in the spirit of Wokwi).
 
 ## Next steps
 
-Migration to the architecture of `docs/ARCHITECTURE.md`, following its
-"Migration plan" section (steps 0 to 9; 0 to 8 done). Decisions already taken:
-Python standard-library server kept (behind a JS storage interface), part
-geometry in JavaScript only (imported 3D models are a later issue), project =
-`dryfit.json` (parts + netlist) + `variants/` (layouts) + `enclosures/` +
-`firmware/` stub, home screen with New / Open / Recent / Library.
+The migration of `docs/ARCHITECTURE.md` is done (steps 0 to 9, 2026-12-21).
+Decisions taken: Python standard-library server (behind a JS storage
+interface), part geometry in JavaScript only (imported 3D models: issue #1),
+project = `dryfit.json` (parts + netlist) + `variants/` (layouts) +
+`enclosures/` + `firmware/` stub, home screen with New / Open / Recent /
+Examples / Library. What comes next is in the GitHub issues, and new parts
+for the builds that use dryfit (the rocket).

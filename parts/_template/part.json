@@ -1,0 +1,23 @@
+{
+  "id": "category/part-name",
+  "name": "Human name of the part",
+  "category": "category",
+  "tags": ["what", "people", "search", "for"],
+  "description": "What it is and its main sizes (W × D mm), as sold: what comes loose, what you solder yourself.",
+  "options": {
+    "header": {
+      "values": ["none", "up"],
+      "default": "none",
+      "labels": { "none": "No header (as sold)", "up": "Header soldered, pins up" },
+      "help": "an option is a choice the user makes on the real part"
+    }
+  },
+  "pins": {
+    "VCC": { "role": "power" },
+    "GND": { "role": "ground" },
+    "SDA": { "role": "i2c-sda" },
+    "SCL": { "role": "i2c-scl" }
+  },
+  "license": "MIT",
+  "references": ["https://link-to-the-datasheet-or-the-shop-page"]
+}

@@ -2,9 +2,9 @@
 
 This document describes where dryfit is going: a standalone app with its own
 parts library, used by many hardware projects that live elsewhere on disk. It
-is the reference for the migration away from the inkstation prototype. The
-code does not match it yet; the [migration plan](#migration-plan) at the end
-says in which order we get there.
+was the reference for the migration away from the inkstation prototype; the
+[migration plan](#migration-plan) at the end is done (2026-12-21), the code
+matches it except where noted (`app/` was kept at the root).
 
 ## Principles
 
@@ -335,13 +335,13 @@ the project.
 
 Tracked as issues, not part of the migration:
 
-- importing existing 3D models (STEP, GLB, STL) and their collision bodies;
-- keep-out zones (room for a USB plug, button travel, ribbon bend radius);
-- a part editor in the UI;
-- test scenarios (environment and events over time);
-- running the real firmware;
-- a desktop package (Electron or Tauri) and an online demo;
-- translations (French first).
+- importing existing 3D models (STEP, GLB, STL) and their collision bodies (#1);
+- keep-out zones (room for a USB plug, button travel, ribbon bend radius) (#2);
+- a part editor in the UI (#3);
+- test scenarios (environment and events over time) (#4);
+- running the real firmware (#5);
+- a desktop package (Electron or Tauri) and an online demo (#6);
+- translations (French first) (#7).
 
 ## Migration plan
 
@@ -385,7 +385,7 @@ every later step is checked against.
    screen (the workspace moved to `workspace.html`; old `/?project=` links
    are forwarded): New project (name + location), Open (native folder picker,
    `POST /api/pick`, tkinter in a separate process; typed path when there is
-   no tkinter), Recent, Examples (the folders of `projects/`), and the parts
+   no tkinter), Recent, Examples (the folders of `examples/` since step 9), and the parts
    library laid on a cutting mat at true scale (1 square = 1 cm = 30 px).
    A part's sheet shows a 3D view you can turn, its size, pins, tags and
    references. Thumbnails (`js/thumbs.js`): one camera, light and scale
@@ -427,4 +427,10 @@ every later step is checked against.
    home screen). The browser state of the old default project (bare
    `dryfit-*` keys) goes to the first project named inkstation opened.
 9. **Public release.** README, `docs/agent.md`, `CONTRIBUTING.md`, an example
-   project.
+   project. *Done:* the README rewritten for someone who finds the repo (with
+   a screenshot, `docs/images/workspace.png`), `docs/agent.md` (start dryfit,
+   drive `window.ink`, enclosure scripts, ways of working),
+   `CONTRIBUTING.md` (add a part, from `parts/_template/`; the checks before a
+   pull request), `examples/weather-station/` (the inkstation in English,
+   with two variants: the parts on the mat and the compact cube), and the
+   "Not now" list opened as issues #2 to #7. The repo was already public.
