@@ -64,13 +64,20 @@ export function installAgent(ctx) {
     if (r) c.group.rotation.set(r[0] * D2R, r[1] * D2R, r[2] * D2R);
     const keys = Object.keys(opts);
     if (keys.length) {
-      const own = comps[id].options || {};
+      // live options of the model, and the options its part.json declares
+      const declared = (comps[id].part && ctx.lib.meta(comps[id].part).options) || {};
+      const own = { ...declared, ...(comps[id].options || {}) };
       const bad = keys.filter((k) => !own[k]);
       if (bad.length) throw new Error(`${id} has no option ${bad.join(', ')} (options: ${Object.keys(own).join(', ') || 'none'})`);
+      for (const k of keys) {
+        const values = declared[k]?.values;
+        if (values && !values.includes(opts[k])) throw new Error(`${id}.${k} is one of ${values.join(', ')}`);
+      }
       ctx.setPartOptions(id, opts);
     }
-    changed(c);
-    return describe(c);
+    const now = root(id); // built again when an option changes its geometry
+    changed(now);
+    return describe(now);
   }
   function move(id, [dx = 0, dy = 0, dz = 0]) {
     const c = root(id);
@@ -756,7 +763,8 @@ export function installAgent(ctx) {
     help() {
       return `ink — drive dryfit (units: mm and degrees)
   state()                         parts, shapes, overall size of the electronics
-  set(id, {p:[x,y,z], r:[rx,ry,rz], ...options})   place a part, set its options (screen: mount 'standoffs'|'screws')
+  set(id, {p:[x,y,z], r:[rx,ry,rz], ...options})   place a part, set its options (see library(part).options:
+       screen mount 'standoffs'|'screws', sensor header 'none'|'up'|'down', holder cell 'none'|'liitokala-34b'|…)
   move(id,[dx,dy,dz]) · turn(id,'x'|'y'|'z',deg) · drop(id, y|idBelow)
   shape({type, dims:[x,y,z], p, r, name, color, opacity, radius, profile})
         type: box | rbox | cylinder | extrude (profile = outline [[z,y],…] extruded along x)

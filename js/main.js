@@ -215,9 +215,27 @@ let layout = !BOARD_ID ? null : (() => {
   return defaultLayout();
 })();
 let board = null;
+// An option's value: the variant's, else the project's (dryfit.json), else the
+// part's own default. A model applies an option either live (a function in its
+// `options`, e.g. the screen's mount) or when it is built (e.g. the sensor's
+// header): the part is then built again.
+function optionsOf(id) {
+  return { ...(project.parts[id]?.options || {}), ...(partOptions[id] || {}) };
+}
+function buildOptions(id, partId) {
+  const declared = lib.meta(partId).options || {};
+  const eff = optionsOf(id);
+  return Object.fromEntries(Object.keys(declared).filter((k) => eff[k] !== undefined).map((k) => [k, eff[k]]));
+}
 function applyPartOptions() {
   for (const c of Object.values(comps)) {
-    if (c.options) for (const [k, fn] of Object.entries(c.options)) fn(partOptions[c.id]?.[k]);
+    const eff = optionsOf(c.id);
+    if (c.options) for (const [k, fn] of Object.entries(c.options)) fn(eff[k]);
+    if (c.part && c.builtWith !== undefined) {
+      const now = buildOptions(c.id, c.part);
+      for (const k of Object.keys(c.options || {})) delete now[k];
+      if (JSON.stringify(now) !== c.builtWith) rebuildPart(c.id);
+    }
   }
 }
 function setPartOptions(id, opts) {
@@ -277,9 +295,12 @@ const runtimeParams = SIM ? { screen: { texture: epTex } } : {};
 function addPart(id, def) {
   if (!lib.parts[def.part]) throw new Error(`unknown part ${def.part} (see ink.library())`);
   const h = homeOf(def.home);
-  const c = addComp(id, lib.build(def.part, { ...(def.params || {}), ...(runtimeParams[id] || {}) }), {
+  const opts = buildOptions(id, def.part);
+  const c = addComp(id, lib.build(def.part, { ...(def.params || {}), ...opts, ...(runtimeParams[id] || {}) }), {
     pos: [h.x, h.z], ry: h.ry, label: def.label ?? lib.meta(def.part).name, labelY: def.labelY ?? 20,
   });
+  for (const k of Object.keys(c.options || {})) delete opts[k];
+  c.builtWith = JSON.stringify(opts); // the build-time options, to know when to build again
   if (def.home?.p?.[1]) c.group.position.y = def.home.p[1];
   c.home.y = c.group.position.y;
   c.part = def.part;
@@ -295,9 +316,28 @@ function removePart(id) {
   if (selected === id) select(null);
   scene.remove(c.group);
   pickRoots.splice(pickRoots.indexOf(c.group), 1);
+  c.labelEl?.remove();
   disposeTree(c.group);
   delete comps[id];
   delete partOptions[id];
+}
+// the same part built again (an option changed), where it stands
+function rebuildPart(id) {
+  const old = comps[id];
+  const was = selected === id;
+  if (tc.object === old.group) tc.detach();
+  scene.remove(old.group);
+  pickRoots.splice(pickRoots.indexOf(old.group), 1);
+  old.labelEl?.remove();
+  disposeTree(old.group);
+  delete comps[id];
+  const c = addPart(id, project.parts[id]);
+  c.group.position.copy(old.group.position);
+  c.group.rotation.copy(old.group.rotation);
+  if (c.labelEl && old.labelEl) c.labelEl.style.display = old.labelEl.style.display;
+  rebuildWiresFor(id);
+  updateFootprint();
+  if (was) { selected = null; select(id); }
 }
 for (const [id, def] of Object.entries(project.parts)) if (id !== BOARD_ID) addPart(id, def);
 applyPartOptions();
@@ -862,8 +902,14 @@ function select(id) {
   if (SIM && id === 'tp') actions.push(`<button data-act="usb">${station.usb ? 'Débrancher' : 'Brancher'} l’USB-C</button>`);
   if (comps[id].dragRoot === id) actions.push('<button data-act="rotate">Pivoter de 90° (R)</button>');
   if (project.parts[id] && id !== BOARD_ID && store.server) actions.push('<button data-act="remove-part" title="Take this part out of the project (dryfit.json), with its wires">Remove from project</button>');
+  const declared = (comps[id].part && lib.meta(comps[id].part).options) || {};
+  const eff = optionsOf(id);
+  const optsHtml = Object.entries(declared).map(([k, o]) => `
+    <label class="part-opt"><span title="${esc(o.help || '')}">${esc(k.charAt(0).toUpperCase() + k.slice(1))}</span>
+      <select data-opt="${esc(k)}">${(o.values || []).map((v) => `<option value="${esc(v)}" ${v === (eff[k] ?? o.default) ? 'selected' : ''}>${esc(o.labels?.[v] || v)}</option>`).join('')}</select></label>`).join('');
   $('info-body').innerHTML = `
     <h2>${inf.title}</h2><p class="sub">${inf.sub}</p>
+    ${optsHtml ? `<div class="part-opts">${optsHtml}<p class="muted small">Saved with the variant; the project's choice is the default.</p></div>` : ''}
     <dl>${inf.rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
     <p class="tip">💡 ${inf.tip}</p>
     <div class="actions">${actions.join('')}</div>
@@ -919,6 +965,15 @@ function selectUnderside(o) {
       : 'Petit fil isolé, sous la carte : il peut passer par-dessus les autres sans court-circuit.'}</p>
     <p class="back">Clique dans le vide pour revenir à l’aide.</p>`;
 }
+$('info').addEventListener('change', (e) => {
+  const k = e.target.closest('[data-opt]')?.dataset.opt;
+  if (!k || !selected) return;
+  const id = selected;
+  setPartOptions(id, { [k]: e.target.value });
+  liveBus.publishConfig();
+  updateDesignUi();
+  log(`${id}: ${k} = ${e.target.value}.`, '');
+});
 $('info').addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
   if (!act) return;
@@ -1761,7 +1816,10 @@ function toggleLibrary(open = $('lib-drawer').hidden) {
   $('lib-drawer').hidden = !open;
   document.querySelector('#toolbar [data-act="library"]').classList.toggle('on', open);
   if (!open) { closePartSheet(); return; }
-  libView ||= libraryView($('lib-grid'), lib, { pxPerMm: 2, onOpen: (id) => openPartSheet(lib, id, sheetOptions(id)) });
+  if (!libView) {
+    libView = libraryView($('lib-grid'), lib, { pxPerMm: 2, onOpen: (id) => openPartSheet(lib, id, sheetOptions(id)) });
+    for (const b of $('lib-grid').querySelectorAll('.lib-part')) b.draggable = true;
+  }
   $('lib-search').focus();
 }
 function sheetOptions(partId) {
@@ -1787,15 +1845,15 @@ function freeSpot(partId) {
   }
   return [0, 0, 0];
 }
-async function addFromLibrary(partId) {
+async function addFromLibrary(partId, at = null) {
   const m = lib.meta(partId);
-  // an id starts with a letter: 18650-cell-holder becomes power-18650-cell-holder
+  // an id starts with a letter: 18650-holder becomes power-18650-holder
   const name = partId.split('/').pop().replace(/[^a-z0-9]+/gi, '-');
   const base = /^[a-z]/i.test(name) ? name : `${m.category}-${name}`;
   let id = base, n = 2;
   while (project.parts[id] || comps[id]) id = `${base}-${n++}`;
   try {
-    await window.ink.add(id, partId, { p: freeSpot(partId), label: m.name });
+    await window.ink.add(id, partId, { p: at || freeSpot(partId), label: m.name });
     select(id);
     log(`${m.name} added as “${id}”. Drag it into place; it is saved in dryfit.json.`, 'ok');
   } catch (err) {
@@ -1803,6 +1861,39 @@ async function addFromLibrary(partId) {
   }
 }
 $('lib-close').addEventListener('click', () => toggleLibrary(false));
+// drag a part from the drawer and drop it on the scene: it lands where it is dropped
+const DND_TYPE = 'application/x-dryfit-part';
+$('lib-grid').addEventListener('dragstart', (e) => {
+  const b = e.target.closest('.lib-part');
+  if (!b) return;
+  e.dataTransfer.setData(DND_TYPE, b.dataset.id);
+  e.dataTransfer.effectAllowed = 'copy';
+  const img = b.querySelector('img');
+  if (img) e.dataTransfer.setDragImage(img, img.width / 2, img.height / 2);
+});
+const overScene = (e) => e.target === canvas || !!e.target.closest?.('.labels');
+function dropPoint(e) {
+  const r = canvas.getBoundingClientRect();
+  pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const p = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
+  if (!p) return null;
+  return [THREE.MathUtils.clamp(p.x, -MAT_W / 2 + 10, MAT_W / 2 - 10), 0, THREE.MathUtils.clamp(p.z, -MAT_D / 2 + 10, MAT_D / 2 - 10)].map((v) => Math.round(v));
+}
+document.addEventListener('dragover', (e) => {
+  if (!e.dataTransfer.types.includes(DND_TYPE) || !overScene(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+});
+document.addEventListener('drop', (e) => {
+  const partId = e.dataTransfer.getData(DND_TYPE);
+  if (!partId || !overScene(e)) return;
+  e.preventDefault();
+  const blocked = sheetOptions(partId).addBlocked;
+  if (blocked) { log(blocked, 'warn'); return; }
+  const at = dropPoint(e);
+  if (at) addFromLibrary(partId, at);
+});
 $('lib-search').addEventListener('input', (e) => libView?.filter(e.target.value));$('prj-recent').addEventListener('click', (e) => { const p = e.target.closest('[data-path]')?.dataset.path; if (p) goToProject(p); });
 
 // =====================================================================

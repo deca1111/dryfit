@@ -118,6 +118,7 @@ export function openPartSheet(lib, id, { onAdd, addLabel = 'Add to the scene', a
       <dt>Library id</dt><dd class="mono">${esc(id)}</dd>
       ${m.license ? `<dt>License</dt><dd>${esc(m.license)}</dd>` : ''}
     </dl>
+    ${Object.keys(m.options || {}).length ? `<h3>Options</h3><dl class="sheet-facts">${Object.entries(m.options).map(([k, o]) => `<dt>${esc(k)}</dt><dd>${(o.values || []).map((v) => esc(o.labels?.[v] || v)).join('<br>')}</dd>`).join('')}</dl>` : ''}
     ${pins.length ? `<h3>Pins</h3><table class="sheet-pins"><tbody>${pins.map(([p, v]) => `<tr><td class="mono">${esc(p)}</td><td>${esc((v.role || '').replace(/-/g, ' '))}</td></tr>`).join('')}</tbody></table>` : ''}
     ${m.tags?.length ? `<p class="sheet-tags">${m.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</p>` : ''}
     ${refs ? `<h3>References</h3><ul class="sheet-refs">${refs}</ul>` : ''}

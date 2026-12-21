@@ -3,7 +3,19 @@
   "name": "AHT20 + BMP280 module",
   "category": "sensors",
   "tags": ["temperature", "humidity", "pressure", "i2c", "aht20", "bmp280"],
-  "description": "14 × 14 mm purple I²C module, 4-pin header along one edge, both chips on the back near the opposite edge.",
+  "description": "14 × 14 mm purple I²C module, both chips on one face near an edge, 4 plated holes along the opposite edge. Sold bare: the 4-pin header comes loose and you solder it on either face (option header).",
+  "options": {
+    "header": {
+      "values": ["none", "up", "down"],
+      "default": "none",
+      "labels": {
+        "none": "No header (bare module)",
+        "up": "Header on the plain face, pins up",
+        "down": "Header on the chip face, pins down"
+      },
+      "help": "the 4-pin header you solder yourself, and on which face"
+    }
+  },
   "pins": {
     "SCL": { "role": "i2c-scl" },
     "GND": { "role": "ground" },

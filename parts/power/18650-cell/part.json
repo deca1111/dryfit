@@ -1,0 +1,32 @@
+{
+  "id": "power/18650-cell",
+  "name": "18650 Li-ion cell",
+  "category": "power",
+  "tags": ["battery", "li-ion", "18650", "cell", "3.7 V"],
+  "description": "Cylindrical Li-ion cell, Ø 18 mm, 65 mm long (about 69 mm for a protected one), 3.7 V nominal. Goes in power/18650-holder, or gets tabs soldered on.",
+  "options": {
+    "model": {
+      "values": ["liitokala-34b", "generic-2600", "protected-3400"],
+      "default": "liitokala-34b",
+      "labels": {
+        "liitokala-34b": "LiitoKala 34B, 3400 mAh (65 mm, flat top)",
+        "generic-2600": "Generic cell, 2600 mAh (65 mm, flat top)",
+        "protected-3400": "Protected cell, 3400 mAh (69 mm, button top)"
+      },
+      "help": "which cell: size, look and capacity"
+    }
+  },
+  "data": {
+    "capacity_mAh": {
+      "liitokala-34b": 3400,
+      "generic-2600": 2600,
+      "protected-3400": 3400
+    }
+  },
+  "pins": {
+    "+": { "role": "battery+" },
+    "-": { "role": "battery-" }
+  },
+  "license": "MIT",
+  "references": []
+}

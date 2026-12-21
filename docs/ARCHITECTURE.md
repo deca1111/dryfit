@@ -104,7 +104,7 @@ dryfit/
 │  ├─ boards/esp32-c3-supermini/
 │  ├─ sensors/aht20-bmp280/
 │  ├─ displays/weact-epaper-2in9/
-│  ├─ power/tp4056-usb-c/, power/18650-cell-holder/
+│  ├─ power/tp4056-usb-c/, power/18650-holder/, power/18650-cell/
 │  ├─ switches/kcd11-rocker/, switches/pbs110-push-button/
 │  ├─ prototyping/perfboard/
 │  └─ reference/mug/
@@ -243,6 +243,16 @@ see `boards/esp32-c3-supermini`. The perfboard itself is a parametric part:
 the layout and the mounted items (module, header, passives, pads) come from
 the project, and its anchors are named `<item>.<pin>`.
 
+- **Options** are the choices a real module leaves you, declared in
+  `part.json` (`"options": {"header": {"values": [...], "default", "labels"}}`):
+  the sensor's header (none, on one face or the other), the cell in a holder
+  (empty or one of a few real cells), the screen's mount. The project sets a
+  part's choice (`"options"` in `dryfit.json`), a variant can override it, and
+  the part's sheet edits it. A model applies an option live (a function in
+  the `options` it returns) or when it is built: the part is then rebuilt, so
+  collisions, sizes and anchors always match what is shown. A module sold
+  bare is modelled bare: what you add yourself (a header, a cell) is an
+  option or another part.
 - **Geometry is JavaScript only, for now.** Parts are built from primitives
   (boxes, cylinders, rounded boxes, text planes). Parametric parts (a
   perfboard of N × M holes, a header of N pins) use `params`.

@@ -57,6 +57,11 @@ hardware (in the spirit of Wokwi).
   says `"simulation": "inkstation"`. Browser storage keys get `@<project>`
   for any project other than the inkstation. `editProject(fn)` /
   `syncProject` apply project edits (from `ink.add`… or another browser).
+- Part options (`part.json` `options`, e.g. the sensor's `header`, the
+  holder's `cell`): project default in `dryfit.json` (`parts.<id>.options`),
+  variant override, edited in the part's info panel or with `ink.set`; a
+  build-time option rebuilds the part (`rebuildPart`). A module sold bare is
+  modelled bare.
 - `parts/`: the parts library (migration step 1 done). One folder per part,
   `parts/<category>/<name>/` with `part.json` (metadata, pins) and `model.js`
   (`build(params, lib)` → `{group, anchors}`, anchors keyed by pin name);

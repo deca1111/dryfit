@@ -397,3 +397,9 @@ button.link:hover { color: var(--text); background: none; }
 #lib-drawer .lib-group h3 { text-transform: none; letter-spacing: 0; color: #fff; margin: 0 0 8px; }
 #lib-drawer .lib-parts { gap: 18px; }
 #lib-drawer .lib-name { font-size: 11px; }
+
+/* options of a selected part (info panel) */
+.part-opts { margin: 8px 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.03); }
+.part-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.part-opt select { max-width: 70%; }
+#lib-drawer .lib-part[draggable="true"] { cursor: grab; }

@@ -249,6 +249,7 @@
     },
     "sensor": {
       "part": "sensors/aht20-bmp280",
+      "options": { "header": "up" },
       "label": "AHT20 + BMP280 sensor",
       "labelY": 22,
       "home": {
@@ -266,7 +267,8 @@
       }
     },
     "battery": {
-      "part": "power/18650-cell-holder",
+      "part": "power/18650-holder",
+      "options": { "cell": "liitokala-34b" },
       "label": "18650 cell",
       "labelY": 28,
       "home": {

@@ -1,0 +1,26 @@
+{
+  "id": "power/18650-holder",
+  "name": "18650 holder (single cell)",
+  "category": "power",
+  "tags": ["battery", "holder", "18650", "li-ion"],
+  "description": "Black plastic holder for one 18650 cell, 77 × 21 × 16 mm: a spring (−) at one end, a flat contact (+) at the other, a solder tab out of each end. Sold empty; the cell is an option.",
+  "options": {
+    "cell": {
+      "values": ["none", "liitokala-34b", "generic-2600", "protected-3400"],
+      "default": "none",
+      "labels": {
+        "none": "Empty",
+        "liitokala-34b": "LiitoKala 34B, 3400 mAh (65 mm, flat top)",
+        "generic-2600": "Generic cell, 2600 mAh (65 mm, flat top)",
+        "protected-3400": "Protected cell, 3400 mAh (69 mm, button top)"
+      },
+      "help": "the cell in the holder (see power/18650-cell)"
+    }
+  },
+  "pins": {
+    "+": { "role": "battery+" },
+    "-": { "role": "battery-" }
+  },
+  "license": "MIT",
+  "references": []
+}
