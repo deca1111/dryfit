@@ -39,61 +39,8 @@
 
   <aside id="sim" class="panel">
     <div id="sim-content">
-      <p class="nosim-note muted">Pas de simulation pour ce projet : passe en mode Conception pour placer les pièces, la carte et les volumes.</p>
-      <details open>
-        <summary>Station</summary>
-        <div class="status"><span id="st-dot" class="dot"></span><span id="st-label">—</span><span id="st-current" class="mono"></span></div>
-        <div id="st-next" class="muted"></div>
-        <div class="epd">
-          <div id="epd-holder"></div>
-          <div class="cap">Écran e-paper · 296 × 128 px</div>
-        </div>
-        <div class="grid2">
-          <div><label>Au capteur (réel)</label><b id="v-sensor" class="mono">—</b></div>
-          <div><label>TP4056</label><b id="v-tp" class="mono">—</b></div>
-        </div>
-      </details>
-
-      <details open>
-        <summary>Batterie</summary>
-        <div class="battery"><div class="gauge"><div id="bat-fill"></div></div><span id="bat-pct" class="mono"></span></div>
-        <div class="grid2">
-          <div><label>Tension</label><b id="v-volt" class="mono">—</b></div>
-          <div><label>Barres à l’écran</label><b id="v-bars" class="bars"></b></div>
-          <div><label>Conso moyenne</label><b id="v-avg" class="mono">—</b></div>
-          <div><label id="v-auto-label">Autonomie estimée</label><b id="v-auto" class="mono">—</b></div>
-        </div>
-      </details>
-
-      <details open>
-        <summary>Commandes</summary>
-        <label class="toggle"><input type="checkbox" id="tg-power" checked><span></span>Interrupteur</label>
-        <label class="toggle"><input type="checkbox" id="tg-usb"><span></span>Câble USB-C branché</label>
-        <button id="btn-wake" class="wide">Appuyer sur le bouton de réveil</button>
-      </details>
-
-      <details>
-        <summary>Réglages du programme</summary>
-        <div class="row">
-          <span>Réveil toutes les</span>
-          <select id="sel-interval">
-            <option value="60">1 min</option>
-            <option value="300" selected>5 min</option>
-            <option value="900">15 min</option>
-            <option value="1800">30 min</option>
-            <option value="3600">1 h</option>
-          </select>
-        </div>
-        <label class="check"><input type="checkbox" id="chk-change"> Rafraîchir l’écran seulement si ça change</label>
-      </details>
-
-      <details open>
-        <summary>Environnement</summary>
-        <div class="mug">
-          <div class="row"><span>Tasse</span><span id="mug-val" class="muted"></span></div>
-          <input type="range" id="rng-mug" min="-5" max="95" value="85">
-        </div>
-      </details>
+      <p class="nosim-note muted">No simulation in this project: none of its parts has a behaviour, and it has no firmware stub.</p>
+      <div id="sim-panel"></div>
     </div>
 
     <div id="design-content">

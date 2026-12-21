@@ -4,6 +4,7 @@
   "category": "boards",
   "tags": ["esp32", "esp32-c3", "risc-v", "wifi", "bluetooth", "usb-c", "microcontroller"],
   "description": "22.5 × 18 mm ESP32-C3 board with USB-C, two rows of 8 pins at 2.54 mm.",
+  "behavior": true,
   "pins": {
     "5V": { "role": "power" },
     "GND": { "role": "ground" },

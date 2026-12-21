@@ -23,6 +23,7 @@
       "protected-3400": 3400
     }
   },
+  "behavior": true,
   "pins": {
     "+": { "role": "battery+" },
     "-": { "role": "battery-" }

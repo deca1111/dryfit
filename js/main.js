@@ -1,4 +1,4 @@
-// inkstation – 3D assembly simulator: scene, wires, drag & drop, UI, loop.
+// dryfit workspace: scene, parts, wires, drag & drop, panels, simulation loop.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
@@ -7,9 +7,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadLibrary } from '../parts/library.js';
 import { MAT } from '../parts/common.js';
 import { migrateConfig, migrateBoard, patchBoard, toDeg, toRad, VARIANT_FORMAT } from './project.js';
-import { Station, WAKE_S, REFRESH_S, CAPACITY } from './sim.js';
-import { createEpaper } from './epaper.js';
-import { INFO, WIRE_KIND } from './info.js';
+import { Simulation, loadFirmware } from './sim.js';
+import { simPanel, readoutText } from './sim-panel.js';
 import { buildShape, dimsText, SHAPE_COLORS, SHAPE_TYPES, DESK_PROFILE } from './shapes.js';
 import { installAgent } from './agent.js';
 import { installLive } from './live.js';
@@ -36,10 +35,11 @@ const inProject = (rel) => `${PROJECT_DIR}${PROJECT_DIR.includes('\\') ? '\\' : 
 // the project's perfboard, if it has one: the part that carries board items
 const BOARD_ID = Object.keys(project.parts).find((id) => project.parts[id].items) ?? null;
 let BOARD_DEF = BOARD_ID ? project.parts[BOARD_ID] : null;
-// the inkstation simulation (wake cycle, battery, e-paper) runs only for a project
-// that asks for it; part behaviours replace it in migration step 6
-const SIM = project.simulation === 'inkstation';
-if (!SIM) document.body.classList.add('nosim');
+// the simulation: the behaviours of the parts (parts/<part>/behavior.js) and
+// the project's firmware stub (firmware/stub.js); none when it has neither
+await lib.loadBehaviors();
+const firmwareFactory = await loadFirmware(store).catch((err) => { console.warn('firmware/stub.js:', err); return null; });
+let SIM = false;
 if (!BOARD_ID) document.body.classList.add('noboard');
 const D2R = Math.PI / 180;
 const MAT_W = 400, MAT_D = 300;
@@ -142,13 +142,8 @@ scene.add(mat);
 // =====================================================================
 // Parts
 // =====================================================================
-const ep = createEpaper();
-const epTex = new THREE.CanvasTexture(ep.canvas);
-epTex.colorSpace = THREE.SRGBColorSpace;
-epTex.magFilter = THREE.NearestFilter;
-epTex.generateMipmaps = false;
-epTex.minFilter = THREE.LinearFilter;
-$('epd-holder').appendChild(ep.canvas);
+const sim = new Simulation({ log: (msg, kind) => log(msg, kind) });
+let panel = null; // the simulation panel, built once the firmware is in place
 
 const comps = {};
 const pickRoots = [];
@@ -274,7 +269,10 @@ function mountBoard() {
   if (ready && selected && comps[selected]?.dragRoot === BOARD_ID) attachGizmo();
   // what is mounted on the board can be picked too (modules, passives); it moves with the board
   for (const [id, it] of Object.entries(BOARD_DEF.items)) {
-    if (board.modules[id]) addComp(id, board.modules[id], { dragRoot: BOARD_ID, label: it.label, labelY: it.labelY ?? 12 });
+    if (board.modules[id]) {
+      addComp(id, board.modules[id], { dragRoot: BOARD_ID, label: it.label, labelY: it.labelY ?? 12 });
+      if (it.part) attachBehavior(id, it.part, it);
+    }
     else if (it.kind === 'passives' && board.blocks[id]) addComp(id, { group: board.blocks[id], anchors: {} }, { dragRoot: BOARD_ID });
   }
   board.xray.traverse((o) => { if (o.isMesh) o.userData.compId = BOARD_ID; });
@@ -289,14 +287,29 @@ function mountBoard() {
 function saveBoard() { if (layout) localStorage.setItem(BOARD_KEY, JSON.stringify(layout)); recordHistory(); }
 mountBoard();
 
+// a part's behaviour in the simulation, if its library part has one; kept when
+// the part is only built again with the same options (it keeps its state)
+function attachBehavior(id, partId, def = {}) {
+  const mod = lib.behavior(partId);
+  const declared = lib.meta(partId).options || {};
+  const options = { ...Object.fromEntries(Object.entries(declared).map(([k, o]) => [k, o.default])), ...optionsOf(id) };
+  const key = JSON.stringify([partId, options, def.params || {}]);
+  const old = sim.parts[id];
+  if (old && old.key === key) return old;
+  if (!mod) { if (old) sim.remove(id); return null; }
+  const inst = mod.create({ id, part: partId, options, params: def.params || {}, sim, label: def.label ?? lib.meta(partId).name, comp: () => comps[id] });
+  if (!inst) { if (old) sim.remove(id); return null; }
+  inst.key = key;
+  sim.add(id, inst);
+  return inst;
+}
 // the project's parts, at their home position
-// (runtime params: the inkstation simulation draws the e-paper; moves out in step 6)
-const runtimeParams = SIM ? { screen: { texture: epTex } } : {};
 function addPart(id, def) {
   if (!lib.parts[def.part]) throw new Error(`unknown part ${def.part} (see ink.library())`);
   const h = homeOf(def.home);
   const opts = buildOptions(id, def.part);
-  const c = addComp(id, lib.build(def.part, { ...(def.params || {}), ...opts, ...(runtimeParams[id] || {}) }), {
+  const inst = attachBehavior(id, def.part, def);
+  const c = addComp(id, lib.build(def.part, { ...(def.params || {}), ...opts, ...(inst?.texture ? { texture: inst.texture } : {}) }), {
     pos: [h.x, h.z], ry: h.ry, label: def.label ?? lib.meta(def.part).name, labelY: def.labelY ?? 20,
   });
   for (const k of Object.keys(c.options || {})) delete opts[k];
@@ -320,6 +333,8 @@ function removePart(id) {
   disposeTree(c.group);
   delete comps[id];
   delete partOptions[id];
+  sim.remove(id);
+  panel?.build();
 }
 // the same part built again (an option changed), where it stands
 function rebuildPart(id) {
@@ -337,11 +352,13 @@ function rebuildPart(id) {
   if (c.labelEl && old.labelEl) c.labelEl.style.display = old.labelEl.style.display;
   rebuildWiresFor(id);
   updateFootprint();
+  panel?.build();
   if (was) { selected = null; select(id); }
 }
 for (const [id, def] of Object.entries(project.parts)) if (id !== BOARD_ID) addPart(id, def);
 applyPartOptions();
-const mug = SIM ? comps.mug : null;
+SIM = Object.keys(sim.parts).length > 0 || !!firmwareFactory;
+document.body.classList.toggle('nosim', !SIM);
 
 // =====================================================================
 // Wires
@@ -403,8 +420,6 @@ addProjectWires();
 const wireById = (id) => wires.find((w) => w.id === id);
 // the board item a wire plugs into ('<item>.<pin>' anchors of the perfboard), or null
 const boardItemOf = (w) => [w.from, w.to].find((r) => r && r[0] === BOARD_ID)?.[1].split('.')[0] ?? null;
-// wires the inkstation simulation animates (current sparks, USB cable), found by id
-const FLOW_IDS = SIM ? ['cell-plus', 'charger-out', 'switch-out'] : [];
 const usbPlug = new THREE.Group();
 usbPlug.add(new THREE.Mesh(new THREE.BoxGeometry(14, 5.5, 11), new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.5 })));
 const plugMetal = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.4, 8.2), MAT.silver);
@@ -503,16 +518,30 @@ function rebuildWiresFor(rootId) {
 // ---------- current flow: little sparks on the red power wires ----------
 const sparkGeo = new THREE.SphereGeometry(0.9, 10, 8);
 const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, toneMapped: false });
-const flows = FLOW_IDS.map((id) => {
-  const sparks = [];
-  for (let k = 0; k < 6; k++) {
-    const s = new THREE.Mesh(sparkGeo, sparkMat);
-    s.userData.u = k / 6;
-    scene.add(s);
-    sparks.push(s);
+// the wires that carry the current: on the battery's + (it flows back while
+// charging) and through a switch (the rail), six sparks each, made when needed
+const sparksByWire = new Map();
+function flowOf(w) {
+  const ends = [w.from, w.to].filter(Boolean);
+  if (ends.some(([id, pin]) => sim.parts[id]?.role === 'battery' && pin === '+')) return 'battery';
+  if (ends.some(([id]) => sim.parts[id]?.role === 'switch')) return 'rail';
+  return null;
+}
+function sparksOf(w) {
+  const k = JSON.stringify([w.from, w.to]);
+  if (!sparksByWire.has(k)) {
+    const sparks = [];
+    for (let i = 0; i < 6; i++) {
+      const s = new THREE.Mesh(sparkGeo, sparkMat);
+      s.userData.u = i / 6;
+      s.visible = false;
+      scene.add(s);
+      sparks.push(s);
+    }
+    sparksByWire.set(k, sparks);
   }
-  return { id, sparks };
-});
+  return sparksByWire.get(k);
+}
 
 // =====================================================================
 // Selection footprint and layout persistence
@@ -716,8 +745,7 @@ canvas.addEventListener('pointerup', (e) => {
   const id = d.hit.compId;
   select(id);
   if (mode === 'design' || !SIM) return;
-  if (id === 'switch') toggleSwitch();
-  if (id === 'button') pressButton();
+  sim.parts[id]?.click?.(sim);
 });
 
 const controls = new OrbitControls(camera, canvas);
@@ -774,12 +802,7 @@ function hoverWire(id) {
 // =====================================================================
 // Simulation
 // =====================================================================
-const T0 = new Date(2026, 11, 19, 8, 0, 0).getTime() / 1000;
-const station = new Station(T0);
 let speed = 60;
-let mugT = 85;
-let flashAnim = null;
-let ledUntil = 0;
 const logItems = [];
 
 function simClock(t, withDate = true) {
@@ -788,101 +811,26 @@ function simClock(t, withDate = true) {
   return withDate ? `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${hm}` : hm;
 }
 function log(msg, kind = '') {
-  logItems.unshift({ t: station.t, msg, kind });
+  logItems.unshift({ t: sim.t, msg, kind });
   if (logItems.length > 60) logItems.pop();
   $('log-list').innerHTML = logItems
     .map((i) => `<li class="${i.kind}"><span class="mono">${simClock(i.t)}</span>${i.msg}</li>`)
     .join('');
 }
 
-station.on((type, d) => {
-  if (type === 'refresh') {
-    ep.prepare(d);
-    if (speed > 0 && speed <= 60) {
-      const dur = Math.min(Math.max(REFRESH_S / speed, 1.2), 15, (0.8 * station.interval) / speed);
-      flashAnim = { start: performance.now(), dur: dur * 1000, step: -1 };
-    } else {
-      flashAnim = null;
-      ep.commit();
-      epTex.needsUpdate = true;
-    }
-  }
-  if (type === 'wake') {
-    if (speed <= 3600) ledUntil = performance.now() + Math.max((WAKE_S / Math.max(speed, 1)) * 1000, 250);
-    const what = `${fr(d.T)} °C · ${Math.round(d.RH)} % · ${Math.round(d.P)} hPa`;
-    const tail = d.refresh ? 'écran rafraîchi' : '<em>rien n’a changé, écran conservé</em>';
-    if (d.cause === 'button') log(`Bouton : réveil immédiat · ${what} · ${tail}`, 'btn');
-    else if (d.cause === 'boot') log(`Démarrage · ${what}`, 'boot');
-    else if (speed <= 600) log(`Réveil (minuterie) · ${what} · ${tail}`);
-    if (d.mode === 'low' && d.prevMode === 'normal') log('Batterie faible : l’écran demande une recharge', 'warn');
-  }
-  if (type === 'empty' && d.first) log(`Batterie à ${fr(d.V, 2)} V (< 3,3 V) : écran « batterie vide » et arrêt. Branche l’USB-C !`, 'warn');
-  if (type === 'charged') log('Charge terminée : la LED du TP4056 passe au bleu', 'ok');
-  if (type === 'boot') log('Tension remontée : la station redémarre', 'ok');
-  if (type === 'condensation') log('Humidité ~100 % : risque de condensation sur le capteur !', 'warn');
-});
-
-function updateFlash(now) {
-  if (!flashAnim) return;
-  const seq = ['invert', 'black', 'white', 'red', 'white', 'invertNext', 'final'];
-  const f = (now - flashAnim.start) / flashAnim.dur;
-  const step = Math.min(seq.length - 1, Math.floor(f * seq.length));
-  if (step !== flashAnim.step) {
-    flashAnim.step = step;
-    if (seq[step] === 'final') { ep.commit(); flashAnim = null; }
-    else ep.flash(seq[step]);
-    epTex.needsUpdate = true;
-  }
-}
-
-// ---------- actions ----------
-function toggleSwitch(force) {
-  const on = force ?? !station.powered;
-  station.setPowered(on);
-  comps.switch.setOn(on);
-  $('tg-power').checked = on;
-  log(on ? 'Interrupteur sur ON : la station démarre' : 'Interrupteur sur OFF : plus rien ne consomme (l’écran garde son image)', on ? 'ok' : '');
-}
-function setUsb(on) {
-  station.setUsb(on);
-  $('tg-usb').checked = on;
-  log(on ? 'USB-C branché : charge à ~580 mA, LED rouge' : 'USB-C débranché', on ? 'ok' : '');
-}
-function pressButton() {
-  const cap = comps.button.cap;
-  cap.position.y = 15.9 - 1.2;
-  setTimeout(() => (cap.position.y = 15.9), 180);
-  if (!station.pressButton()) log('Bouton appuyé… mais l’interrupteur est sur OFF', '');
-}
-
 // =====================================================================
 // UI panels
 // =====================================================================
-const SPEEDS = [[0, '⏸'], [1, '×1'], [60, '1 min/s'], [3600, '1 h/s'], [86400, '1 j/s']];
+const SPEEDS = [[0, '⏸'], [1, '×1'], [60, '1 min/s'], [3600, '1 h/s'], [86400, '1 day/s']];
 $('speeds').innerHTML = SPEEDS.map(([s, l]) => `<button data-speed="${s}">${l}</button>`).join('');
 function setSpeed(s) {
   speed = s;
+  sim.speed = s;
   document.querySelectorAll('#speeds button').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === s));
   savePrefs();
 }
 $('speeds').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSpeed(Number(b.dataset.speed)); });
 setSpeed(60);
-
-$('tg-power').addEventListener('change', (e) => toggleSwitch(e.target.checked));
-$('tg-usb').addEventListener('change', (e) => setUsb(e.target.checked));
-$('btn-wake').addEventListener('click', pressButton);
-$('sel-interval').addEventListener('change', (e) => station.setInterval(Number(e.target.value)));
-$('chk-change').addEventListener('change', (e) => { station.onlyOnChange = e.target.checked; });
-function setMug(T) {
-  mugT = T;
-  if (!mug) return;
-  mug.setTemp(T);
-  const kind = T < 10 ? 'eau glacée 🧊' : T < 40 ? 'eau tiède' : 'café chaud ☕';
-  $('mug-val').textContent = `${T} °C · ${kind}`;
-  mug.labelEl.textContent = `Tasse · ${T} °C`;
-}
-$('rng-mug').addEventListener('input', (e) => setMug(Number(e.target.value)));
-setMug(85);
 
 // ---------- info panel ----------
 const DEFAULT_INFO = $('info-body').innerHTML;
@@ -895,11 +843,12 @@ function select(id) {
   if (!id) { $('info-body').innerHTML = DEFAULT_INFO; return; }
   if ($('info').classList.contains('collapsed')) setInfoCollapsed(false);
   if (comps[id]?.shape) { shapeEditor(id); return; }
-  const inf = (SIM && INFO[id]) || genericInfo(id);
+  const inf = projectInfo(id) || genericInfo(id);
   const actions = [];
-  if (inf.action === 'toggle') actions.push('<button data-act="switch">Basculer l’interrupteur</button>');
-  if (inf.action === 'press') actions.push('<button data-act="press">Appuyer</button>');
-  if (SIM && id === 'tp') actions.push(`<button data-act="usb">${station.usb ? 'Débrancher' : 'Brancher'} l’USB-C</button>`);
+  (sim.parts[id]?.controls || []).forEach((c, i) => {
+    if (c.type === 'button') actions.push(`<button data-act="ctl" data-i="${i}">${esc(c.label)}</button>`);
+    if (c.type === 'toggle') actions.push(`<button data-act="ctl" data-i="${i}">${esc(c.label)}: ${c.get() ? 'turn off' : 'turn on'}</button>`);
+  });
   if (comps[id].dragRoot === id) actions.push('<button data-act="rotate">Pivoter de 90° (R)</button>');
   if (project.parts[id] && id !== BOARD_ID && store.server) actions.push('<button data-act="remove-part" title="Take this part out of the project (dryfit.json), with its wires">Remove from project</button>');
   const declared = (comps[id].part && lib.meta(comps[id].part).options) || {};
@@ -910,11 +859,25 @@ function select(id) {
   $('info-body').innerHTML = `
     <h2>${inf.title}</h2><p class="sub">${inf.sub}</p>
     ${optsHtml ? `<div class="part-opts">${optsHtml}<p class="muted small">Saved with the variant; the project's choice is the default.</p></div>` : ''}
-    <dl>${inf.rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-    <p class="tip">💡 ${inf.tip}</p>
+    <dl>${(inf.rows || []).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    ${inf.tip ? `<p class="tip">💡 ${inf.tip}</p>` : ''}
     <div class="actions">${actions.join('')}</div>
-    <p class="back">Clique dans le vide pour revenir à l’aide.</p>`;
+    <p class="back">Click on empty space to go back to the help.</p>`;
 }
+// what the project says about a part or a board item (dryfit.json "info")
+function projectInfo(id) {
+  return project.parts[id]?.info || BOARD_DEF?.items?.[id]?.info || null;
+}
+// how a wire is made, as the info panel says it
+const WIRE_KIND = {
+  ribbon: 'Screen ribbon: locking JST on the screen side, female Dupont on the board side.',
+  dupont: 'Female-female Dupont wire: plugs onto a 2.54 mm male pin, no soldering.',
+  solder: 'Flexible wire soldered at both ends: solid, it does not come loose.',
+  usb: 'USB-C cable: powers the charger, which charges the cell.',
+  ribbonAngle: 'Screen ribbon: JST on the screen side, female Dupont on the board side on a 90° header (the plugs lie flat).',
+  ribbonSolder: 'Screen ribbon: JST on the screen side, wires soldered straight into the board (the lowest, but harder to take apart).',
+  dupontAngle: 'Female-female Dupont wire on a 90° header: the plugs lie flat at the edge of the board.',
+};
 // what the info panel says about a part that has no hand-written text: its library entry
 function genericInfo(id) {
   const c = comps[id], it = BOARD_DEF?.items?.[id];
@@ -977,9 +940,12 @@ $('info').addEventListener('change', (e) => {
 $('info').addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
   if (!act) return;
-  if (act === 'switch') toggleSwitch();
-  if (act === 'press') pressButton();
-  if (act === 'usb') { setUsb(!station.usb); select('tp'); }
+  if (act === 'ctl' && selected) {
+    const c = sim.parts[selected]?.controls?.[e.target.closest('button').dataset.i];
+    if (c?.type === 'toggle') c.set(!c.get());
+    else c?.set();
+    select(selected);
+  }
   if (act === 'rotate') rotateSelected();
   if (act === 'remove-part' && selected) {
     const id = selected, n = project.wires.filter((w) => w.from[0] === id || w.to?.[0] === id).length;
@@ -1086,50 +1052,11 @@ setInfoCollapsed(innerWidth < 1280);
 frameView();
 
 // ---------- live readouts ----------
-const PHASE_LABEL = {
-  off: ['Éteint', 'off'], shutdown: ['Arrêt : batterie vide', 'warn'],
-  measure: ['Réveil : mesure du capteur', 'awake'], refresh: ['Rafraîchissement de l’écran', 'awake'],
-  sleep: ['Sommeil profond', 'sleep'],
-};
-function duration(h) {
-  if (!isFinite(h)) return '∞';
-  if (h < 48) return `${fr(h, 0)} h`;
-  if (h < 24 * 60) return `${fr(h / 24, 0)} jours`;
-  return `${fr(h / 24 / 30.4, 1)} mois`;
-}
-function current(mA) { return mA < 1 ? `${fr(mA * 1000, 0)} µA` : `${fr(mA, mA < 10 ? 1 : 0)} mA`; }
-
-let lastUi = 0;
-function updateUi(now) {
-  if (now - lastUi < 100) return;
-  lastUi = now;
-  const s = station;
-  const d = new Date(s.t * 1000);
+function updateUi() {
+  const d = new Date(sim.t * 1000);
   $('clk-time').textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
-  $('clk-date').textContent = d.toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long' });
-  const ph = s.phase();
-  const [lbl, cls] = PHASE_LABEL[ph];
-  $('st-label').textContent = lbl;
-  $('st-dot').className = `dot ${cls}`;
-  $('st-current').textContent = current(s.currentNow());
-  const left = s.nextWake - s.t;
-  $('st-next').textContent = s.powered && !s.shutdown && isFinite(left) && speed >= 3600
-    ? `Un réveil toutes les ${s.interval / 60} min`
-    : s.powered && !s.shutdown && isFinite(left)
-    ? `Prochain réveil dans ${Math.floor(left / 60)} min ${String(Math.floor(left % 60)).padStart(2, '0')} s`
-    : s.shutdown ? 'Attend la recharge (USB-C)' : '—';
-  $('v-sensor').textContent = `${fr(s.tSensor)} °C · ${Math.round(s.humidityAt(s.tSensor))} %`;
-  $('v-tp').textContent = `${fr(s.tpTemp)} °C`;
-  const pct = s.soc * 100;
-  $('bat-fill').style.width = `${pct}%`;
-  $('bat-fill').className = pct < 15 ? 'low' : '';
-  $('bat-pct').textContent = `${fr(pct, 0)} %`;
-  $('v-volt').textContent = `${fr(s.voltage, 2)} V`;
-  const bars = s.display?.bars ?? 0;
-  $('v-bars').innerHTML = [0, 1, 2, 3].map((k) => `<i class="${k < bars ? 'on' : ''}"></i>`).join('');
-  $('v-avg').textContent = current(s.avgCurrent());
-  $('v-auto').textContent = s.usb ? (s.chargeDone ? 'chargé' : `en charge · ${current(s.chargeI)}`) : duration(s.autonomyHours());
-  $('v-auto-label').textContent = s.usb ? 'Charge' : 'Autonomie estimée';
+  $('clk-date').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  panel?.update();
 }
 
 // =====================================================================
@@ -1580,6 +1507,9 @@ function syncProject(next) {
   rebuildWiresFor(null);
   updateFootprint();
   updateDesignUi();
+  SIM = Object.keys(sim.parts).length > 0 || !!sim.firmware;
+  document.body.classList.toggle('nosim', !SIM);
+  panel?.build();
 }
 // fn changes a copy of the project; checked, applied to the scene, then saved
 // to <project>/dryfit.json through dryfit.py and shared with the other browsers
@@ -1900,46 +1830,42 @@ $('lib-search').addEventListener('input', (e) => libView?.filter(e.target.value)
 // Main loop
 // =====================================================================
 const clock = new THREE.Clock();
-// the inkstation simulation, once per frame
+// the simulation, once per frame
+const _wp = new THREE.Vector3();
 function simFrame(now, dt) {
-  // environment seen by the sensor: distances to the mug and the charger
-  const sp = comps.sensor.group.position;
-  const mp = comps.mug.group.position, tp = comps.tp.group.position;
-  station.env.mugT = mugT;
-  station.env.dMug = Math.max(0, Math.hypot(sp.x - mp.x, sp.z - mp.z) - mug.radius - 6);
-  station.env.dTP = Math.max(0, Math.hypot(sp.x - tp.x, sp.z - tp.z) - 14);
-
-  station.step(dt * speed);
-  updateFlash(now);
-
-  // LEDs
-  const esp = comps.esp, tpc = comps.tp;
-  esp.ledRed.material.emissiveIntensity = station.powered && station.voltage > 2.6 ? 2.2 : 0;
-  const awake = station.powered && (now < ledUntil || station.phase() === 'measure');
-  esp.ledBlue.material.emissiveIntensity = awake ? 3 : 0;
-  tpc.ledRed.material.emissiveIntensity = station.usb && station.chargeI > 0 ? 2.5 : 0;
-  tpc.ledBlue.material.emissiveIntensity = station.usb && station.chargeDone ? 2.5 : 0;
+  for (const id of Object.keys(sim.parts)) {
+    const c = comps[id];
+    if (!c) continue;
+    c.group.getWorldPosition(_wp);
+    sim.positions[id] = [_wp.x, _wp.z];
+  }
+  sim.step(dt * speed);
+  sim.frame(now);
 
   // sparks: speed grows with the current, direction flips while charging
-  const load = station.powered ? (now < ledUntil ? 30 : station.currentNow()) : 0;
-  for (const { id, sparks } of flows) {
-    const w = wireById(id);
-    if (!w) continue;
-    const isBat = id === 'cell-plus';
-    const I = isBat ? load - station.chargeI : load;
+  const rail = sim.supplied ? sim.load() : 0;
+  const charge = sim.chargeI;
+  const lit = new Set();
+  for (const w of wires) {
+    const kind = flowOf(w);
+    if (!kind || !w.curve) continue;
+    const sparks = sparksOf(w);
+    const I = kind === 'battery' ? rail - charge : rail;
     const mag = Math.abs(I);
     const v = mag < 0.01 ? 0 : THREE.MathUtils.clamp(Math.log10(1 + mag) * 0.22, 0.03, 0.75);
     const dir = I >= 0 ? 1 : -1;
     for (const s of sparks) {
-      s.visible = showWires && mag > 0.01 && !!w.curve;
+      s.visible = showWires && mag > 0.01;
+      if (s.visible) lit.add(s);
       if (!s.visible) continue;
       s.userData.u = (s.userData.u + dir * v * dt + 1) % 1;
       w.curve.getPointAt(s.userData.u, s.position);
     }
-    sparkMat.opacity = 0.35 + Math.min(0.65, Math.log10(1 + load + station.chargeI) * 0.3);
   }
-  const usb = wireById('usb');
-  if (usb) usb.mesh.visible = usbPlug.visible = station.usb && showWires;
+  for (const sparks of sparksByWire.values()) for (const s of sparks) if (!lit.has(s)) s.visible = false;
+  sparkMat.opacity = 0.35 + Math.min(0.65, Math.log10(1 + rail + charge) * 0.3);
+  // a USB cable shows while its charger is plugged in
+  for (const w of wires) if (w.kind === 'usb') w.mesh.visible = usbPlug.visible = !!sim.parts[w.from[0]]?.usb && showWires;
 }
 
 function frame(now) {
@@ -1974,7 +1900,11 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-if (SIM) station.wake('boot');
+if (firmwareFactory) {
+  try { sim.setFirmware(firmwareFactory(sim)); } catch (err) { console.warn(err); log(`The firmware stub does not start: ${esc(err.message)}`, 'warn'); }
+}
+const simLabel = (id) => project.parts[id]?.label ?? BOARD_DEF?.items?.[id]?.label ?? (comps[id]?.part && lib.meta(comps[id].part).name) ?? id;
+panel = simPanel($('sim-panel'), sim, { labelOf: simLabel });
 updateDesignUi();
 
 function savePrefs() {
@@ -2008,10 +1938,10 @@ document.querySelectorAll('#sim details').forEach((d) => d.addEventListener('tog
 controls.addEventListener('end', savePrefs);
 requestAnimationFrame(frame);
 setTimeout(() => $('toast').classList.add('hide'), 9000);
-window.__sim = { station, comps, wires, CAPACITY };
+window.__sim = { sim, comps, wires };
 window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
-  wires, lib, getProject: () => project, editProject, boardId: BOARD_ID, projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
+  wires, lib, sim, getProject: () => project, editProject, boardId: BOARD_ID, projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   select, setMode, setShowWires, log, undo, redo, setLabels, frameView,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },

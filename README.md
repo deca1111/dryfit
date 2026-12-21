@@ -47,8 +47,9 @@ await ink.run('enclosures/compact-cube.js', { D: 53, H: 52 })
 ## Status
 
 Early. Parts live in a library (`parts/`), the inkstation build is a project
-(`projects/inkstation/`: parts, wires, variants, enclosure scripts), but the
-engine still carries the inkstation simulation (run only for that project).
+(`projects/inkstation/`: parts, wires, variants, enclosure scripts, and a
+firmware stub that plays its wake cycle against the parts' simulated
+behaviours).
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for where it
 is going. The interface
 text is in French for now.

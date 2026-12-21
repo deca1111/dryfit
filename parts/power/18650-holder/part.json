@@ -17,6 +17,7 @@
       "help": "the cell in the holder (see power/18650-cell)"
     }
   },
+  "behavior": true,
   "pins": {
     "+": { "role": "battery+" },
     "-": { "role": "battery-" }

@@ -10,6 +10,7 @@
   "options": {
     "mount": { "values": ["standoffs", "screws"], "default": "standoffs", "help": "on 6 mm bench standoffs, or screwed by its corner holes in a case" }
   },
+  "behavior": true,
   "pins": {
     "BUSY": { "role": "gpio" },
     "RES": { "role": "gpio" },

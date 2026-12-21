@@ -53,8 +53,8 @@ hardware (in the spirit of Wokwi).
   and builds everything from its `dryfit.json`: parts, wires, the perfboard
   (the part with `items`, zero or one; id in `BOARD_ID`) and its options
   panel and presets. Part options (`c.options`, e.g. the screen's `mount`)
-  come from the variant. The inkstation simulation runs only when the project
-  says `"simulation": "inkstation"`. Browser storage keys get `@<project>`
+  come from the variant. The simulation runs when a part has a behaviour or
+  the project has a firmware stub. Browser storage keys get `@<project>`
   for any project other than the inkstation. `editProject(fn)` /
   `syncProject` apply project edits (from `ink.add`… or another browser).
 - Part options (`part.json` `options`, e.g. the sensor's `header`, the
@@ -82,8 +82,16 @@ hardware (in the spirit of Wokwi).
   inside the thickest-walled volume, A* on 26 neighbours, then string pulling.
 - `js/live.js`: client side of the live sync (ignores the scenes of other
   projects; reloads `dryfit.json` when another browser changed it).
-- `js/epaper.js`, `js/sim.js`, `js/info.js`: inkstation-specific simulation
-  (e-paper refresh, deep-sleep cycle, battery) and info panel.
+- `js/sim.js`: the simulation engine (clock, room, one-battery power model:
+  chargers on the battery, the rest behind the switches; it integrates each
+  part's current). Behaviours in `parts/<id>/behavior.js` (`create(ctx)`,
+  interface at the top of `sim.js`): cell, holder (= its cell), TP4056,
+  sensor, ESP32, e-paper, switch, button, mug. The project's
+  `firmware/stub.js` (one file, no imports) plays the firmware: inkstation's
+  wake cycle and e-paper drawing. `js/sim-panel.js`: the simulation panel,
+  built from the behaviours' readouts and controls. `ink.sim()` reads and
+  drives it. The info texts of a project's parts are `info` in its
+  `dryfit.json`.
 - `projects/inkstation/`: the inkstation project, until it moves to its own
   repo (step 8). `dryfit.json` (parts with home positions, perfboard items,
   nets and presets, wires), `variants/*.json` (saved scenes, format
@@ -119,7 +127,7 @@ hardware (in the spirit of Wokwi).
 ## Next steps
 
 Migration to the architecture of `docs/ARCHITECTURE.md`, following its
-"Migration plan" section (steps 0 to 9; 0 to 5 done; step 7 also redesigns the workspace UI). Decisions already taken:
+"Migration plan" section (steps 0 to 9; 0 to 6 done; step 7 also redesigns the workspace UI). Decisions already taken:
 Python standard-library server kept (behind a JS storage interface), part
 geometry in JavaScript only (imported 3D models are a later issue), project =
 `dryfit.json` (parts + netlist) + `variants/` (layouts) + `enclosures/` +

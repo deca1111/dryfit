@@ -4,6 +4,7 @@
   "category": "switches",
   "tags": ["switch", "rocker", "spst", "panel-mount", "kcd11"],
   "description": "Small SPST rocker switch: 15 × 10 mm bezel, 12.6 × 8 mm body, two solder tabs.",
+  "behavior": true,
   "pins": {
     "1": { "role": "switch" },
     "2": { "role": "switch" }

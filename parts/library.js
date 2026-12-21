@@ -8,6 +8,9 @@
 //   part.json   metadata: name, category, tags, pins, license, references
 //   model.js    export function build(params, lib) → { group, anchors, ... }
 //               anchors are keyed by pin name (see part.json)
+//   behavior.js optional ("behavior": true in part.json): the part's physics in
+//               the simulation, export function create(ctx) (see js/sim.js);
+//               loaded by lib.loadBehaviors(), only in the workspace
 const BASE = new URL('./', import.meta.url);
 
 export async function loadLibrary() {
@@ -33,6 +36,14 @@ export async function loadLibrary() {
     meta: (id) => need(id).meta,
     module: (id) => need(id).mod,
     build: (id, params = {}) => need(id).mod.build(params, lib),
+    behaviors: {},
+    // import the behaviour modules once; lib.behavior(id) is then synchronous
+    async loadBehaviors() {
+      await Promise.all(ids.filter((id) => parts[id].meta.behavior).map(async (id) => {
+        lib.behaviors[id] = await import(new URL(`${id}/behavior.js`, BASE).href);
+      }));
+    },
+    behavior: (id) => lib.behaviors[id] || null,
   };
   return lib;
 }

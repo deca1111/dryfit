@@ -4,6 +4,7 @@
   "category": "switches",
   "tags": ["button", "momentary", "push", "panel-mount", "pbs-110"],
   "description": "7 mm threaded momentary push button with a red cap, for a 7 mm panel hole; two solder tabs.",
+  "behavior": true,
   "pins": {
     "1": { "role": "switch" },
     "2": { "role": "switch" }

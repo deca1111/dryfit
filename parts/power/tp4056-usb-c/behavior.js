@@ -1,0 +1,56 @@
+// TP4056 charger with DW01 + 8205A protection: constant current then constant
+// voltage up to 4.2 V, ends at C/10, starts again below ~4.05 V. It warms up
+// while charging. The protection always draws a few µA from the cell.
+const I_CHARGE = 580, I_TERM = 58; // mA: R_PROG 2 kΩ, C/10 termination
+const I_PROTECTION = 0.004; // mA (DW01)
+const WARMING = 22; // °C above the room at full current
+
+export function create({ comp, sim }) {
+  let temp = sim.room.ambient(sim.t);
+  const self = {
+    role: 'charger',
+    usb: false,
+    chargeI: 0,
+    done: false,
+    get temp() { return temp; },
+    current: () => I_PROTECTION,
+    charge(h, sim, bat) {
+      let ic = 0;
+      if (this.usb && bat) {
+        if (this.done && bat.ocv() < 4.05) this.done = false; // recharge threshold
+        if (!this.done) {
+          ic = bat.soc < 0.88 ? I_CHARGE : (I_CHARGE * (1 - bat.soc)) / 0.12; // CC then CV
+          if (bat.soc >= 0.88 && ic < I_TERM) {
+            this.done = true;
+            ic = 0;
+            sim.log('Charge complete: the TP4056 LED turns blue', 'ok');
+          }
+        }
+      }
+      this.chargeI = ic;
+      const target = sim.room.ambient(sim.t) + (WARMING * ic) / I_CHARGE;
+      temp += (target - temp) * (1 - Math.exp(-h / 120));
+      return ic;
+    },
+    heat: () => ({ T: temp, gain: 0.55, scale: 14, reach: 14 }),
+    setUsb(on) {
+      this.usb = on;
+      if (!on) { this.chargeI = 0; this.done = false; }
+      sim.log(on ? 'USB-C plugged in: charging at ~580 mA, red LED' : 'USB-C unplugged', on ? 'ok' : '');
+    },
+    frame() {
+      const c = comp();
+      if (!c?.ledRed) return;
+      c.ledRed.material.emissiveIntensity = this.usb && this.chargeI > 0 ? 2.5 : 0;
+      c.ledBlue.material.emissiveIntensity = this.usb && this.done ? 2.5 : 0;
+    },
+    readouts() {
+      return [
+        { label: 'Temperature', text: `${temp.toFixed(1)} °C` },
+        { label: 'Charging', text: !this.usb ? 'no USB' : this.done ? 'charged' : `${this.chargeI.toFixed(0)} mA` },
+      ];
+    },
+  };
+  self.controls = [{ key: 'usb', label: 'USB-C cable plugged in', type: 'toggle', get: () => self.usb, set: (v) => self.setUsb(v) }];
+  return self;
+}

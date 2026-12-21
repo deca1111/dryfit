@@ -136,7 +136,6 @@ my-project/                anywhere on disk
   "format": "dryfit-project",
   "version": 1,
   "name": "inkstation",
-  "simulation": "inkstation",
   "parts": {
     "board": {
       "part": "prototyping/perfboard", "label": "Perfboard", "home": { "p": [0, 6, 10], "r": [0, 0, 0] },
@@ -173,8 +172,8 @@ my-project/                anywhere on disk
 - The perfboard is the part that carries `items` (zero or one per project).
   Reference objects (library category `reference`, such as the mug) are left
   out of the measures.
-- `simulation`: `"inkstation"` runs the legacy inkstation simulation (wake
-  cycle, battery, e-paper); without it the workbench only places and checks.
+- `info` (on a part or a board item): what the info panel says about it in
+  this project (`title`, `sub`, `rows`, `tip`); without it, its library entry.
 - Parts and wires are added with `ink.add()` / `ink.wire()` (and removed with
   `ink.removePart()` / `ink.unwire()`); dryfit.py writes the file.
 
@@ -273,16 +272,25 @@ open a pull request. `CONTRIBUTING.md` will walk through it.
 
 ## Behaviours and simulation
 
-- A part's `behavior.js` exports a small object driven by the simulation
-  clock: state, inputs (supply voltage, pin levels, environment), outputs
-  (current drawn, LED states, what is displayed). The battery, charger,
-  e-paper and sensor models of the inkstation prototype move there.
-- A project's `firmware/stub.js` plays the firmware: it reads and drives pins
-  through the same interface. It is a stand-in; the long-term goal is to run
-  the real firmware (e.g. ESP32-C3 under Espressif's QEMU) against the
-  simulated parts, at which point the stub goes away.
-- The time bar (simulated clock, speed) belongs to the engine. It is hidden
-  when the project has no behaviour to run.
+- A part's `behavior.js` (declared by `"behavior": true` in its `part.json`)
+  exports `create(ctx)`: an object driven by the simulation clock, with its
+  state, the current it draws, its physics (`update`), what it warms
+  (`heat`), its LEDs and animations (`frame`), and what the simulation panel
+  shows (`readouts`) and lets the user act on (`controls`). The interface is
+  at the top of `js/sim.js`. A part with options builds its behaviour from
+  them: the holder is the cell it holds, or nothing when empty.
+- The engine (`js/sim.js`) has the clock, a room (temperature, pressure,
+  water vapour) and, for now, one power model: one battery, chargers on the
+  battery side, every other part behind the switches. It integrates each
+  part's current between events. Reading the netlist instead is a later step.
+- A project's `firmware/stub.js` (one file, no imports) plays the firmware:
+  it drives the parts through their behaviours (wake the ESP, read the sensor,
+  draw on the e-paper). It is a stand-in; the long-term goal is to run the
+  real firmware (e.g. ESP32-C3 under Espressif's QEMU) against the simulated
+  parts, at which point the stub goes away.
+- The simulation panel is built from the stub and the behaviours; the time
+  bar (simulated clock, speed) belongs to the engine. Both are hidden when the
+  project has no behaviour to run. Agents use `ink.sim()`.
 
 ## Server and storage
 
@@ -378,7 +386,13 @@ every later step is checked against.
    spot of the mat), and "Remove from project" on a selected part. Still: the
    rest of the workspace UI (step 7).
 6. **Behaviours.** Part physics into `behavior.js`; the inkstation wake cycle
-   into a firmware stub.
+   into a firmware stub. *Done:* cell, holder, TP4056, sensor, ESP32,
+   e-paper, switch, button and mug behaviours; the engine and its power
+   model; `projects/inkstation/firmware/stub.js` (wake cycle, "battery empty"
+   shutdown, e-paper drawing); the simulation panel built from them;
+   `ink.sim()`; the info texts in `dryfit.json`. Checked against the old
+   simulation side by side without noise: same refreshes, charge within
+   0.005 %, temperatures within 0.002 °C over 30 simulated hours.
 7. **English and workspace UI.** Every UI string, comment and storage key
    (old `inkstation-sim-*` keys read once), and a redesign of the workspace,
    which is still the stack of panels inherited from the inkstation

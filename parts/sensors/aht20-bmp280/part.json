@@ -16,6 +16,7 @@
       "help": "the 4-pin header you solder yourself, and on which face"
     }
   },
+  "behavior": true,
   "pins": {
     "SCL": { "role": "i2c-scl" },
     "GND": { "role": "ground" },

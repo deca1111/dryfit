@@ -3,6 +3,7 @@
 // part positions in mm, collision and fit checks, dimension lines, custom
 // shapes, and a banner that shows what is being done. Everything goes through
 // the same functions as the UI, so it lands in the undo history and the configs.
+import { readoutText } from './sim-panel.js';
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { patchBoard } from './project.js';
@@ -717,6 +718,34 @@ export function installAgent(ctx) {
     // save the current scene as a variant of the project (needs dryfit.py)
     async save(name) { return ctx.store.writeVariant(ctx.getConfig(name)); }, load: (cfg) => ctx.applyConfig(cfg), undo: ctx.undo, redo: ctx.redo,
     project: () => ctx.getProject(),
+    // the simulation: ink.sim() reads it (time, supply, what each part shows);
+    // ink.sim('tp', { usb: true }) acts on a part (its controls, by key; 'firmware'
+    // for the stub's); ink.sim({ step: 3600 }) runs it an hour at once
+    sim(id, values) {
+      const s = ctx.sim;
+      if (id && typeof id === 'object') {
+        if (id.step) s.step(Number(id.step));
+        return ink.sim();
+      }
+      if (id) {
+        const inst = id === 'firmware' ? s.firmware : s.parts[id];
+        if (!inst) throw new Error(`${id} has no behaviour (parts with one: ${Object.keys(s.parts).join(', ') || 'none'})`);
+        for (const [k, v] of Object.entries(values || {})) {
+          const c = (inst.controls || []).find((x) => x.key === k);
+          if (!c) throw new Error(`${id} has no control ${k} (controls: ${(inst.controls || []).map((x) => x.key).join(', ') || 'none'})`);
+          if (c.type === 'button') c.set(); else c.set(v);
+        }
+      }
+      const text = (inst) => Object.fromEntries((inst.readouts?.(s) || []).map((r) => [r.label, readoutText(r)]).filter(([k, v]) => k && v !== null));
+      const out = {
+        time: new Date(s.t * 1000).toLocaleString('en-GB'),
+        supplied: s.supplied,
+        load_mA: +s.load().toFixed(3),
+        parts: Object.fromEntries(Object.entries(s.parts).map(([pid, inst]) => [pid, text(inst)])),
+      };
+      if (s.firmware) out.firmware = text(s.firmware);
+      return out;
+    },
     // the parts library: ids, or one part's metadata (pins, description)
     library: (id) => (id ? ctx.lib.meta(id) : ctx.lib.ids),
     // add a library part to the project (saved in dryfit.json):
@@ -781,6 +810,7 @@ export function installAgent(ctx) {
   clean(true|false) · say('text') · select(id) · mode('design') · wires(false)
   config() (the scene as a variant) · load(variant) · undo() · redo()
   project() · library(id?)       the project (parts, wires) · the parts library
+  sim() · sim('tp', {usb: true}) · sim({step: 3600})   the simulation: read it, act on a part, run it
   add(id, part, {p, r, label}) · removePart(id)    add / remove a part (saved in dryfit.json)
   wire(from, to, {kind, color, label}) · unwire(index|id) · unwire(partA, partB)   cables, ends as [part, anchor]
   run('enclosures/desk.js', {D: 42})   run a script of the project (or of the app)
