@@ -108,7 +108,7 @@ export function openPartSheet(lib, id, { onAdd, addLabel = 'Add to the scene', a
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', m.name);
   el.innerHTML = `
-    <header><h2>${esc(m.name)}</h2><button class="icon close" title="Close (Esc)" aria-label="Close">×</button></header>
+    <header><h2>${esc(m.name)}</h2><button class="icon close" title="Close (Esc)" aria-label="Close"><svg class="ico" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></header>
     <div class="sheet-view"></div>
     <p class="sheet-hint muted">Drag to turn it, scroll to zoom.</p>
     ${m.description ? `<p>${esc(m.description)}</p>` : ''}

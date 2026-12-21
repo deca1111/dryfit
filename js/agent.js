@@ -587,7 +587,7 @@ export function installAgent(ctx) {
         || '<li class="ok">No cable between the parts.</li>';
       const bad = list.filter((c) => !c.ok).length;
       const count = $('cable-count');
-      if (count) { count.textContent = list.length ? `${list.length}${bad ? ` · ${bad} ⚠` : ''}` : ''; count.classList.toggle('bad', !!bad); }
+      if (count) count.innerHTML = list.length ? `${list.length}${bad ? `<b class="bad-n" title="${bad} with a problem">${bad}</b>` : ''}` : '';
     }, 250);
   }
   $('cable-show')?.addEventListener('click', (e) => {
@@ -707,7 +707,7 @@ export function installAgent(ctx) {
     state, describe: (id) => describe(root(id)), set, move, turn, drop,
     shape, remove, clearShapes, collisions, fits, measure, cables, refreshCables, board, block, route, markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
     clearMarks: () => clearMarks(), view, clean, say, showBanner, setMarks, section,
-    select: (id) => ctx.select(id), mode: (m) => ctx.setMode({ build: 'design', simulate: 'proto' }[m] || m), wires: (on) => ctx.setShowWires(on),
+    select: (id) => ctx.select(id), mode: (m) => ctx.setMode({ build: 'design', simulate: 'proto', run: 'proto', stop: 'design' }[m] || m), wires: (on) => ctx.setShowWires(on),
     config: (name) => ctx.getConfig(name),
     // run a script with `ink` and `args` in scope: a path of the project first
     // (ink.run('enclosures/compact-cube.js')), else of the app (tests/baseline/check.js)
@@ -812,7 +812,7 @@ export function installAgent(ctx) {
   section('x'|'y'|'z', mm, {keep:'-'|'+'})   section view · section(null) to stop
   measure([x,y,z],[x,y,z], {label}) · markBox(min, max, text) · clearMarks()
   view('iso'|'iso2'|'front'|'back'|'left'|'right'|'top'|[x,y,z], {ids})
-  clean(true|false) · say('text') · select(id) · mode('build'|'simulate') · wires(false)
+  clean(true|false) · say('text') · select(id) · mode('run'|'build') · wires(false)
   config() (the scene as a variant) · load(variant) · undo() · redo()
   project() · library(id?)       the project (parts, wires) · the parts library
   sim() · sim('tp', {usb: true}) · sim({step: 3600})   the simulation: read it, act on a part, run it

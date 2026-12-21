@@ -56,7 +56,7 @@ export function simPanel(root, sim, { labelOf = (id) => id } = {}) {
     for (const { title, inst } of sources) {
       const d = document.createElement('details');
       d.open = true;
-      d.innerHTML = `<summary>${esc(title)}</summary><div class="ro-canvas"></div><div class="ro"></div><div class="ctl">${(inst.controls || []).map(controlHtml).join('')}</div>`;
+      d.innerHTML = `<summary><span>${esc(title)}</span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary><div class="ro-canvas"></div><div class="ro"></div><div class="ctl">${(inst.controls || []).map(controlHtml).join('')}</div>`;
       for (const r of inst.readouts?.(sim) || []) {
         if (!r.canvas) continue;
         const box = document.createElement('div');

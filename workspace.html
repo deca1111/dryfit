@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>dryfit</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/rubik@5/index.css">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     {
@@ -15,26 +16,73 @@
   </script>
 </head>
 <body class="workspace design">
+  <!-- the icons, drawn once: <svg class="ico"><use href="#i-…"/></svg> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.6.6 0 0 0 .9.5l10.6-6.8a.6.6 0 0 0 0-1L8.9 4.7a.6.6 0 0 0-.9.5z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.2" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11.5L20 7.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v5h7V4M7.5 20v-6h9v6"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+      <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></symbol>
+      <symbol id="i-top" viewBox="0 0 24 24"><path d="M12 2.5V9M9 6l3 3 3-3"/><rect x="4.5" y="12" width="15" height="9" rx="1.5"/></symbol>
+      <symbol id="i-xray" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 9h3l2 3h5M7 15h4l2-3"/></symbol>
+      <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 8.5h14l-3.5-3.5M20 15.5H6l3.5 3.5"/></symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z"/><circle cx="8" cy="8" r="1.4"/></symbol>
+      <symbol id="i-cable" viewBox="0 0 24 24"><path d="M6 3v3M10 3v3"/><path d="M4.5 6h7v4.5a3.5 3.5 0 0 1-7 0z"/><path d="M8 14v1.5a5 5 0 0 0 5 5h7"/></symbol>
+      <symbol id="i-mug" viewBox="0 0 24 24"><path d="M5 9h11v7.5a3.5 3.5 0 0 1-3.5 3.5h-4A3.5 3.5 0 0 1 5 16.5z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3.5c-.8.9.8 1.6 0 3M12.5 3.5c-.8.9.8 1.6 0 3"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4.5 4v4.5H9"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5v.4"/><circle cx="12" cy="17" r=".4" fill="currentColor"/></symbol>
+      <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/></symbol>
+      <symbol id="i-shapes" viewBox="0 0 24 24"><rect x="3.5" y="10.5" width="9.5" height="9.5" rx="1.2"/><path d="M14 4.5h5.5V13"/><circle cx="16" cy="15.5" r="4.5"/></symbol>
+      <symbol id="i-cyl" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6"/></symbol>
+      <symbol id="i-around" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5" stroke-dasharray="3 2.6"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+      <symbol id="i-bin" viewBox="0 0 24 24"><path d="M3.5 10h17v8.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M5.5 10l2-5h9l2 5M9.5 14.5h5"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6" fill="currentColor"/><circle cx="4.8" cy="12" r=".6" fill="currentColor"/><circle cx="4.8" cy="17.5" r=".6" fill="currentColor"/></symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/></symbol>
+      <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h.01M11 14h.01M15 14h.01" stroke-width="2.4"/></symbol>
+    </defs>
+  </svg>
+
   <div id="scene"></div>
 
-  <!-- top bar: project, variant, mode, live sync, help -->
+  <!-- top: where you are (project, variant), the power of the bench (Run and its clock), the live sync and help -->
   <header id="topbar">
-    <a class="name" href="./" title="Home: projects and parts library"><b>dry</b>fit</a>
-    <button id="prj-btn" class="crumb" aria-haspopup="menu" aria-expanded="false" title="Project"><span id="brand-project"></span><i aria-hidden="true">▾</i></button>
-    <span class="crumb-sep" aria-hidden="true">/</span>
-    <button id="var-btn" class="crumb" aria-haspopup="menu" aria-expanded="false" title="Variants: the saved layouts of this project"><span id="var-name">Unsaved layout</span><i aria-hidden="true">▾</i></button>
-    <button id="cfg-save" class="primary small" title="Save the scene as a variant of the project (Ctrl+S)">Save</button>
-    <nav id="modes" aria-label="Mode">
-      <button data-mode="design" class="on" title="Place, move and measure the parts, the board and the volumes">Build</button>
-      <button data-mode="proto" title="Run the simulation: the parts power up, the firmware runs, click a switch or a button to use it">Simulate</button>
-    </nav>
-    <span class="grow"></span>
-    <button id="live-pill" hidden><i></i><span>Live</span></button>
-    <button id="help-btn" class="icon-btn" title="Help (?)" aria-label="Help">?</button>
+    <div class="hud hud-left">
+      <a class="name" href="./" title="Home: projects and parts library"><b>dry</b>fit</a>
+      <button id="prj-btn" class="crumb" aria-haspopup="menu" aria-expanded="false" title="Project: open, new, save a copy"><span id="brand-project"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
+      <span class="crumb-sep" aria-hidden="true">/</span>
+      <button id="var-btn" class="crumb" aria-haspopup="menu" aria-expanded="false" title="Variants: the saved layouts of this project"><span id="var-name">Unsaved layout</span><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
+      <button id="cfg-save" class="primary" title="Save the scene as a variant of the project (Ctrl+S)"><svg class="ico"><use href="#i-save"/></svg><span>Save</span></button>
+    </div>
+    <div id="transport" class="hud" aria-label="Simulation">
+      <button id="run-btn" class="run" title="Power the bench: the clock and the firmware run, a click on a switch or a button uses it">
+        <svg class="ico"><use href="#i-play"/></svg><span>Run</span>
+      </button>
+      <div class="lcd" title="The time of the simulation">
+        <span class="lcd-digits"><span class="ghost" aria-hidden="true">88:88:88</span><span id="clk-time">08:00:00</span></span>
+        <span id="clk-date"></span>
+      </div>
+      <div class="run-only speed-group">
+        <button id="sim-pause" class="cap-icon" title="Pause (Space)" aria-label="Pause"><svg class="ico"><use href="#i-pause"/></svg></button>
+        <div id="speeds" class="speeds" role="group" aria-label="Speed"></div>
+      </div>
+    </div>
+    <div class="hud hud-right">
+      <button id="live-pill" hidden><i></i><span>Live</span></button>
+      <button id="help-btn" class="cap-icon" title="Help (?)" aria-label="Help"><svg class="ico"><use href="#i-help"/></svg></button>
+    </div>
   </header>
 
   <div id="prj-menu" class="panel menu" role="menu" hidden>
-    <p class="menu-path mono" id="prj-path"></p>
+    <p class="menu-path" id="prj-path"></p>
     <button role="menuitem" data-prj="home">Home</button>
     <button role="menuitem" data-prj="new">New project…</button>
     <button role="menuitem" data-prj="open">Open a project…</button>
@@ -50,7 +98,7 @@
     <p class="menu-title">Variants of the project</p>
     <ul id="cfg-project" class="cfg-list"></ul>
     <details id="cfg-local-box" class="sub-box">
-      <summary id="cfg-local-title">Kept in this browser</summary>
+      <summary><svg class="ico chev"><use href="#i-chev-down"/></svg><span id="cfg-local-title">Kept in this browser</span></summary>
       <ul id="cfg-local" class="cfg-list"></ul>
     </details>
     <div class="cfg-files">
@@ -67,45 +115,57 @@
     <p class="muted">Every browser open on this server shares the scene: parts, board, volumes, and Claude's messages and marks.</p>
   </div>
 
-  <!-- left: the project and the library (Build), the simulation (Simulate) -->
+  <!-- left: the project (Build), the live readouts of the parts (Run) -->
   <aside id="left" class="dock">
     <div id="build-side">
-      <div class="tabs" role="tablist">
-        <button role="tab" data-tab="project" class="on" aria-selected="true">Project</button>
-        <button role="tab" data-tab="library" aria-selected="false">Library</button>
-      </div>
-      <div id="tab-project" class="tab-body">
-        <details open>
-          <summary>Parts <span id="parts-count" class="count"></span></summary>
+      <div class="dock-scroll">
+        <details class="sec" data-sec="parts" open>
+          <summary><span class="sec-ico parts"><svg class="ico"><use href="#i-chip"/></svg></span><span class="sec-title">Parts</span><span id="parts-count" class="count"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
           <ul id="part-list" class="tree"></ul>
         </details>
-        <details open>
-          <summary>Wiring <span id="cable-count" class="count"></span></summary>
-          <p class="muted small">Each cable: its real length, the Dupont cable to buy, the room in front of each plug (14 mm plug + 6 mm to bend the wire) and what it runs into.</p>
+        <details class="sec" data-sec="wiring" open>
+          <summary><span class="sec-ico wiring"><svg class="ico"><use href="#i-cable"/></svg></span><span class="sec-title">Wiring</span><span id="cable-count" class="count"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
+          <p class="sec-note">Each cable: its length, what to buy, and the room for its plugs (14 mm plug + 6 mm to bend the wire).</p>
           <ul id="cable-list" class="cable-list"></ul>
-          <button id="cable-show" class="wide">Show the problems in the scene</button>
+          <button id="cable-show" class="wide"><svg class="ico"><use href="#i-eye"/></svg><span>Show the problems in the scene</span></button>
         </details>
-        <details open>
-          <summary>Volumes <span id="shape-count" class="count"></span></summary>
-          <div class="row presets"><button id="btn-box">+ Box</button><button id="btn-cyl">+ Cylinder</button><button id="btn-around" title="A box around every part, 3 mm away">Box around all</button></div>
+        <details class="sec" data-sec="volumes" open>
+          <summary><span class="sec-ico volumes"><svg class="ico"><use href="#i-shapes"/></svg></span><span class="sec-title">Volumes</span><span id="shape-count" class="count"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
+          <div class="add-row">
+            <button id="btn-box" title="A box, to shape an enclosure or a part you do not have"><svg class="ico"><use href="#i-cube"/></svg><span>Box</span></button>
+            <button id="btn-cyl" title="A cylinder"><svg class="ico"><use href="#i-cyl"/></svg><span>Cylinder</span></button>
+            <button id="btn-around" title="A box around every part, 3 mm away"><svg class="ico"><use href="#i-around"/></svg><span>Around all</span></button>
+          </div>
           <ul id="shape-list" class="tree shape-list"></ul>
         </details>
       </div>
-      <div id="tab-library" class="tab-body" hidden>
-        <input id="lib-search" class="text" type="search" placeholder="Search: name, pin, tag" spellcheck="false" aria-label="Search the library">
-        <p class="muted lib-hint">Drag a part onto the mat, or click it for its sheet. Drawn at 1 cm = 20 px.</p>
-        <div id="lib-grid"></div>
+      <div class="dock-foot">
+        <button id="lib-btn" class="bin-btn" aria-expanded="false" title="The parts library: drag a part onto the mat (A)">
+          <svg class="ico"><use href="#i-bin"/></svg><span>Add a part</span><kbd>A</kbd>
+        </button>
       </div>
     </div>
     <div id="sim-side">
-      <section id="timebar">
-        <div class="clock"><span id="clk-time" class="mono">08:00:00</span><span id="clk-date"></span></div>
-        <div id="speeds" class="speeds"></div>
-      </section>
-      <p class="nosim-note muted">No simulation in this project: none of its parts has a behaviour, and it has no firmware stub.</p>
-      <div id="sim-panel"></div>
+      <div class="dock-head">
+        <span class="sec-ico power"><svg class="ico"><use href="#i-gauge"/></svg></span>
+        <div><b>Live readouts</b><small>The bench is powered: click a switch or a button in the scene to use it.</small></div>
+      </div>
+      <div class="dock-scroll">
+        <div id="sim-panel"></div>
+      </div>
     </div>
   </aside>
+
+  <!-- the parts library, a drawer beside the left panel: drag a part onto the mat -->
+  <section id="library" class="panel drawer" aria-label="Parts library" hidden>
+    <header>
+      <span class="sec-ico bin"><svg class="ico"><use href="#i-bin"/></svg></span>
+      <div><h2>Parts library</h2><p>Drag a part onto the mat. Click it for its sheet.</p></div>
+      <button class="cap-icon" id="lib-close" title="Close (Esc)" aria-label="Close the library"><svg class="ico"><use href="#i-close"/></svg></button>
+    </header>
+    <label class="search"><svg class="ico"><use href="#i-search"/></svg><input id="lib-search" type="search" placeholder="Name, pin, tag" spellcheck="false" aria-label="Search the library"></label>
+    <div class="drawer-mat"><div id="lib-grid"></div></div>
+  </section>
 
   <!-- right: what is selected, else an overview of the build; the log -->
   <aside id="info" class="dock">
@@ -113,9 +173,9 @@
       <div id="info-body"></div>
       <div id="board-card" hidden>
         <h3>Perfboard</h3>
-        <div class="row"><span>Width</span><span id="v-cols" class="muted mono"></span></div>
+        <div class="row"><span>Width</span><span id="v-cols" class="muted num-t"></span></div>
         <input type="range" id="rng-cols" min="10" max="30" aria-label="Width in holes">
-        <div class="row"><span>Depth</span><span id="v-rows" class="muted mono"></span></div>
+        <div class="row"><span>Depth</span><span id="v-rows" class="muted num-t"></span></div>
         <input type="range" id="rng-rows" min="6" max="20" aria-label="Depth in holes">
         <h3>Mounting</h3>
         <div id="item-opts"></div>
@@ -127,17 +187,17 @@
         <p class="sub" id="ov-sub"></p>
         <h3>Sizes</h3>
         <div class="grid2">
-          <div class="full board-only"><label>Board and connectors (W × D × H)</label><b id="v-box" class="mono">—</b></div>
+          <div class="full board-only"><label>Board and connectors (W × D × H)</label><b id="v-box" class="num-t">—</b></div>
           <div class="full board-only"><label id="v-tallest" class="tallest"></label></div>
-          <div class="board-only"><label>Wiring under the board</label><b id="v-under" class="mono">—</b></div>
-          <div><label>The whole build, seen from above</label><b id="v-total" class="mono">—</b></div>
+          <div class="board-only"><label>Wiring under the board</label><b id="v-under" class="num-t">—</b></div>
+          <div><label>The whole build, seen from above</label><b id="v-total" class="num-t">—</b></div>
         </div>
         <ul id="warnings" class="warnings"></ul>
         <p class="muted small hint">Click a part, a wire or a volume to see it here. <button class="link" data-act="help">Help</button></p>
       </div>
     </div>
     <section id="log" class="collapsed">
-      <button id="log-head" aria-expanded="false"><span>Log</span><span id="log-last" class="muted"></span><i aria-hidden="true">▴</i></button>
+      <button id="log-head" aria-expanded="false"><svg class="ico"><use href="#i-list"/></svg><span>Log</span><span id="log-last" class="muted"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
       <ol id="log-list"></ol>
     </section>
   </aside>
@@ -158,49 +218,50 @@
   <template id="ico-world"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/></svg></template>
   <template id="ico-local"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></template>
 
+  <!-- bottom: the view (camera, what is shown); a lit LED = shown -->
   <nav id="toolbar" aria-label="View">
-    <button id="cfg-undo" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
-    <button id="cfg-redo" data-act="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+    <button id="cfg-undo" data-act="undo" class="cap-icon" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ico"><use href="#i-undo"/></svg></button>
+    <button id="cfg-redo" data-act="redo" class="cap-icon" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
     <span class="sep"></span>
-    <button data-act="view3d" title="Back to the 3D view">3D</button>
-    <button data-act="top" title="Seen from above">Top</button>
+    <button data-act="view3d" title="Back to the 3D view"><svg class="ico"><use href="#i-cube"/></svg><span>3D</span></button>
+    <button data-act="top" title="Seen from above"><svg class="ico"><use href="#i-top"/></svg><span>Top</span></button>
     <span class="sep board-only"></span>
-    <button data-act="xray" title="The wiring under the board, drawn over everything">X-ray</button>
-    <button data-act="flip" title="Turn the board over to see the solder side">Flip</button>
+    <button data-act="xray" class="led" title="The wiring under the board, drawn over everything"><svg class="ico"><use href="#i-xray"/></svg><span>X-ray</span></button>
+    <button data-act="flip" class="led" title="Turn the board over to see the solder side"><svg class="ico"><use href="#i-flip"/></svg><span>Flip</span></button>
     <span class="sep"></span>
-    <button data-act="labels" class="on" title="Part names in the scene">Labels</button>
-    <button data-act="wires" class="on" title="Show the cables">Cables</button>
-    <button data-act="refs" class="on" title="Reference objects (a mug…), for scale">References</button>
+    <button data-act="labels" class="led on" title="Part names in the scene"><svg class="ico"><use href="#i-tag"/></svg><span>Labels</span></button>
+    <button data-act="wires" class="led on" title="Show the cables"><svg class="ico"><use href="#i-cable"/></svg><span>Cables</span></button>
+    <button data-act="refs" class="led on" title="Reference objects (a mug…), for scale"><svg class="ico"><use href="#i-mug"/></svg><span>Mug</span></button>
     <span class="sep"></span>
-    <button data-act="reset" title="Every part back to its home position">Reset layout</button>
+    <button data-act="reset" title="Every part back to its home position"><svg class="ico"><use href="#i-reset"/></svg><span>Reset</span></button>
   </nav>
 
   <dialog id="help" class="panel help">
-    <header><h2>Using the workbench</h2><button class="icon" data-close title="Close (Esc)" aria-label="Close">×</button></header>
+    <header><h2>Using the workbench</h2><button class="cap-icon" data-close title="Close (Esc)" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button></header>
     <div class="help-cols">
       <section>
         <h3>Everywhere</h3>
         <ul class="howto">
           <li><b>Click</b> a part, a wire or a volume: its properties, on the right</li>
           <li><b>Drag</b> a part: move it (its wires follow)</li>
-          <li><b>Drag empty space</b>: orbit · <b>wheel</b>: zoom · <b>right drag</b>: pan</li>
-          <li><b>Ctrl+Z</b> / <b>Ctrl+Y</b>: undo / redo · <b>Ctrl+S</b>: save the variant</li>
-          <li><b>Esc</b>: let go of the selection · <b>?</b>: this help</li>
+          <li><b>Drag empty space</b>: orbit, <b>wheel</b>: zoom, <b>right drag</b>: pan</li>
+          <li><b>Ctrl+Z</b> / <b>Ctrl+Y</b>: undo / redo, <b>Ctrl+S</b>: save the variant</li>
+          <li><b>Esc</b>: let go of the selection, <b>?</b>: this help</li>
         </ul>
-        <h3>Build</h3>
+        <h3>Building (the bench is off)</h3>
         <ul class="howto">
           <li>A selected part gets a 3D handle: <b>T</b> move, <b>R</b> rotate, <b>S</b> stretch (volumes), <b>L</b> its own axes</li>
           <li>Drag the blocks of the perfboard from hole to hole</li>
-          <li><b>Library</b> tab: drag a part onto the mat to add it to the project</li>
+          <li><b>Add a part</b> (<b>A</b>): drag one from the library onto the mat</li>
           <li><b>Delete</b>: remove the selected volume</li>
         </ul>
       </section>
       <section>
-        <h3>Simulate</h3>
+        <h3>Running (the bench is powered)</h3>
         <ul class="howto">
-          <li>The parts power up and the firmware runs, at the speed of the clock</li>
-          <li><b>Click</b> a switch or a button to use it · <b>R</b>: turn the selected part · <b>Space</b>: pause</li>
-          <li>The panel on the left shows what each part does, and its controls</li>
+          <li><b>Run</b>, at the top: the clock starts, the parts power up and the firmware runs</li>
+          <li><b>Click</b> a switch or a button to use it, <b>Space</b>: pause, <b>Stop</b>: back to building</li>
+          <li>The left panel shows what each part does, and its controls</li>
         </ul>
         <h3>The wires</h3>
         <ul class="legend">

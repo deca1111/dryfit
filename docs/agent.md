@@ -67,7 +67,7 @@ its own repo, not in dryfit.
 | Look | `ink.view('iso'│'front'│'top'│…, {ids})`, `ink.section('x', mm)`, `ink.clean(true)` for screenshots |
 | Talk | `ink.say('text')`, `ink.markBox(min, max, text)`, `ink.clearMarks()` |
 | Layouts | `ink.save('Name')`, `ink.config()`, `ink.load(variant)`, `ink.undo()` |
-| Simulation | `ink.mode('simulate')`, `ink.sim()`, `ink.sim('switch', {on: false})`, `ink.sim({step: 3600})` |
+| Simulation | `ink.mode('run')` / `ink.mode('build')`, `ink.sim()`, `ink.sim('switch', {on: false})`, `ink.sim({step: 3600})` |
 | Scripts | `await ink.run('enclosures/box.js', {W: 80})` |
 
 Volumes whose name starts with "Hole", "Window", "Vent" or "Opening" are

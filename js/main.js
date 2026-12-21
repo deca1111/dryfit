@@ -169,7 +169,7 @@ let showRefs = true; // reference objects (a mug…), for scale
 // undo / redo: snapshots of the whole configuration (see "Configurations" below)
 const hist = { list: [], idx: -1, timer: 0, restoring: false };
 const liveBus = { publish() {}, publishConfig() {} }; // filled in by live.js when dryfit.py is running
-let mode = 'design'; // 'design' = Build, 'proto' = Simulate
+let mode = 'design'; // 'design' = building (the bench is off), 'proto' = running (Run)
 // display preferences (mode, cables, mug, labels, open panels, camera…) survive a reload
 const PREFS_KEY = skey('prefs-v1');
 let prefsReady = false;
@@ -842,16 +842,25 @@ function log(msg, kind = '') {
 // =====================================================================
 // UI panels
 // =====================================================================
-const SPEEDS = [[0, '⏸'], [1, '×1'], [60, '1 min/s'], [3600, '1 h/s'], [86400, '1 day/s']];
-$('speeds').innerHTML = SPEEDS.map(([s, l]) => `<button data-speed="${s}">${l}</button>`).join('');
+// the speed of the clock while running (simulated seconds per second); 0 = paused
+const SPEEDS = [[1, '×1', 'Real time'], [60, '1 min/s', 'One minute per second'], [3600, '1 h/s', 'One hour per second'], [86400, '1 day/s', 'One day per second']];
+$('speeds').innerHTML = SPEEDS.map(([s, l, t]) => `<button data-speed="${s}" title="${t}">${l}</button>`).join('');
+let lastSpeed = 60; // the speed a pause comes back to
 function setSpeed(s) {
   speed = s;
   sim.speed = s;
-  document.querySelectorAll('#speeds button').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === s));
+  if (s) lastSpeed = s;
+  document.querySelectorAll('#speeds button').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === (s || lastSpeed)));
+  const paused = s === 0;
+  $('sim-pause').classList.toggle('on', paused);
+  $('sim-pause').title = paused ? 'Resume (Space)' : 'Pause (Space)';
+  $('sim-pause').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  document.body.classList.toggle('paused', paused && mode !== 'design');
   savePrefs();
 }
 $('speeds').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setSpeed(Number(b.dataset.speed)); });
-setSpeed(0); // Build mode: the simulation waits for Simulate
+$('sim-pause').addEventListener('click', () => setSpeed(speed === 0 ? lastSpeed : 0));
+setSpeed(0); // building: the clock waits for Run
 
 // ---------- properties panel (right): the selection, else the overview ----------
 // what the panel shows: a part, a volume, a wire, a perfboard wire, or nothing (overview)
@@ -863,6 +872,7 @@ function showProperties(what) {
   renderPartList();
 }
 function select(id) {
+  if (id) $('toast').classList.add('hide');
   if (selected && comps[selected]?.labelEl) comps[selected].labelEl.classList.remove('sel');
   selected = id;
   if (id && comps[id]?.labelEl) comps[id].labelEl.classList.add('sel');
@@ -889,7 +899,7 @@ function select(id) {
     <h2>${inf.title}</h2><p class="sub">${inf.sub}</p>
     ${optsHtml ? `<div class="part-opts">${optsHtml}<p class="muted small">Saved with the variant; the project's choice is the default.</p></div>` : ''}
     <dl>${(inf.rows || []).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-    ${inf.tip ? `<p class="tip">💡 ${inf.tip}</p>` : ''}
+    ${inf.tip ? `<p class="tip">${inf.tip}</p>` : ''}
     <div class="actions">${actions.join('')}</div>`;
 }
 // what the project says about a part or a board item (dryfit.json "info")
@@ -1069,8 +1079,9 @@ addEventListener('keydown', (e) => {
     if (k === 'l') toggleSpace();
     if ((e.key === 'Delete' || e.key === 'Backspace') && comps[selected]?.shape) removeShape(selected);
   } else if (k === 'r') rotateSelected();
-  if (e.key === ' ' && mode !== 'design' && SIM && !e.target.closest('button')) { e.preventDefault(); setSpeed(speed === 0 ? 60 : 0); }
-  if (e.key === 'Escape') select(null);
+  if (k === 'a' && mode === 'design') setLibraryOpen(!libOpen);
+  if (e.key === ' ' && mode !== 'design' && SIM && !e.target.closest('button')) { e.preventDefault(); setSpeed(speed === 0 ? lastSpeed : 0); }
+  if (e.key === 'Escape') { if (libOpen && !selected) setLibraryOpen(false); else select(null); }
 });
 
 // Keep the workbench centred in the free space between the side panels (and
@@ -1078,7 +1089,8 @@ addEventListener('keydown', (e) => {
 function frameView() {
   camera.aspect = innerWidth / innerHeight;
   const vis = (el) => el && getComputedStyle(el).display !== 'none';
-  const left = vis($('left')) ? $('left').getBoundingClientRect().right : 0;
+  // the library drawer, while open, takes its share of the left side
+  const left = Math.max(...['left', 'library'].map((id) => (vis($(id)) ? $(id).getBoundingClientRect().right : 0)));
   const right = vis($('info')) ? $('info').getBoundingClientRect().left : innerWidth;
   const top = vis($('topbar')) ? $('topbar').getBoundingClientRect().bottom : 0;
   const dx = (left + right) / 2 - innerWidth / 2;
@@ -1097,7 +1109,7 @@ frameView();
 function updateUi() {
   const d = new Date(sim.t * 1000);
   $('clk-time').textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
-  $('clk-date').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('clk-date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   panel?.update();
 }
 
@@ -1121,12 +1133,18 @@ function setMode(m) {
   if (m === mode) return;
   mode = m;
   document.body.classList.toggle('design', m === 'design');
-  document.querySelectorAll('#modes button').forEach((b) => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-pressed', String(b.dataset.mode === m)); });
+  const run = $('run-btn'), running = m !== 'design';
+  run.innerHTML = `<svg class="ico"><use href="#i-${running ? 'stop' : 'play'}"/></svg><span>${running ? 'Stop' : 'Run'}</span>`;
+  run.title = running ? 'Stop: the clock stops, back to building'
+    : 'Power the bench: the clock and the firmware run, a click on a switch or a button uses it';
+  run.setAttribute('aria-pressed', String(running));
   if (m === 'design') {
-    speedBeforeDesign = speed || 60;
+    speedBeforeDesign = speed || lastSpeed;
     setSpeed(0);
-    log('Build: the simulation is paused. Click a part for its 3D handle, drag the blocks of the board, add volumes.', '');
+    log('Stopped: back to building. Click a part for its 3D handle, drag the blocks of the board, add volumes.', '');
+    window.ink?.refreshCables?.();
   } else {
+    setLibraryOpen(false);
     setSpeed(speedBeforeDesign);
     setShowWires(true);
   }
@@ -1136,7 +1154,7 @@ function setMode(m) {
   frameView();
   savePrefs();
 }
-$('modes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
+$('run-btn').addEventListener('click', () => setMode(mode === 'design' ? 'proto' : 'design'));
 
 // the Dupont housings plugged on the board, by board item
 function boardEndHousings() {
@@ -1411,8 +1429,8 @@ function renderShapeList() {
   $('shape-list').innerHTML = list.length
     ? list.map((c) => `<li data-id="${c.id}" class="${c.id === selected ? 'sel' : ''}" tabindex="0">
         <i style="background:#${c.shape.color.toString(16).padStart(6, '0')}"></i>
-        <span>${esc(c.shape.name)}</span><span class="muted mono">${dimsText(c.shape)}</span>
-        <button data-del="${c.id}" title="Delete" aria-label="Delete ${esc(c.shape.name)}">×</button></li>`).join('')
+        <span class="nm" title="${esc(c.shape.name)}">${esc(c.shape.name)}</span><span class="dims">${dimsText(c.shape)}</span>
+        <button class="del" data-del="${c.id}" title="Delete (Delete)" aria-label="Delete ${esc(c.shape.name)}"><svg class="ico"><use href="#i-close"/></svg></button></li>`).join('')
     : '<li class="empty">No volume yet: add a box to try the shape of the enclosure.</li>';
 }
 $('shape-list').addEventListener('click', (e) => {
@@ -1819,30 +1837,25 @@ const others = (session?.recent || []).filter((p) => p.path !== PROJECT_DIR).sli
 $('prj-recent-group').hidden = !others.length;
 $('prj-recent').innerHTML = others.map((p) => `<button role="menuitem" data-path="${esc(p.path)}" title="${esc(p.path)}">${esc(p.name)}</button>`).join('');
 
-// ---- the left panel's tabs: the project (parts, wiring, volumes), the library ----
+// ---- the parts library: a drawer beside the left panel (Add a part, or A), while building ----
 let libView = null;
-let leftTab = 'project';
-function setLeftTab(tab) {
-  if (!['project', 'library'].includes(tab)) return;
-  leftTab = tab;
-  for (const b of document.querySelectorAll('#left .tabs [data-tab]')) {
-    b.classList.toggle('on', b.dataset.tab === tab);
-    b.setAttribute('aria-selected', String(b.dataset.tab === tab));
-  }
-  $('tab-project').hidden = tab !== 'project';
-  $('tab-library').hidden = tab !== 'library';
-  if (tab !== 'library') closePartSheet();
-  if (tab === 'library' && !libView) {
+let libOpen = false;
+function setLibraryOpen(open) {
+  if (open && mode !== 'design') return;
+  libOpen = open;
+  $('library').hidden = !open;
+  $('lib-btn').setAttribute('aria-expanded', String(open));
+  document.body.classList.toggle('lib-open', open);
+  if (!open) closePartSheet();
+  frameView();
+  if (open && !libView) {
     libView = libraryView($('lib-grid'), lib, { pxPerMm: 2, onOpen: (id) => openPartSheet(lib, id, sheetOptions(id)) });
     for (const b of $('lib-grid').querySelectorAll('.lib-part')) b.draggable = true;
   }
-  if (tab === 'project') window.ink?.refreshCables?.(); // the cable list fills only while it shows
   savePrefs();
 }
-document.querySelector('#left .tabs').addEventListener('click', (e) => {
-  const t = e.target.closest('[data-tab]')?.dataset.tab;
-  if (t) { setLeftTab(t); if (t === 'library') $('lib-search').focus(); }
-});
+$('lib-btn').addEventListener('click', () => { setLibraryOpen(!libOpen); if (libOpen) $('lib-search').focus(); });
+$('lib-close').addEventListener('click', () => setLibraryOpen(false));
 
 // ---- the parts tree (Project tab): every part, the board items under the board ----
 function partLabel(id) {
@@ -1870,7 +1883,7 @@ function renderPartList() {
     html.push(row(id));
     if (id === BOARD_ID) for (const it of Object.keys(BOARD_DEF.items || {})) html.push(row(it, true));
   }
-  $('part-list').innerHTML = html.join('') || '<li class="empty">No part yet: drag one from the Library tab.</li>';
+  $('part-list').innerHTML = html.join('') || '<li class="empty">No part yet: Add a part, below.</li>';
   $('parts-count').textContent = roots.length || '';
 }
 function pickFromList(e, list) {
@@ -2042,10 +2055,10 @@ updateDesignUi();
 function savePrefs() {
   if (!prefsReady) return;
   const open = {};
-  document.querySelectorAll('#left details').forEach((d) => { const k = d.querySelector('summary')?.firstChild?.textContent.trim(); if (k) open[k] = d.open; });
+  document.querySelectorAll('#left details[data-sec]').forEach((d) => { open[d.dataset.sec] = d.open; });
   localStorage.setItem(PREFS_KEY, JSON.stringify({
     mode, wires: showWires, mug: showRefs, labels, xray, log: !$('log').classList.contains('collapsed'),
-    tab: leftTab,
+    lib: libOpen,
     speed: mode === 'design' ? speedBeforeDesign : speed, open,
     camera: { pos: camera.position.toArray(), target: controls.target.toArray() },
   }));
@@ -2054,10 +2067,10 @@ function savePrefs() {
   let p = null;
   try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); } catch { /* ignore */ }
   if (p) {
-    if (p.open) document.querySelectorAll('#left details').forEach((d) => { const k = d.querySelector('summary')?.firstChild?.textContent.trim(); if (k in p.open) d.open = p.open[k]; });
+    if (p.open) document.querySelectorAll('#left details[data-sec]').forEach((d) => { if (d.dataset.sec in p.open) d.open = p.open[d.dataset.sec]; });
     if (p.mode === 'proto' && SIM) setMode('proto');
     if (p.speed !== undefined) { if (mode === 'design') speedBeforeDesign = p.speed || 60; else setSpeed(p.speed); }
-    if (p.tab) setLeftTab(p.tab);
+    if (p.lib || p.tab === 'library') setLibraryOpen(true);
     if (p.wires !== undefined) setShowWires(p.wires);
     if (p.mug !== undefined) showReference(p.mug);
     if (p.log !== undefined) setLogOpen(p.log);

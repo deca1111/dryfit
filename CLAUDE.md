@@ -48,9 +48,11 @@ simulated hardware (in the spirit of Wokwi).
   `js/project-dialog.js` (new project / save a copy, folder picker),
   `js/thumbs.js` (part thumbnails, 6 px/mm, saved as `parts/<id>/thumb.png`).
 - `js/main.js` (~2100 lines): scene, cutting mat, camera, gizmo, undo, modes
-  (Build = `'design'`, the default / Simulate = `'proto'`), parts placement,
-  wires, perfboard layout, display prefs, top bar (project and variants
-  menus), left tabs (Project tree: parts, wiring, volumes / Library),
+  (building = `'design'`, the default / running = `'proto'`, the Run / Stop
+  button with its LCD clock in the top bar), parts placement, wires,
+  perfboard layout, display prefs, top bar (project and variants menus), left
+  panel (Parts, Wiring, Volumes sections; the live readouts while running),
+  the library drawer (Add a part, `A`),
   Properties panel (selection, else the overview; board settings when the
   board is selected), help overlay, folding log. Opens
   `workspace.html?project=<folder>` (default: the folder dryfit.py was
@@ -139,6 +141,10 @@ simulated hardware (in the spirit of Wokwi).
 - Running a design script replaces the shared live scene: save first if the
   current scene matters.
 - Model parts from the real module (photos with a ruler), not from memory.
+- UI look (`style.css`): glass panels floating over the desk, keycap buttons
+  (`.on` = latched down, `.led` = with an LED), icons from the SVG sprite at
+  the top of `workspace.html` (`<svg class="ico"><use href="#i-…"/></svg>`),
+  Rubik, an LCD (DSEG7) for the clock. No text triangles for chevrons.
 
 ## Next steps
 

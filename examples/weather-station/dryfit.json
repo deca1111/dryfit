@@ -342,7 +342,7 @@
           ["Mounting", "In a standard black holder whose red and black wires are soldered to the TP4056."],
           ["Safety", "Never solder straight onto the cell."]
         ],
-        "tip": "The average current and the estimated battery life are in the simulation panel. Try “Refresh the screen only when it changes”."
+        "tip": "The average current and the estimated battery life are in the live readouts, on the left while it runs. Try “Refresh the screen only when it changes”."
       }
     },
     "switch": {
@@ -360,7 +360,7 @@
           ["Role", "Cuts the wire between OUT+ of the TP4056 and the board. USB-C charging goes on even when off."],
           ["Cable", "Two wires soldered on its tabs."]
         ],
-        "tip": "Click it to flip it."
+        "tip": "Press Run, then click it to flip it."
       }
     },
     "button": {
@@ -378,7 +378,7 @@
           ["Role", "Wakes the station on demand. On GPIO5: only GPIO0 to 5 can wake the C3 from deep sleep."],
           ["Cable", "Two soldered wires, to the BTN and GND pads of the board."]
         ],
-        "tip": "Click it to press it."
+        "tip": "Press Run, then click it to press it."
       }
     },
     "mug": {

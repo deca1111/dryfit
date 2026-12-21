@@ -60,28 +60,33 @@ The browser opens on the **home screen**:
 Inside a project, the **workspace**:
 
 ```
-┌ dryfit │ inkstation ▾ / compact cube v3 ▾ [Save]   Build | Simulate   ● live  ? ┐
-├ Project | Library ─┬──────────────────────────┬ Properties ───────────────────┤
-│ ▾ Parts           │                          │ the selection: its sheet,     │
-│   Perfboard       │                          │ options, controls; the board  │
-│     ESP32-C3 …    │        3D scene          │ settings when it is selected  │
-│ ▾ Wiring  9 · 1 ⚠ │                          │                               │
-│ ▾ Volumes         │                          │ nothing selected: overview    │
-│                   │   ↶ ↷ 3D Top … Cables    │ (sizes, warnings)      Log ▴  │
-└───────────────────┴──────────────────────────┴───────────────────────────────┘
+ ┌ dryfit  inkstation ⌄ / compact cube ⌄ [Save] ┐  ┌ [▶ Run] 08:00:00 ┐   ┌ ● live ? ┐
+ ┌ Parts ──────── 8 ┐ ┌ Parts library ┐                         ┌ Properties ────────┐
+ │  Perfboard        │ │ (drawer, open │                         │ the selection: its │
+ │    ESP32-C3 …     │ │  with A)      │       3D scene          │ sheet, options,    │
+ ├ Wiring ────── 9 ● ┤ │ parts at      │      (the desk)         │ controls; board    │
+ ├ Volumes ──── 21  ─┤ │ 1 cm = 20 px  │                         │ settings; else the │
+ │ [Add a part]   A  │ └───────────────┘  ↶ ↷ 3D Top … Cables    │ overview     Log ⌄ │
+ └───────────────────┘                                           └────────────────────┘
 ```
 
-- **Top bar**: the project menu (home, new, open, save a copy, recent), the
+The interface floats over the desk in a few glass panels, with gaps around
+them so the desk shows. Buttons are keycaps (they sink when pressed); a
+toggle that is on stays down with its LED lit.
+
+- **Top**: the project menu (home, new, open, save a copy, recent), the
   variants menu (the project's variants, browser backups, .json files) and
-  Save, the mode, the live sync, help (also the `?` key).
-- **Build** (the default): the 3D handle on the selection, the perfboard
-  blocks, volumes; the simulation is paused. The left panel has two tabs:
-  **Project** (the parts tree with the board items under the board, the
-  wiring with what to buy and what fails, the volumes) and **Library** (drag
-  a part onto the mat).
-- **Simulate** (only when the project has a simulation): the clock and the
-  simulation panel replace the left tabs; clicking a switch or a button uses
-  it.
+  Save; in the middle the power of the bench (Run / Stop, its LCD clock,
+  pause and speed while running); the live sync and help (also the `?` key).
+- **Building** (the default, the bench is off): a click selects, with the
+  3D handle; the perfboard blocks, volumes. The left panel is the project:
+  the parts tree (board items under the board), the wiring (what to buy, what
+  fails) and the volumes. **Add a part** (or `A`) opens the parts library, a
+  drawer of cutting mat at the scale of the thumbnails: drag a part onto the
+  mat.
+- **Running** (Run, only when the project has a simulation): the clock and
+  the firmware run, a click on a switch or a button uses it, the left panel
+  shows the live readouts of the parts. Stop goes back to building.
 - **Properties** (right): the selection, else an overview of the build; the
   log folds at its bottom.
 - **Toolbar** (over the scene): undo / redo, views, X-ray and flip (with a

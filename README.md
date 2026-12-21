@@ -54,13 +54,14 @@ menu first.
 
 ## Using it
 
-- **Build** mode: drag parts on the mat, click one for its 3D handle
-  (T move, R rotate, L its own axes), its properties and options on the
-  right. The left panel lists the project's parts, its wiring (with what to
-  buy and what fails) and its volumes; the **Library** tab adds a part by
-  dragging it onto the mat.
-- **Simulate** mode (when the project has a simulation): the clock runs, the
-  firmware stub wakes the board, click a switch or a button to use it.
+- **Building** (the bench is off): drag parts on the mat, click one for its
+  3D handle (T move, R rotate, L its own axes), its properties and options on
+  the right. The left panel lists the project's parts, its wiring (with what
+  to buy and what fails) and its volumes; **Add a part** (or A) opens the
+  library: drag a part onto the mat.
+- **Run** (when the project has a simulation): the bench is powered, the
+  clock and the firmware stub run, click a switch or a button to use it; the
+  left panel shows what each part does. **Stop** goes back to building.
 - **Variants**: save layouts from the top bar and switch between them;
   Ctrl+Z undoes anything.
 - Press **?** for the controls.
