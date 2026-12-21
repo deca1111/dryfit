@@ -17,7 +17,7 @@
 //   await saveThumb(partId, dataUrl)      parts/<id>/thumb.png
 //
 // Served by a plain static server (no dryfit.py), the app still opens the
-// project given by ?project= (a folder below the site, default the inkstation)
+// project given by ?project= (a folder below the site)
 // read-only: saving falls back to the browser and to exported files.
 
 async function get(url) {
@@ -54,16 +54,16 @@ export async function openStorage(requested) {
   if (!requested && !session.current) return null;
   const { path, name } = await openProject(requested || session.current);
   const file = (rel) => `api/file?project=${encodeURIComponent(path)}&path=${encodeURIComponent(rel)}`;
-  // project folders named before step 4 were relative to the app ('projects/inkstation/')
+  // project folders named before step 4 were relative to the app; scenes with
+  // no project at all are from before projects existed: they match none
   const abs = (d) => {
-    if (!d) return session.default;
+    if (!d) return null;
     if (/^([A-Za-z]:[\\/]|\/)/.test(d)) return d.replace(/[\\/]+$/, '');
     const sep = session.root.includes('\\') ? '\\' : '/';
     return `${session.root}${sep}${d.replace(/[\\/]+$/, '').replace(/[\\/]/g, sep)}`;
   };
   return {
     server: true, path, name, session,
-    isDefault: path === session.default,
     sameProject: (d) => abs(d) === path,
     readProject: () => get(file('dryfit.json')),
     writeProject: (data) => send('api/project', { project: path, data }, 'PUT'),
@@ -79,12 +79,12 @@ export async function openStorage(requested) {
 }
 
 function staticStorage(requested) {
-  const dir = `${(requested || 'projects/inkstation').replace(/^\/+|\/+$/g, '')}/`;
+  if (!requested) return null; // no project named: the home screen
+  const dir = `${requested.replace(/^\/+|\/+$/g, '')}/`;
   const nope = () => Promise.reject(new Error('read-only: start the app with python dryfit.py'));
   return {
     server: false, path: dir, name: dir, session: null,
-    isDefault: dir === 'projects/inkstation/',
-    sameProject: (d) => (d || 'projects/inkstation/') === dir,
+    sameProject: (d) => !!d && `${d.replace(/^\/+|\/+$/g, '')}/` === dir,
     readProject: () => get(`${dir}dryfit.json`),
     writeProject: nope,
     listVariants: () => get(`${dir}variants/index.json`).catch(() => []),

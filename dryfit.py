@@ -10,7 +10,7 @@ enclosures/, firmware/).
 The app is served from this folder; a project's files are reached through the
 API, so a project can live anywhere on disk:
 
-  GET  /api/session        {root, default, current, recent, examples, home}
+  GET  /api/session        {root, current, recent, examples, home}
   POST /api/pick {title, initial}      native folder picker (tkinter) → {path}
   PUT  /api/thumb {id, png}            write parts/<id>/thumb.png (a data: URL)
   POST /api/open {path}    check a project folder, add it to the recent list
@@ -48,7 +48,6 @@ USER = os.path.join(ROOT, "user")  # recent projects, live state: git-ignored
 LIVE_FILE = os.path.join(USER, "live.json")
 RECENT_FILE = os.path.join(USER, "recent.json")
 BASELINE = os.path.join(ROOT, "tests", "baseline", "baseline.json")
-DEFAULT_PROJECT = os.path.realpath(os.path.join(ROOT, "projects", "inkstation"))
 PORT = 8123
 CURRENT = None  # the folder given on the command line: opened by workspace.html without ?project=
 
@@ -284,7 +283,7 @@ class Handler(SimpleHTTPRequestHandler):
         if url.path == "/api/session":
             docs = os.path.join(os.path.expanduser("~"), "Documents")
             return self.send_json({
-                "root": os.path.realpath(ROOT), "default": DEFAULT_PROJECT,
+                "root": os.path.realpath(ROOT),
                 "current": CURRENT, "recent": recent_projects(), "examples": examples(),
                 "home": docs if os.path.isdir(docs) else os.path.expanduser("~"),
             })

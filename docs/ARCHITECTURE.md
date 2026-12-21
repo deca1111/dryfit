@@ -142,7 +142,7 @@ my-project/                anywhere on disk
 └─ exports/                STL, screenshots (later)
 ```
 
-`dryfit.json` (see `projects/inkstation/dryfit.json`, shortened here):
+`dryfit.json` (see `tests/projects/inkstation/dryfit.json`, shortened here):
 
 ```json
 {
@@ -421,6 +421,10 @@ every later step is checked against.
    step 8.
 8. **Move inkstation out.** Its project folder goes to the inkstation repo
    (`hardware/dryfit/`), its README points to dryfit, `inkstation/sim` is
-   removed there.
+   removed there. *Done:* moved, `sim/` removed (its history is in dryfit);
+   dryfit keeps a frozen copy in `tests/projects/inkstation/` for the
+   baseline, and has no default project any more (`python dryfit.py` opens the
+   home screen). The browser state of the old default project (bare
+   `dryfit-*` keys) goes to the first project named inkstation opened.
 9. **Public release.** README, `docs/agent.md`, `CONTRIBUTING.md`, an example
    project.

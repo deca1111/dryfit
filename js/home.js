@@ -32,12 +32,13 @@ if (session) {
     ? session.recent.map((p) => projectItem(p)).join('')
     : '<li class="empty">The projects you open show up here.</li>';
   $('h-examples').innerHTML = session.examples.map((p) => projectItem(p, p.description)).join('');
+  $('h-examples-title').hidden = $('h-examples').hidden = !session.examples.length;
 } else {
-  // a plain static server: the example opens read-only, nothing can be created
+  // a plain static server: nothing can be created or saved
   $('h-new').disabled = $('h-open').disabled = true;
   message('Read-only: this page is served without dryfit.py, so projects cannot be created or saved. Start it with python dryfit.py.');
   $('h-recent').innerHTML = '<li class="empty">Start dryfit with python dryfit.py to keep a list of your projects.</li>';
-  $('h-examples').innerHTML = projectItem({ path: 'projects/inkstation', name: 'inkstation' }, 'An ESP32-C3 e-paper weather station');
+  $('h-examples-title').hidden = $('h-examples').hidden = true;
 }
 
 $('h-new').addEventListener('click', async () => {

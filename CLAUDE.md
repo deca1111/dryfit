@@ -96,18 +96,25 @@ hardware (in the spirit of Wokwi).
   built from the behaviours' readouts and controls. `ink.sim()` reads and
   drives it. The info texts of a project's parts are `info` in its
   `dryfit.json`.
-- `projects/inkstation/`: the inkstation project, until it moves to its own
-  repo (step 8). `dryfit.json` (parts with home positions, perfboard items,
+- The inkstation project lives in its own repo, `../inkstation/hardware/dryfit/`
+  (`python dryfit.py ../inkstation/hardware/dryfit`; commit it there, in that
+  repo's style). `dryfit.json` (parts with home positions, perfboard items,
   nets and presets, wires), `variants/*.json` (saved scenes, format
   `{format:'dryfit-variant', version:1, name, board:{cols, rows, mm?,
   standoff?, items:{id:{at, mount|conn}}}, parts:{id:{p, r°, ...options}},
   shapes}`), `enclosures/*.js` (parametric scripts, run with
-  `ink.run(path, args)`; `compact-cube.js` is the current proposal, v3).
+  `ink.run(path, args)`; `compact-cube.js` is the current proposal, v3),
+  `firmware/stub.js`.
+- `tests/projects/inkstation/`: a frozen copy of it (2026-12-20, named
+  "inkstation snapshot") for the baseline; never edit it to follow the real
+  project.
 - `tests/projects/no-board/`: a project without perfboard or simulation, to
   check the engine holds no inkstation content
   (`http://localhost:8123/workspace.html?project=tests/projects/no-board`).
 - `tests/baseline/`: regression baseline for the migration. `capture.js`
-  loads every variant of `projects/inkstation/variants/index.json` and the
+  runs with the frozen copy open
+  (`workspace.html?project=tests/projects/inkstation`), loads every variant of
+  `tests/projects/inkstation/variants/index.json` and the
   old-format fixtures of `tests/baseline/fixtures/`, and records positions, sizes,
   collisions, fits and cables (texts reduced to their numbers);
   `check.js` compares with `baseline.json` (tolerance 0.15 mm). Run
@@ -131,7 +138,7 @@ hardware (in the spirit of Wokwi).
 ## Next steps
 
 Migration to the architecture of `docs/ARCHITECTURE.md`, following its
-"Migration plan" section (steps 0 to 9; 0 to 7 done). Decisions already taken:
+"Migration plan" section (steps 0 to 9; 0 to 8 done). Decisions already taken:
 Python standard-library server kept (behind a JS storage interface), part
 geometry in JavaScript only (imported 3D models are a later issue), project =
 `dryfit.json` (parts + netlist) + `variants/` (layouts) + `enclosures/` +

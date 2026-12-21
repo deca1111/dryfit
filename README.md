@@ -23,7 +23,7 @@ weather station) and is being turned into a general tool for other builds
 ## Run it
 
 ```
-python dryfit.py                   # the inkstation example project
+python dryfit.py                   # the home screen: new, open, recent projects, parts library
 python dryfit.py path/to/my-build  # any project folder; a new or empty one becomes a project
 ```
 
@@ -46,10 +46,13 @@ await ink.run('enclosures/compact-cube.js', { D: 53, H: 52 })
 
 ## Status
 
-Early. Parts live in a library (`parts/`), the inkstation build is a project
-(`projects/inkstation/`: parts, wires, variants, enclosure scripts, and a
-firmware stub that plays its wake cycle against the parts' simulated
-behaviours).
+Early. Parts live in a library (`parts/`). The inkstation build is a dryfit
+project in its own repo
+([`inkstation/hardware/dryfit`](https://github.com/deca1111/inkstation/tree/main/hardware/dryfit):
+parts, wires, variants, enclosure scripts, and a firmware stub that plays its
+wake cycle against the parts' simulated behaviours); a frozen copy of it in
+`tests/projects/inkstation/` feeds the regression tests. An example project
+comes with the first public release.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for where it
 is going.
 

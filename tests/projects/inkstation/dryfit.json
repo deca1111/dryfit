@@ -1,8 +1,8 @@
 {
   "format": "dryfit-project",
   "version": 1,
-  "name": "inkstation",
-  "description": "ESP32-C3 e-paper weather station: temperature, humidity and pressure on a 2.9\" e-paper screen, one 18650 cell charged over USB-C, deep sleep between updates.",
+  "name": "inkstation snapshot",
+  "description": "Frozen copy (2026-12-20) of the inkstation project, for the regression baseline (tests/baseline); the live project is in the inkstation repo, hardware/dryfit. ESP32-C3 e-paper weather station: temperature, humidity and pressure on a 2.9\" e-paper screen, one 18650 cell charged over USB-C, deep sleep between updates.",
   "parts": {
     "board": {
       "part": "prototyping/perfboard",

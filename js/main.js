@@ -29,16 +29,19 @@ const PROJECT_DIR = store.path; // its absolute folder: also its identity in the
 let project = await store.readProject();
 if (project.format !== 'dryfit-project') throw new Error(`${PROJECT_DIR}: dryfit.json is not a dryfit project`);
 document.title = `${project.name} · dryfit`;
-// browser storage is per project: dryfit-<name>@<project folder> (the default
-// project keeps the bare keys). The keys of the old inkstation simulator
-// (inkstation-sim-<name>) are read once and renamed.
+// browser storage is per project: dryfit-<name>@<project folder>. Older keys
+// are read once and renamed: inkstation-sim-<name>@<folder>, and the bare
+// dryfit-<name> / inkstation-sim-<name> of the inkstation, dryfit's default
+// project until it moved to its own repo (they go to the first project named
+// inkstation that has none of its own).
 function skey(name) {
-  const at = (k) => (store.isDefault ? k : `${k}@${PROJECT_DIR}`);
-  const key = at(`dryfit-${name}`), old = at(`inkstation-sim-${name}`);
+  const key = `dryfit-${name}@${PROJECT_DIR}`;
+  const olds = [`inkstation-sim-${name}@${PROJECT_DIR}`];
+  if (project.name === 'inkstation') olds.push(`dryfit-${name}`, `inkstation-sim-${name}`);
   try {
-    if (localStorage.getItem(key) === null && localStorage.getItem(old) !== null) {
-      localStorage.setItem(key, localStorage.getItem(old));
-      localStorage.removeItem(old);
+    if (localStorage.getItem(key) === null) {
+      const old = olds.find((k) => localStorage.getItem(k) !== null);
+      if (old) { localStorage.setItem(key, localStorage.getItem(old)); localStorage.removeItem(old); }
     }
   } catch { /* storage unavailable */ }
   return key;
@@ -2078,7 +2081,7 @@ window.ink = installAgent({
 });
 window.ink.live = installLive({
   $, bus: liveBus, ink: window.ink, getConfig, log, projectDir: PROJECT_DIR, reloadProject,
-  // scenes published before projects were named belong to the inkstation
+  // scenes published before projects were named match no project
   sameProject: (dir) => store.sameProject(dir),
   isBusy: () => !!drag || tc.dragging,
   applyRemoteConfig(cfg) { applyConfig(cfg, { fromHistory: true, keepSelection: true }); recordHistory(true); },
