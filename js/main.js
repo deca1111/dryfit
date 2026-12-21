@@ -13,13 +13,19 @@ import { INFO, WIRE_KIND } from './info.js';
 import { buildShape, dimsText, SHAPE_COLORS, SHAPE_TYPES, DESK_PROFILE } from './shapes.js';
 import { installAgent } from './agent.js';
 import { installLive } from './live.js';
-import { openStorage, openProject, createProject, saveProjectAs, writeVariantIn } from './storage.js';
+import { openStorage, getSession, openProject, createProject, saveProjectAs, writeVariantIn } from './storage.js';
+import { libraryView, openPartSheet, closePartSheet } from './library-ui.js';
+import { projectDialog, chooseFolder } from './project-dialog.js';
 
 const lib = await loadLibrary();
 const PB = lib.module('prototyping/perfboard');
 // the open project: ?project=<folder anywhere on disk>, or the one dryfit.py
 // was started on (js/storage.js reads and writes its files)
 const store = await openStorage(new URLSearchParams(location.search).get('project'));
+if (!store) { // no project to open: the home screen
+  location.replace('./');
+  await new Promise(() => {});
+}
 const PROJECT_DIR = store.path; // its absolute folder: also its identity in the live sync
 let project = await store.readProject();
 if (project.format !== 'dryfit-project') throw new Error(`${PROJECT_DIR}: dryfit.json is not a dryfit project`);
@@ -855,6 +861,7 @@ function select(id) {
   if (inf.action === 'press') actions.push('<button data-act="press">Appuyer</button>');
   if (SIM && id === 'tp') actions.push(`<button data-act="usb">${station.usb ? 'Débrancher' : 'Brancher'} l’USB-C</button>`);
   if (comps[id].dragRoot === id) actions.push('<button data-act="rotate">Pivoter de 90° (R)</button>');
+  if (project.parts[id] && id !== BOARD_ID && store.server) actions.push('<button data-act="remove-part" title="Take this part out of the project (dryfit.json), with its wires">Remove from project</button>');
   $('info-body').innerHTML = `
     <h2>${inf.title}</h2><p class="sub">${inf.sub}</p>
     <dl>${inf.rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
@@ -919,6 +926,12 @@ $('info').addEventListener('click', (e) => {
   if (act === 'press') pressButton();
   if (act === 'usb') { setUsb(!station.usb); select('tp'); }
   if (act === 'rotate') rotateSelected();
+  if (act === 'remove-part' && selected) {
+    const id = selected, n = project.wires.filter((w) => w.from[0] === id || w.to?.[0] === id).length;
+    if (!confirm(`Remove “${id}” from the project${n ? ` with its ${n} wire${n > 1 ? 's' : ''}` : ''}? It is taken out of dryfit.json.`)) return;
+    select(null);
+    window.ink.removePart(id).then(() => log(`“${id}” removed from the project.`, 'ok'), (err) => log(`Cannot remove ${id}: ${err.message}.`, 'warn'));
+  }
 });
 function rotateSelected() {
   if (!selected) return;
@@ -945,6 +958,7 @@ $('toolbar').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const a = b.dataset.act;
+  if (a === 'library') return toggleLibrary();
   if (a === 'view3d') goView(VIEW_3D);
   if (a === 'top') goView(VIEW_TOP);
   if ((a === 'xray' || a === 'flip') && !board) return;
@@ -1592,40 +1606,33 @@ function localConfigs() {
   try { return JSON.parse(localStorage.getItem(CONFIGS_KEY) || '[]'); } catch { return []; }
 }
 async function saveNamedConfig() {
-  const name = $('cfg-name').value.trim() || `Config du ${new Date().toLocaleDateString('fr-CA')}`;
+  const name = $('cfg-name').value.trim() || `Layout ${new Date().toLocaleDateString('fr-CA')}`;
   $('cfg-name').value = name;
-  if (dir.handle) {
-    try {
-      if (!(await dirPermission(true))) throw new Error('accès au dossier refusé');
-      const file = await writeToDir(getConfig(name));
-      log(`Config « ${name} » enregistrée dans ${dir.handle.name}/${file}.`, 'ok');
-      renderFolderList();
-      return;
-    } catch (err) {
-      log(`Écriture dans le dossier impossible (${err.message}) : la config est gardée dans le navigateur.`, 'warn');
-    }
-  }
-  if (serverSave) {
+  if (store.server) {
     try {
       const file = await store.writeVariant(getConfig(name));
-      log(`Config « ${name} » enregistrée dans ${inProject(`variants/${file}`)}.`, 'ok');
+      currentVariant = name;
+      log(`Variant “${name}” saved: ${inProject(`variants/${file}`)}.`, 'ok');
       refreshProjectConfigs();
       return;
     } catch (err) {
-      log(`Le serveur n’a pas pu l’écrire (${err.message}) : la config est gardée dans le navigateur.`, 'warn');
+      log(`The server could not write it (${err.message}): the variant is kept in this browser.`, 'warn');
     }
   }
   const list = localConfigs().filter((c) => c.name !== name);
   list.unshift(getConfig(name));
   localStorage.setItem(CONFIGS_KEY, JSON.stringify(list));
+  currentVariant = name;
   renderConfigLists();
-  log(`Config « ${name} » enregistrée dans ce navigateur. Pense à « Exporter » pour en garder un fichier.`, 'ok');
+  log(`Variant “${name}” kept in this browser. “Download .json” keeps a file of it.`, 'ok');
 }
 $('cfg-save').addEventListener('click', saveNamedConfig);
 function loadConfig(cfg, from) {
   try {
     applyConfig(cfg);
-    log(`Config « ${cfg.name || 'sans nom'} » chargée (${from}). Ctrl+Z pour revenir en arrière.`, 'ok');
+    currentVariant = cfg.name || null;
+    renderConfigLists();
+    log(`Variant “${cfg.name || 'unnamed'}” loaded (${from}). Ctrl+Z goes back.`, 'ok');
   } catch (err) {
     log(`Impossible de charger cette config : ${err.message}.`, 'warn');
   }
@@ -1640,138 +1647,36 @@ $('cfg-export').addEventListener('click', () => {
   a.download = `${project.name}-${slug}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  log(`Fichier ${a.download} téléchargé. Range-le dans ${inProject('variants')} pour le retrouver dans la liste du projet.`, 'ok');
+  log(`${a.download} downloaded.`, 'ok');
 });
 $('cfg-import').addEventListener('click', () => $('cfg-file').click());
 $('cfg-file').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   e.target.value = '';
   if (!f) return;
-  try { loadConfig(JSON.parse(await f.text()), f.name); } catch { log(`${f.name} n’est pas un fichier JSON valide.`, 'warn'); }
+  try { loadConfig(JSON.parse(await f.text()), f.name); } catch { log(`${f.name} is not a valid JSON file.`, 'warn'); }
 });
 
-// ---- a folder on disk (File System Access API: Chrome / Edge, on localhost) ----
-// The folder handle is kept in IndexedDB so the choice survives a reload; the browser
-// asks again for write permission on the first save after a reload.
 function slugify(t) {
   return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'config';
 }
-const dir = { handle: null, granted: false, files: [] };
-let serverSave = false; // dryfit.py can write into the project's variants/
-function idb(mode, fn) {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open('inkstation-sim', 1);
-    open.onupgradeneeded = () => open.result.createObjectStore('kv');
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const tx = open.result.transaction('kv', mode);
-      const req = fn(tx.objectStore('kv'));
-      tx.oncomplete = () => resolve(req.result);
-      tx.onerror = () => reject(tx.error);
-    };
-  });
-}
-async function dirPermission(ask) {
-  if (!dir.handle) return false;
-  const opts = { mode: 'readwrite' };
-  let state = dir.handle.queryPermission ? await dir.handle.queryPermission(opts) : 'granted';
-  if (state === 'prompt' && ask) state = await dir.handle.requestPermission(opts);
-  dir.granted = state === 'granted';
-  return dir.granted;
-}
-async function readJson(name) {
-  const fh = await dir.handle.getFileHandle(name);
-  return JSON.parse(await (await fh.getFile()).text());
-}
-async function writeJson(name, data) {
-  const fh = await dir.handle.getFileHandle(name, { create: true });
-  const w = await fh.createWritable();
-  await w.write(JSON.stringify(data, null, 2) + '\n');
-  await w.close();
-}
-async function writeToDir(cfg) {
-  const file = `${slugify(cfg.name)}.json`;
-  await writeJson(file, cfg);
-  // keep index.json in step, so the file also shows up in "Fichiers du projet"
-  let index = [];
-  try { index = await readJson('index.json'); } catch { /* new folder */ }
-  index = index.filter((e) => e.file !== file);
-  index.push({ file, name: cfg.name });
-  await writeJson('index.json', index);
-  return file;
-}
-async function linkDir(handle) {
-  dir.handle = handle;
-  try { await idb('readwrite', (st) => st.put(handle, 'dir')); } catch { /* not persisted, fine for this visit */ }
-  await dirPermission(false);
-  updateDirUi();
-  renderFolderList();
-}
-function updateDirUi() {
-  const h = dir.handle;
-  $('cfg-dest-text').innerHTML = h
-    ? `Enregistre dans le dossier <b>${esc(h.name)}</b>${dir.granted ? '' : ' (accès à redonner au prochain enregistrement)'}.`
-    : serverSave ? `Enregistre dans <b>${esc(inProject('variants'))}</b>.` : 'Enregistre dans ce navigateur.';
-  $('cfg-dir').textContent = h ? 'Changer…' : 'Choisir un dossier…';
-  $('cfg-dir-group').hidden = !h;
-  $('cfg-project-group').hidden = !!h;
-  if (h) $('cfg-dir-title').textContent = `Dans le dossier « ${h.name} »`;
-}
-async function renderFolderList() {
-  if (!dir.handle) return;
-  if (!dir.granted) {
-    $('cfg-folder').innerHTML = '<li data-regrant="1" title="Le navigateur redemande l’accès après un rechargement">Cliquer pour rouvrir le dossier</li>';
-    return;
-  }
-  const names = {};
-  try { for (const e of await readJson('index.json')) names[e.file] = e.name; } catch { /* no index */ }
-  const files = [];
-  for await (const [name, h] of dir.handle.entries()) {
-    if (h.kind === 'file' && name.endsWith('.json') && name !== 'index.json') files.push(name);
-  }
-  files.sort();
-  dir.files = files;
-  $('cfg-folder').innerHTML = files.length
-    ? files.map((f, i) => `<li data-folder="${i}" title="Charger ${esc(f)}"><span>${esc(names[f] || f.replace(/\.json$/, ''))}</span><small>${esc(f)}</small></li>`).join('')
-    : '<li class="empty">Dossier vide pour l’instant.</li>';
-}
-$('cfg-dir').addEventListener('click', async () => {
-  if (!('showDirectoryPicker' in window)) {
-    log('Ce navigateur ne sait pas écrire dans un dossier : utilise Chrome ou Edge, ou « Exporter ».', 'warn');
-    return;
-  }
-  try {
-    const h = await showDirectoryPicker({ id: 'inkstation-configs', mode: 'readwrite', startIn: dir.handle || 'documents' });
-    await linkDir(h);
-    log(`« Enregistrer » écrit maintenant dans le dossier ${h.name}. Choisis ${inProject('variants')} pour que les fichiers aillent dans le projet.`, 'ok');
-  } catch (err) {
-    if (err.name !== 'AbortError') log(`Dossier non choisi : ${err.message}.`, 'warn');
-  }
-});
-$('cfg-folder').addEventListener('click', async (e) => {
-  const li = e.target.closest('li');
-  if (!li) return;
-  if (li.dataset.regrant) { if (await dirPermission(true)) { updateDirUi(); renderFolderList(); } return; }
-  const f = dir.files[Number(li.dataset.folder)];
-  if (!f) return;
-  try { loadConfig(await readJson(f), `${dir.handle.name}/${f}`); } catch { log(`Impossible de lire ${f}.`, 'warn'); }
-});
-if (!('showDirectoryPicker' in window)) {
-  $('cfg-dir').disabled = true;
-  $('cfg-dir').title = 'Ce navigateur ne permet pas d’écrire dans un dossier (Chrome ou Edge le peuvent). Utilise « Exporter ».';
-}
-idb('readonly', (st) => st.get('dir')).then((h) => { if (h) linkDir(h); }).catch(() => {});
 
-// ---- lists ----
+// ---- lists: the variants of the project, and what this browser keeps (the
+// automatic backups, or every save when the page has no dryfit.py to write files) ----
 let projectConfigs = [];
+let currentVariant = null; // name of the variant last loaded or saved
 function renderConfigLists() {
   const loc = localConfigs();
-  $('cfg-local').innerHTML = loc.length
-    ? loc.map((c, i) => `<li data-local="${i}" title="Charger"><span>${esc(c.name)}</span><small>${esc(c.savedAt || '')}</small><button data-dellocal="${i}" title="Supprimer">×</button></li>`).join('')
-    : '<li class="empty">Rien d’enregistré pour l’instant.</li>';
+  const cur = (n) => (n === currentVariant ? ' class="current" aria-current="true"' : '');
   $('cfg-project').innerHTML = projectConfigs.length
-    ? projectConfigs.map((c, i) => `<li data-project="${i}" title="Charger ${esc(c.file)}"><span>${esc(c.name)}</span><small>${esc(c.file)}</small></li>`).join('')
-    : '<li class="empty">Aucune variante enregistrée dans ce projet.</li>';
+    ? projectConfigs.map((c, i) => `<li data-project="${i}"${cur(c.name)} title="Load ${esc(c.file)}"><span>${esc(c.name)}</span></li>`).join('')
+    : `<li class="empty">${store.server ? 'No variant yet: name the layout on screen and save it.' : 'No variant in this project.'}</li>`;
+  $('cfg-local-title').textContent = store.server ? `Backups in this browser (${loc.length})` : `Saved in this browser (${loc.length})`;
+  $('cfg-local-box').hidden = store.server && !loc.length;
+  if (!store.server) $('cfg-local-box').open = true;
+  $('cfg-local').innerHTML = loc.length
+    ? loc.map((c, i) => `<li data-local="${i}"${cur(c.name)} title="Load"><span>${esc(c.name)}</span><small>${esc(c.savedAt || '')}</small><button data-dellocal="${i}" title="Delete" aria-label="Delete">×</button></li>`).join('')
+    : '<li class="empty">Nothing yet.</li>';
 }
 $('cfg-local').addEventListener('click', (e) => {
   const del = e.target.closest('[data-dellocal]')?.dataset.dellocal;
@@ -1780,11 +1685,11 @@ $('cfg-local').addEventListener('click', (e) => {
     const [gone] = list.splice(Number(del), 1);
     localStorage.setItem(CONFIGS_KEY, JSON.stringify(list));
     renderConfigLists();
-    log(`Config « ${gone.name} » supprimée du navigateur.`, '');
+    log(`“${gone.name}” deleted from this browser.`, '');
     return;
   }
   const i = e.target.closest('[data-local]')?.dataset.local;
-  if (i !== undefined) loadConfig(list[Number(i)], 'navigateur');
+  if (i !== undefined) loadConfig(list[Number(i)], 'this browser');
 });
 $('cfg-project').addEventListener('click', async (e) => {
   const i = e.target.closest('[data-project]')?.dataset.project;
@@ -1792,55 +1697,113 @@ $('cfg-project').addEventListener('click', async (e) => {
   const entry = projectConfigs[Number(i)];
   try {
     loadConfig(await store.readVariant(entry.file), entry.file);
-  } catch { log(`Impossible de lire ${inProject(`variants/${entry.file}`)}.`, 'warn'); }
+  } catch { log(`Cannot read ${inProject(`variants/${entry.file}`)}.`, 'warn'); }
 });
 function refreshProjectConfigs() {
   store.listVariants().then((l) => { projectConfigs = l; renderConfigLists(); })
     .catch(() => renderConfigLists());
 }
 refreshProjectConfigs();
-if (store.server) { serverSave = true; updateDirUi(); }
 renderConfigLists();
 recordHistory(true);
 updateHistoryUi();
 
-// ---- the project: open another one, create one, save a copy, recent ones ----
-// Paths are typed for now (a browser page cannot pick a folder path); the home
-// screen of migration step 5 makes this nicer.
-const goToProject = (path) => { location.href = `${location.pathname}?project=${encodeURIComponent(path)}`; };
-$('prj-name').textContent = project.name;
-$('prj-path').textContent = PROJECT_DIR;
+// ---- the project menu (header): home, new, open, save a copy, recent ----
+const goToProject = (path) => { location.href = `workspace.html?project=${encodeURIComponent(path)}`; };
+const session = store.server ? await getSession() : null;
 $('brand-project').textContent = project.name;
-for (const id of ['prj-open', 'prj-new', 'prj-saveas']) $(id).disabled = !store.server;
-async function projectAction(fn, failure) {
-  try { const r = await fn(); if (r) goToProject(r.path); } catch (err) { log(`${failure} : ${err.message}.`, 'warn'); }
+$('prj-path').textContent = PROJECT_DIR;
+for (const b of document.querySelectorAll('#prj-menu [data-prj]')) if (b.dataset.prj !== 'home') b.disabled = !store.server;
+function toggleProjectMenu(open = $('prj-menu').hidden) {
+  $('prj-menu').hidden = !open;
+  $('prj-btn').setAttribute('aria-expanded', String(open));
 }
-$('prj-open').addEventListener('click', () => projectAction(async () => {
-  const path = prompt('Dossier du projet à ouvrir (chemin complet, il contient un dryfit.json) :');
-  return path?.trim() ? openProject(path.trim()) : null;
-}, 'Impossible d’ouvrir ce projet'));
-$('prj-new').addEventListener('click', () => projectAction(async () => {
-  const path = prompt('Dossier du nouveau projet (chemin complet ; il doit être vide ou ne pas exister) :');
-  if (!path?.trim()) return null;
-  const name = prompt('Nom du projet :', path.trim().split(/[\\/]/).filter(Boolean).pop() || '');
-  return name === null ? null : createProject(path.trim(), name.trim());
-}, 'Impossible de créer le projet'));
-$('prj-saveas').addEventListener('click', () => projectAction(async () => {
-  const to = prompt('Copier ce projet dans le dossier (chemin complet ; vide ou nouveau) :');
-  if (!to?.trim()) return null;
-  const name = prompt('Nom de la copie :', `${project.name} (copie)`);
-  if (name === null) return null;
-  const copy = await saveProjectAs(PROJECT_DIR, to.trim(), name.trim());
-  // the scene on screen goes along, as a variant of the copy
-  await writeVariantIn(copy.path, getConfig($('cfg-name').value.trim() || 'Scène en cours')).catch(() => {});
-  return copy;
-}, 'Impossible de copier le projet'));
-store.recent().then((list) => {
-  const others = list.filter((p) => p.path !== PROJECT_DIR);
-  $('prj-recent-group').hidden = !others.length;
-  $('prj-recent').innerHTML = others.map((p) => `<li data-path="${esc(p.path)}" title="${esc(p.path)}"><span>${esc(p.name)}</span><small>${esc(p.path)}</small></li>`).join('');
-}).catch(() => { $('prj-recent-group').hidden = true; });
-$('prj-recent').addEventListener('click', (e) => { const p = e.target.closest('[data-path]')?.dataset.path; if (p) goToProject(p); });
+$('prj-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleProjectMenu(); });
+addEventListener('click', (e) => { if (!e.target.closest('#prj-menu')) toggleProjectMenu(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleProjectMenu(false); });
+const parentOf = (p) => p.replace(/[\\/][^\\/]+$/, '');
+$('prj-menu').addEventListener('click', async (e) => {
+  const act = e.target.closest('[data-prj]')?.dataset.prj;
+  const recent = e.target.closest('[data-path]')?.dataset.path;
+  if (!act && !recent) return;
+  toggleProjectMenu(false);
+  if (recent) return goToProject(recent);
+  if (act === 'home') location.href = './';
+  if (act === 'new') {
+    const made = await projectDialog({ title: 'New project', action: 'Create project', location: parentOf(PROJECT_DIR), submit: (folder, name) => createProject(folder, name) });
+    if (made) goToProject(made.path);
+  }
+  if (act === 'open') {
+    const path = await chooseFolder('Open a dryfit project (a folder with a dryfit.json)', parentOf(PROJECT_DIR));
+    if (!path) return;
+    try { goToProject((await openProject(path)).path); } catch (err) { log(`${err.message}.`, 'warn'); }
+  }
+  if (act === 'copy') {
+    const copy = await projectDialog({
+      title: 'Save a copy as', action: 'Save copy', name: `${project.name} copy`, location: parentOf(PROJECT_DIR),
+      submit: async (folder, name) => {
+        const c = await saveProjectAs(PROJECT_DIR, folder, name);
+        // the scene on screen goes along, as a variant of the copy
+        await writeVariantIn(c.path, getConfig($('cfg-name').value.trim() || 'Scene on screen')).catch(() => {});
+        return c;
+      },
+    });
+    if (copy) goToProject(copy.path);
+  }
+});
+const others = (session?.recent || []).filter((p) => p.path !== PROJECT_DIR).slice(0, 6);
+$('prj-recent-group').hidden = !others.length;
+$('prj-recent').innerHTML = others.map((p) => `<button role="menuitem" data-path="${esc(p.path)}" title="${esc(p.path)}">${esc(p.name)}</button>`).join('');
+
+// ---- the parts library (drawer): add a part to the scene ----
+let libView = null;
+function toggleLibrary(open = $('lib-drawer').hidden) {
+  $('lib-drawer').hidden = !open;
+  document.querySelector('#toolbar [data-act="library"]').classList.toggle('on', open);
+  if (!open) { closePartSheet(); return; }
+  libView ||= libraryView($('lib-grid'), lib, { pxPerMm: 2, onOpen: (id) => openPartSheet(lib, id, sheetOptions(id)) });
+  $('lib-search').focus();
+}
+function sheetOptions(partId) {
+  const m = lib.meta(partId);
+  return {
+    onAdd: addFromLibrary,
+    addBlocked: m.category === 'prototyping' ? 'The perfboard is set in dryfit.json for now (its items and nets).'
+      : !store.server ? 'Read-only: start dryfit with python dryfit.py to change the project.' : null,
+  };
+}
+// a free spot on the mat: the first one, from the front left, whose footprint
+// does not overlap a part already there
+function freeSpot(partId) {
+  const probe = lib.build(partId);
+  const size = new THREE.Box3().setFromObject(probe.group).getSize(new THREE.Vector3());
+  const taken = Object.values(comps).filter((c) => c.dragRoot === c.id && !c.shape && c.group.visible)
+    .map((c) => new THREE.Box3().setFromObject(c.group).expandByScalar(5));
+  for (let z = MAT_D / 2 - 20 - size.z / 2; z > -MAT_D / 2 + size.z / 2; z -= 10) {
+    for (let x = -MAT_W / 2 + 20 + size.x / 2; x < MAT_W / 2 - size.x / 2; x += 10) {
+      const b = new THREE.Box3(new THREE.Vector3(x - size.x / 2, 0, z - size.z / 2), new THREE.Vector3(x + size.x / 2, size.y, z + size.z / 2));
+      if (!taken.some((t) => t.intersectsBox(b))) return [x, 0, z];
+    }
+  }
+  return [0, 0, 0];
+}
+async function addFromLibrary(partId) {
+  const m = lib.meta(partId);
+  // an id starts with a letter: 18650-cell-holder becomes power-18650-cell-holder
+  const name = partId.split('/').pop().replace(/[^a-z0-9]+/gi, '-');
+  const base = /^[a-z]/i.test(name) ? name : `${m.category}-${name}`;
+  let id = base, n = 2;
+  while (project.parts[id] || comps[id]) id = `${base}-${n++}`;
+  try {
+    await window.ink.add(id, partId, { p: freeSpot(partId), label: m.name });
+    select(id);
+    log(`${m.name} added as “${id}”. Drag it into place; it is saved in dryfit.json.`, 'ok');
+  } catch (err) {
+    log(`Cannot add ${m.name}: ${err.message}.`, 'warn');
+  }
+}
+$('lib-close').addEventListener('click', () => toggleLibrary(false));
+$('lib-search').addEventListener('input', (e) => libView?.filter(e.target.value));$('prj-recent').addEventListener('click', (e) => { const p = e.target.closest('[data-path]')?.dataset.path; if (p) goToProject(p); });
 
 // =====================================================================
 // Main loop
@@ -1954,7 +1917,7 @@ document.querySelectorAll('#sim details').forEach((d) => d.addEventListener('tog
 controls.addEventListener('end', savePrefs);
 requestAnimationFrame(frame);
 setTimeout(() => $('toast').classList.add('hide'), 9000);
-window.__sim = { station, comps, wires, CAPACITY, linkDir };
+window.__sim = { station, comps, wires, CAPACITY };
 window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
   wires, lib, getProject: () => project, editProject, boardId: BOARD_ID, projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,

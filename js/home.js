@@ -1,0 +1,81 @@
+// The home screen: new project, open a project, recent projects, examples,
+// and the parts library.
+import { loadLibrary } from '../parts/library.js';
+import { getSession, openProject, createProject, saveThumb } from './storage.js';
+import { libraryView, openPartSheet, esc } from './library-ui.js';
+import { projectDialog, chooseFolder } from './project-dialog.js';
+
+// links from before the home screen: /?project=… opened the workspace
+if (new URLSearchParams(location.search).has('project')) location.replace(`workspace.html${location.search}`);
+
+const $ = (id) => document.getElementById(id);
+const workspace = (path) => `workspace.html?project=${encodeURIComponent(path)}`;
+const session = await getSession(); // null: served by a plain static server
+
+function message(text) {
+  $('h-msg').textContent = text;
+  $('h-msg').hidden = !text;
+}
+
+// ---- the ruler along the top of the mat: a number every 5 cm ----
+function drawRuler() {
+  const cm = 30, n = Math.ceil(innerWidth / (5 * cm));
+  document.querySelector('.ruler').innerHTML = Array.from({ length: n }, (_, i) => `<span style="left:${(i + 1) * 5 * cm}px">${(i + 1) * 5}</span>`).join('');
+}
+drawRuler();
+addEventListener('resize', drawRuler);
+
+// ---- projects ----
+const projectItem = (p, about) => `<li><a href="${esc(workspace(p.path))}"><b>${esc(p.name)}</b>${about ? `<span>${esc(about)}</span>` : `<span class="mono" title="${esc(p.path)}">${esc(p.path)}</span>`}</a></li>`;
+if (session) {
+  $('h-recent').innerHTML = session.recent.length
+    ? session.recent.map((p) => projectItem(p)).join('')
+    : '<li class="empty">The projects you open show up here.</li>';
+  $('h-examples').innerHTML = session.examples.map((p) => projectItem(p, p.description)).join('');
+} else {
+  // a plain static server: the example opens read-only, nothing can be created
+  $('h-new').disabled = $('h-open').disabled = true;
+  message('Read-only: this page is served without dryfit.py, so projects cannot be created or saved. Start it with python dryfit.py.');
+  $('h-recent').innerHTML = '<li class="empty">Start dryfit with python dryfit.py to keep a list of your projects.</li>';
+  $('h-examples').innerHTML = projectItem({ path: 'projects/inkstation', name: 'inkstation' }, 'An ESP32-C3 e-paper weather station');
+}
+
+$('h-new').addEventListener('click', async () => {
+  message('');
+  const made = await projectDialog({
+    title: 'New project', action: 'Create project', location: session.home,
+    submit: (folder, name) => createProject(folder, name),
+  });
+  if (made) location.href = workspace(made.path);
+});
+
+$('h-open').addEventListener('click', async () => {
+  message('');
+  const last = session.recent[0]?.path.replace(/[\\/][^\\/]+$/, '');
+  const path = await chooseFolder('Open a dryfit project (a folder with a dryfit.json)', last || session.home);
+  if (!path) return;
+  try {
+    const p = await openProject(path);
+    location.href = workspace(p.path);
+  } catch (err) {
+    message(`${err.message}. Choose the folder that holds the project's dryfit.json, or create a new project.`);
+  }
+});
+
+// ---- the library ----
+const lib = await loadLibrary();
+const view = libraryView($('h-library'), lib, {
+  pxPerMm: 3, // 1 cm = 30 px, the squares of the mat
+  save: session ? saveThumb : null,
+  onOpen: (id) => openPartSheet(lib, id),
+});
+$('h-search').addEventListener('input', (e) => view.filter(e.target.value));
+if (session) {
+  $('h-redraw').hidden = false;
+  $('h-redraw').addEventListener('click', async () => {
+    $('h-redraw').disabled = true;
+    try { await view.redraw(); } finally { $('h-redraw').disabled = false; }
+  });
+}
+await view.ready;
+drawRuler();

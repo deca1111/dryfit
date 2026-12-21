@@ -1,0 +1,67 @@
+// The small dialogs that pick a project folder, shared by the home screen and
+// the workspace.
+//
+//   await chooseFolder(title, initial) → path | null   (system dialog, else typed)
+//   await projectDialog({ title, action, name, location, submit }) → result | null
+//      asks a name and a location; submit(folder, name) creates the project
+//      and returns what the dialog resolves with; an error it throws is shown.
+import { pickFolder, projectFolder } from './storage.js';
+import { esc } from './library-ui.js';
+
+let noPicker = false; // tkinter missing: the paths are typed
+
+// a folder chosen in the system dialog, or typed when there is none
+export async function chooseFolder(title, initial) {
+  if (!noPicker) {
+    try { return await pickFolder(title, initial); } catch { noPicker = true; }
+  }
+  const typed = prompt(`${title}\n(full path of the folder)`, initial || '');
+  return typed?.trim() || null;
+}
+
+export function projectDialog({ title, action, name = '', location = '', submit }) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'panel project-dialog';
+    dlg.innerHTML = `
+      <form method="dialog">
+        <h2>${esc(title)}</h2>
+        <label>Name<input name="name" class="text" required spellcheck="false" value="${esc(name)}"></label>
+        <label>Location
+          <span class="loc"><input name="location" class="text mono" required spellcheck="false" value="${esc(location)}"><button type="button" class="pick">Choose…</button></span>
+        </label>
+        <p class="where muted"></p>
+        <p class="error" hidden></p>
+        <div class="dlg-actions"><button type="button" class="cancel">Cancel</button><button class="primary" type="submit">${esc(action)}</button></div>
+      </form>`;
+    document.body.appendChild(dlg);
+    const f = dlg.querySelector('form');
+    const folder = () => projectFolder(f.location.value.trim(), f.name.value.trim());
+    const update = () => {
+      const ok = f.name.value.trim() && f.location.value.trim();
+      dlg.querySelector('.where').innerHTML = ok ? `Creates the folder <b class="mono">${esc(folder())}</b>` : '';
+    };
+    const done = (v) => { dlg.close(); dlg.remove(); resolve(v); };
+    f.addEventListener('input', update);
+    dlg.querySelector('.cancel').addEventListener('click', () => done(null));
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
+    dlg.querySelector('.pick').addEventListener('click', async () => {
+      const p = await chooseFolder('Where to put the project folder', f.location.value.trim());
+      if (p) { f.location.value = p; update(); }
+    });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = dlg.querySelector('.error');
+      err.hidden = true;
+      try {
+        done(await submit(folder(), f.name.value.trim()));
+      } catch (x) {
+        err.textContent = x.message;
+        err.hidden = false;
+      }
+    });
+    update();
+    dlg.showModal();
+    f.name.focus();
+  });
+}

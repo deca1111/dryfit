@@ -12,6 +12,9 @@
 //   await store.recent() → [{path, name}]
 //   await openProject(path) · createProject(path, name) · saveProjectAs(project, to, name) → {path, name}
 //   await writeVariantIn(project, cfg)    a variant into another project (save as)
+//   await getSession() → {root, current, recent, examples, home} or null (static server)
+//   await pickFolder(title, initial) → path, null if cancelled; throws when no dialog
+//   await saveThumb(partId, dataUrl)      parts/<id>/thumb.png
 //
 // Served by a plain static server (no dryfit.py), the app still opens the
 // project given by ?project= (a folder below the site, default the inkstation)
@@ -33,10 +36,22 @@ export const openProject = (path) => send('api/open', { path });
 export const createProject = (path, name) => send('api/new', { path, name });
 export const saveProjectAs = (project, to, name) => send('api/saveas', { project, to, name });
 export const writeVariantIn = async (project, cfg) => (await send('api/configs', { project, config: cfg })).file;
+export const getSession = () => get('api/session').catch(() => null);
+export const pickFolder = async (title, initial) => (await send('api/pick', { title, initial })).path;
+export const saveThumb = (id, png) => send('api/thumb', { id, png }, 'PUT');
+// the folder of a new project: <location>/<name as a folder name>
+export function projectFolder(location, name) {
+  const sep = location.includes('\\') ? '\\' : '/';
+  const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
+  return `${location.replace(/[\\/]+$/, '')}${sep}${slug || 'project'}`;
+}
 
+// null when there is no project to open (no ?project= and dryfit.py started
+// without a folder): the page goes to the home screen
 export async function openStorage(requested) {
-  let session;
-  try { session = await get('api/session'); } catch { return staticStorage(requested); }
+  const session = await getSession();
+  if (!session) return staticStorage(requested);
+  if (!requested && !session.current) return null;
   const { path, name } = await openProject(requested || session.current);
   const file = (rel) => `api/file?project=${encodeURIComponent(path)}&path=${encodeURIComponent(rel)}`;
   // project folders named before step 4 were relative to the app ('projects/inkstation/')

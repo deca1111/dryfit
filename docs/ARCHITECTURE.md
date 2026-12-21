@@ -71,7 +71,8 @@ Inside a project, the **workspace**:
 └─────────────┴──────────────────────────┴─────────────┘
 ```
 
-The UI itself will be designed later; this only fixes what screens exist.
+The workspace UI itself is redesigned in step 7 of the migration plan; this
+only fixes what screens exist.
 
 ## Concepts
 
@@ -349,12 +350,35 @@ every later step is checked against.
    opens a project below its folder read-only. Still: folder paths are typed
    (native picker with the home screen, step 5); one live-sync state shared by
    all projects, each page ignoring the scenes of other projects.
-5. **Home screen and library browser**, generated thumbnails.
+5. **Home screen and library browser.** *Done:* `index.html` is the home
+   screen (the workspace moved to `workspace.html`; old `/?project=` links
+   are forwarded): New project (name + location), Open (native folder picker,
+   `POST /api/pick`, tkinter in a separate process; typed path when there is
+   no tkinter), Recent, Examples (the folders of `projects/`), and the parts
+   library laid on a cutting mat at true scale (1 square = 1 cm = 30 px).
+   A part's sheet shows a 3D view you can turn, its size, pins, tags and
+   references. Thumbnails (`js/thumbs.js`): one camera, light and scale
+   (6 px/mm) for every part, so they keep their relative sizes; a missing
+   `thumb.png` is drawn and saved (`PUT /api/thumb`), "Redraw thumbnails"
+   redraws them all. In the workspace: a project menu in the header (Home,
+   New, Open, Save a copy, Recent), a simpler Variants panel (the project's
+   variants, the current one highlighted; browser backups folded away; the
+   old "write into a folder of the browser" mode removed; undo / redo moved to
+   the toolbar), a Library drawer to add a part to the scene (placed on a free
+   spot of the mat), and "Remove from project" on a selected part. Still: the
+   rest of the workspace UI (step 7).
 6. **Behaviours.** Part physics into `behavior.js`; the inkstation wake cycle
    into a firmware stub.
-7. **English.** Every UI string, comment and storage key (old
-   `inkstation-sim-*` keys read once); done file by file during the steps
-   above, finished here.
+7. **English and workspace UI.** Every UI string, comment and storage key
+   (old `inkstation-sim-*` keys read once), and a redesign of the workspace,
+   which is still the stack of panels inherited from the inkstation
+   simulator: the layout of "The user journey" (left: library and the project
+   tree — parts, wiring, variants; centre: the scene; right: properties of the
+   selection), the Prototype / Design modes rethought (the simulation panel
+   only for a project that has one), the design panel's sections (perfboard,
+   measures, cables, volumes, display) moved into that tree and the
+   properties, the help panel as an overlay, one vocabulary and visible
+   keyboard focus everywhere.
 8. **Move inkstation out.** Its project folder goes to the inkstation repo
    (`hardware/dryfit/`), its README points to dryfit, `inkstation/sim` is
    removed there.

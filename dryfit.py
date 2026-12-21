@@ -2,15 +2,17 @@
 
     python dryfit.py [folder] [--port 8123] [--no-browser]
 
-Opens the browser on the workbench. With a folder, that project is opened: a
-folder holding a dryfit.json, or a new or empty folder, which becomes a new
-project (dryfit.json, variants/, enclosures/, firmware/). Without one, the
-inkstation project of this repository opens (a home screen comes later).
+Opens the browser on the home screen (index.html). With a folder, straight on
+that project (workspace.html): a folder holding a dryfit.json, or a new or
+empty folder, which becomes a new project (dryfit.json, variants/,
+enclosures/, firmware/).
 
 The app is served from this folder; a project's files are reached through the
 API, so a project can live anywhere on disk:
 
-  GET  /api/session        {root, default, current, recent}
+  GET  /api/session        {root, default, current, recent, examples, home}
+  POST /api/pick {title, initial}      native folder picker (tkinter) → {path}
+  PUT  /api/thumb {id, png}            write parts/<id>/thumb.png (a data: URL)
   POST /api/open {path}    check a project folder, add it to the recent list
   POST /api/new {path, name}           create a project in a new or empty folder
   POST /api/saveas {project, to, name} copy a project to a new or empty folder
@@ -28,10 +30,12 @@ accepts writes sent as JSON from its own pages: another web page open in the
 browser cannot use it to read or write files.
 """
 import argparse
+import base64
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import unicodedata
@@ -46,7 +50,7 @@ RECENT_FILE = os.path.join(USER, "recent.json")
 BASELINE = os.path.join(ROOT, "tests", "baseline", "baseline.json")
 DEFAULT_PROJECT = os.path.realpath(os.path.join(ROOT, "projects", "inkstation"))
 PORT = 8123
-CURRENT = DEFAULT_PROJECT  # the project opened by a page without ?project=
+CURRENT = None  # the folder given on the command line: opened by workspace.html without ?project=
 
 changed = threading.Condition()
 live = {"version": 0, "author": None, "client": None, "state": {}}
@@ -151,6 +155,55 @@ def recent_projects():
     return out
 
 
+def examples():
+    """Projects shipped with dryfit: the folders of projects/ holding a dryfit.json."""
+    base = os.path.join(ROOT, "projects")
+    out = []
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        p = os.path.realpath(os.path.join(base, name))
+        if os.path.isfile(os.path.join(p, "dryfit.json")):
+            data = read_json_file(os.path.join(p, "dryfit.json"), {})
+            out.append({"path": p, "name": project_name(p), "description": str(data.get("description") or "")})
+    return out
+
+
+# a separate process: tkinter wants the main thread, and a crash or a missing
+# tkinter must not take the server down
+PICKER = r"""
+import sys, tkinter as tk
+from tkinter import filedialog
+root = tk.Tk()
+root.withdraw()
+root.attributes("-topmost", True)
+path = filedialog.askdirectory(parent=root, title=sys.argv[1], initialdir=sys.argv[2] or None, mustexist=False)
+sys.stdout.write(path or "")
+"""
+
+
+def pick_folder(title, initial):
+    """The folder chosen in the system dialog, None if cancelled; raises OSError
+    when no dialog can be shown (no tkinter)."""
+    r = subprocess.run([sys.executable, "-c", PICKER, title, initial or ""],
+                       capture_output=True, text=True, timeout=900)
+    if r.returncode != 0:
+        raise OSError("no folder dialog available (tkinter): " + (r.stderr.strip().splitlines() or ["?"])[-1])
+    return os.path.realpath(r.stdout.strip()) if r.stdout.strip() else None
+
+
+def save_thumb(part_id, data_url):
+    ids = read_json_file(os.path.join(ROOT, "parts", "index.json"), [])
+    if part_id not in ids:
+        raise ValueError("unknown part: " + str(part_id))
+    head, _, b64 = str(data_url).partition(",")
+    if head != "data:image/png;base64":
+        raise ValueError("not a PNG data URL")
+    png = base64.b64decode(b64, validate=True)
+    if not png.startswith(b"\x89PNG"):
+        raise ValueError("not a PNG")
+    with open(os.path.join(ROOT, "parts", *part_id.split("/"), "thumb.png"), "wb") as f:
+        f.write(png)
+
+
 def inside(folder, rel):
     """A file path inside a project folder; ValueError if it would leave it."""
     path = os.path.realpath(os.path.join(folder, rel or ""))
@@ -229,9 +282,11 @@ class Handler(SimpleHTTPRequestHandler):
                 snapshot = json.loads(json.dumps(live))
             return self.send_json(snapshot)
         if url.path == "/api/session":
+            docs = os.path.join(os.path.expanduser("~"), "Documents")
             return self.send_json({
                 "root": os.path.realpath(ROOT), "default": DEFAULT_PROJECT,
-                "current": CURRENT, "recent": recent_projects(),
+                "current": CURRENT, "recent": recent_projects(), "examples": examples(),
+                "home": docs if os.path.isdir(docs) else os.path.expanduser("~"),
             })
         if url.path == "/api/file":
             try:
@@ -267,6 +322,12 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             body = self.read_json()
+            if path == "/api/pick":
+                try:
+                    chosen = pick_folder(str(body.get("title") or "Choose a folder"), str(body.get("initial") or ""))
+                except (OSError, subprocess.SubprocessError) as err:
+                    return self.send_json({"error": str(err)}, 501)
+                return self.send_json({"path": chosen})
             if path == "/api/open":
                 folder = project_dir(body.get("path"))
                 remember(folder)
@@ -300,6 +361,13 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/baseline":
             return self.save_baseline()
+        if path == "/api/thumb":
+            try:
+                body = self.read_json()
+                save_thumb(body.get("id"), body.get("png"))
+            except (ValueError, TypeError, AttributeError, OSError) as err:
+                return self.send_json({"error": str(err) or "bad request"}, 400)
+            return self.send_json({"file": "parts/%s/thumb.png" % body["id"]})
         if path == "/api/project":
             try:
                 body = self.read_json()
@@ -366,7 +434,7 @@ def main():
                 sys.exit(f"dryfit: {err} (and it holds no dryfit.json)")
         CURRENT = folder
         remember(folder)
-        url += "?project=" + quote(folder)
+        url += "workspace.html?project=" + quote(folder)
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     server.daemon_threads = True
     print(f"dryfit: {url}  (Ctrl+C to stop)")

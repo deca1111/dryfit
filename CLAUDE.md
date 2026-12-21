@@ -33,16 +33,23 @@ hardware (in the spirit of Wokwi).
   [--no-browser]` (a new or empty folder becomes a project). Serves the app;
   project files (anywhere on disk, absolute path or relative to the repo) go
   through `/api/file`, `/api/project`, `/api/configs`, `/api/open`,
-  `/api/new`, `/api/saveas`, `/api/session`; `/api/live` long-poll live sync
+  `/api/new`, `/api/saveas`, `/api/session`, `/api/pick` (native folder
+  dialog, tkinter in a subprocess), `PUT /api/thumb`; `/api/live` long-poll live sync
   (state in `user/live.json`, scenes tagged with their project); recent
   projects in `user/recent.json` (`user/` not committed); `PUT /api/baseline`.
   Answers only Host localhost, writes only as JSON from its own origin. A
   change to it needs a server restart.
-- `index.html`, `style.css`: the page and its side panels.
+- `index.html` + `js/home.js`: the home screen (new / open / recent /
+  examples, parts library on a cutting mat at 1 cm = 30 px).
+  `workspace.html`: the workspace (scene and side panels); `style.css` for
+  both. Shared: `js/library-ui.js` (library grid, part sheet with a 3D view),
+  `js/project-dialog.js` (new project / save a copy, folder picker),
+  `js/thumbs.js` (part thumbnails, 6 px/mm, saved as `parts/<id>/thumb.png`).
 - `js/main.js` (~1700 lines): scene, cutting mat, camera, gizmo, undo, modes
   (Prototypage / Conception), parts placement, wires, perfboard layout,
-  display prefs. Opens `?project=<folder>` (default: the folder dryfit.py was
-  started on, else `projects/inkstation/`) through `js/storage.js`,
+  display prefs, project menu, Variants panel, Library drawer. Opens
+  `workspace.html?project=<folder>` (default: the folder dryfit.py was
+  started on, else back to the home screen) through `js/storage.js`,
   and builds everything from its `dryfit.json`: parts, wires, the perfboard
   (the part with `items`, zero or one; id in `BOARD_ID`) and its options
   panel and presets. Part options (`c.options`, e.g. the screen's `mount`)
@@ -81,7 +88,7 @@ hardware (in the spirit of Wokwi).
   `ink.run(path, args)`; `compact-cube.js` is the current proposal, v3).
 - `tests/projects/no-board/`: a project without perfboard or simulation, to
   check the engine holds no inkstation content
-  (`http://localhost:8123/?project=tests/projects/no-board`).
+  (`http://localhost:8123/workspace.html?project=tests/projects/no-board`).
 - `tests/baseline/`: regression baseline for the migration. `capture.js`
   loads every variant of `projects/inkstation/variants/index.json` and the
   old-format fixtures of `tests/baseline/fixtures/`, and records positions, sizes,
@@ -107,7 +114,7 @@ hardware (in the spirit of Wokwi).
 ## Next steps
 
 Migration to the architecture of `docs/ARCHITECTURE.md`, following its
-"Migration plan" section (steps 0 to 9; 0 to 4 done). Decisions already taken:
+"Migration plan" section (steps 0 to 9; 0 to 5 done; step 7 also redesigns the workspace UI). Decisions already taken:
 Python standard-library server kept (behind a JS storage interface), part
 geometry in JavaScript only (imported 3D models are a later issue), project =
 `dryfit.json` (parts + netlist) + `variants/` (layouts) + `enclosures/` +

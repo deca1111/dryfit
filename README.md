@@ -27,11 +27,12 @@ python dryfit.py                   # the inkstation example project
 python dryfit.py path/to/my-build  # any project folder; a new or empty one becomes a project
 ```
 
-It opens http://localhost:8123 in your browser (`--port`, `--no-browser`).
-The server uses the Python standard library only. It keeps every browser open
-on it in sync, live, and writes layouts (variants) and the project file
-straight into the project folder. The Projet panel opens, creates or copies
-projects and lists the recent ones.
+It opens http://localhost:8123 in your browser (`--port`, `--no-browser`):
+the home screen (new project, open, recent projects, examples, the parts
+library), or straight the workspace of the folder given. The server uses the
+Python standard library only. It keeps every browser open on it in sync, live,
+and writes layouts (variants) and the project file straight into the project
+folder.
 
 A project folder holds `dryfit.json` (parts and wires), `variants/` (saved
 layouts), `enclosures/` (parametric scripts) and `firmware/`.
