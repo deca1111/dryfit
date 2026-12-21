@@ -26,7 +26,7 @@ its own parts library, used by hardware projects that live in their own
 folders and repos: see `docs/ARCHITECTURE.md`. `README.md` is for people who
 find the repo, `docs/agent.md` for AI agents driving it from another repo,
 `CONTRIBUTING.md` for adding a part (from `parts/_template/`). Later ideas are
-GitHub issues (#1 to #7), e.g. running the real ESP32 firmware against the
+GitHub issues (#1 to #8), e.g. running the real ESP32 firmware against the
 simulated hardware (in the spirit of Wokwi).
 
 ## Files
@@ -163,5 +163,10 @@ Decisions taken: Python standard-library server (behind a JS storage
 interface), part geometry in JavaScript only (imported 3D models: issue #1),
 project = `dryfit.json` (parts + netlist) + `variants/` (layouts) +
 `enclosures/` + `firmware/` stub, home screen with New / Open / Recent /
-Examples / Library. What comes next is in the GitHub issues, and new parts
-for the builds that use dryfit (the rocket).
+Examples / Library.
+
+Next: building by hand, without an agent (`docs/CONSTRUCTION.md`: selection of
+several things and groups, wiring, the perfboard bench, the checks), in four
+stages. Rule: whatever `window.ink` can do to a project, the interface can do
+too. Then the GitHub issues (build documents: #8), and new parts for the
+builds that use dryfit (the rocket).
