@@ -1,0 +1,390 @@
+// The wiring sheet: an A4 drawing of the connections that lies on the desk,
+// behind the mat. Open it (W, or a click on it) and the camera comes to rest
+// above it: pins are connected on paper, and the 3D scene follows. The drawing
+// comes from js/sheet-draw.js, the connections from js/wiring.js.
+//
+// On the desk it is a texture; open, the same SVG lies exactly over it, sharp
+// and clickable. ctx: see the call in js/main.js.
+import * as THREE from 'three';
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { netlist, connect, disconnect, checks, pinName } from './wiring.js';
+import { PAGE, THEMES, arrange, route, freeze, svg } from './sheet-draw.js';
+
+const THEME_KEY = 'dryfit-sheet-theme';
+const FONT_URL = 'https://cdn.jsdelivr.net/npm/@fontsource/architects-daughter@5/files/architects-daughter-latin-400-normal.woff2';
+const POSE = { x: 78, z: -268, turn: 0.035 }; // on the desk (mm), a little askew
+const TEX_W = 2048;
+const FOV = 38 * Math.PI / 180;
+
+export function wiringSheet(ctx) {
+  const { $, scene, camera } = ctx;
+  let theme = localStorage.getItem(THEME_KEY) === 'paper' ? 'paper' : 'blueprint';
+  let model = null; // { nl, plan, art, info }: what is drawn
+  let open = false, landed = false, back = null;
+  let armed = null; // the pin a connection starts from
+  let picked = null; // { node, pin? }: the connection that is selected
+  let drag = null;
+
+  // ---------------------------------------------------------------- on the desk
+  const group = new THREE.Group();
+  group.position.set(POSE.x, -1, POSE.z);
+  group.rotation.y = POSE.turn;
+  const canvas = document.createElement('canvas');
+  canvas.width = TEX_W;
+  canvas.height = Math.round((TEX_W * PAGE.h) / PAGE.w);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = ctx.anisotropy;
+  const page = new THREE.Mesh(new THREE.PlaneGeometry(PAGE.w, PAGE.h), new THREE.MeshStandardMaterial({ map: tex, color: 0xc9ccd2, roughness: 0.95, envMapIntensity: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  page.rotation.x = -Math.PI / 2;
+  page.position.y = 0.3;
+  page.receiveShadow = true;
+  group.add(page, pencil());
+  const tag = document.createElement('div');
+  tag.className = 'label';
+  tag.textContent = 'Wiring sheet';
+  tag.addEventListener('pointerdown', (e) => { e.stopPropagation(); setOpen(true); });
+  const tagObj = new CSS2DObject(tag);
+  tagObj.position.set(0, 6, PAGE.h / 2 - 4);
+  group.add(tagObj);
+  scene.add(group);
+
+  function pencil() {
+    const g = new THREE.Group();
+    const std = (color, roughness = 0.5) => new THREE.MeshStandardMaterial({ color, roughness });
+    const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; g.add(m); };
+    add(new THREE.CylinderGeometry(3.6, 3.6, 120, 6), std(0x2456b8), 0);
+    add(new THREE.CylinderGeometry(3.6, 3.6, 5, 6), std(0xf0ede5), -62.5);
+    add(new THREE.CylinderGeometry(1.1, 3.6, 13, 6), std(0xd9b27c, 0.8), 66.5);
+    add(new THREE.CylinderGeometry(0.1, 1.1, 5, 6), std(0x1f4fa8), 75.5);
+    g.rotation.set(Math.PI / 2, 0, 0.35, 'YXZ');
+    g.position.set(PAGE.w / 2 + 22, 3.4, 18);
+    return g;
+  }
+
+  // ---------------------------------------------------------------- the drawing
+  let fontCss = ''; // the lettering, inside the SVG: an image cannot load a font
+  const font = fetch(FONT_URL).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((buf) => {
+    let s = '';
+    for (const b of new Uint8Array(buf)) s += String.fromCharCode(b);
+    fontCss = `@font-face{font-family:'Architects Daughter';src:url(data:font/woff2;base64,${btoa(s)}) format('woff2')}`;
+  }).catch(() => { /* offline: a handwriting font of the system */ });
+
+  const cm = (v) => `${Math.round(v) / 10} cm`;
+  // the cables as a shopping list: the harnesses one by one, the soldered wires together
+  function cableInfo() {
+    const list = ctx.cables(), out = [];
+    const soldered = list.filter((c) => c.type === 'solder');
+    for (const c of list) {
+      if (soldered.includes(c)) continue;
+      const from = c.ends.flat().map((r) => r[0]).find((id) => id !== ctx.boardId);
+      const n = c.ends.length;
+      out.push({ n: out.length + 1, name: c.name, ok: !/extension/.test(c.buy || ''), from,
+        text: `${n} wire${n > 1 ? 's' : ''}: ${/extension/.test(c.buy || '') ? `${cm(c.mm)}, too long without an extension`
+          : c.buy ? `buy ${c.buy.match(/(\d+) cm/)[1]} cm (needs ${cm(c.mm)})` : `cut ${c.cut.match(/\d+/)[0]} cm`}` });
+    }
+    if (soldered.length) {
+      const all = soldered.reduce((s, c) => s + c.mm, 0), n = soldered.length;
+      out.push({ n: out.length + 1, name: 'Soldered wire', ok: true, text: `${n} piece${n > 1 ? 's' : ''}, ${cm(all)} in all, longest ${cm(Math.max(...soldered.map((c) => c.mm)))}` });
+    }
+    const short = (name, p) => p.replace(/^plug at (.*?): .*$/, (_, at) => (at === name ? 'no room to plug it in' : `no room for its plug on ${at}`)).replace(/^no free path.*/, 'cannot reach inside the enclosure');
+    const wrong = [...new Set(list.flatMap((c) => (c.problems || []).map((p) => `${c.name}: ${short(c.name, p)}`)))].map((text) => ({ ok: false, text }));
+    return { cables: out, problems: wrong, count: list.length };
+  }
+  function build() {
+    const pr = ctx.project();
+    const nl = netlist(pr, ctx.env());
+    const plan = arrange(nl, pr.sheet?.blocks);
+    const art = route(nl, plan);
+    const { cables, problems, count } = cableInfo();
+    const list = [...checks(nl), ...problems];
+    if (count && !problems.length) list.push({ ok: true, text: 'Every cable can reach' });
+    model = { nl, plan, art, info: { title: pr.name, variant: ctx.variant(), board: ctx.boardText(), cables, checks: list } };
+  }
+  const draw = (o = {}) => svg(model.nl, model.plan, model.art, { theme, info: model.info, ...o });
+
+  let last = '', timer = 0, job = 0;
+  function refresh() {
+    clearTimeout(timer);
+    timer = 0;
+    if (drag?.block) { schedule(); return; }
+    build();
+    const flat = draw();
+    if (flat === last) return;
+    last = flat;
+    if (open) mountSvg();
+    paint();
+  }
+  // many changes in a row (a part being dragged): one drawing at the end
+  function schedule() { clearTimeout(timer); timer = setTimeout(refresh, open ? 30 : 400); }
+  async function paint() {
+    const mine = ++job;
+    await font;
+    if (mine !== job) return;
+    const img = new Image();
+    const url = URL.createObjectURL(new Blob([draw({ css: fontCss })], { type: 'image/svg+xml' }));
+    img.src = url;
+    try { await img.decode(); } catch (err) { console.warn('wiring sheet', err); return; } finally { URL.revokeObjectURL(url); }
+    if (mine !== job) return;
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    tex.needsUpdate = true;
+  }
+
+  // ---------------------------------------------------------------- open, close
+  const view = $('sheet-view'), paper = $('sheet-paper'), pop = $('sheet-pop'), hint = $('sheet-hint');
+  // the free part of the window, between the top bar and the sheet's own bar
+  function room() {
+    const top = $('topbar').getBoundingClientRect().bottom + 12;
+    const bottom = $('sheet-bar').getBoundingClientRect().top - 12;
+    return { x: 14, y: top, w: innerWidth - 28, h: Math.max(120, bottom - top) };
+  }
+  function above() { // the camera straight above, the page filling the room
+    const r = room(), scale = Math.min(r.w / PAGE.w, r.h / PAGE.h);
+    const d = innerHeight / (2 * scale * Math.tan(FOV / 2));
+    const target = new THREE.Vector3(POSE.x, -0.7, POSE.z);
+    return { target, pos: target.clone().add(new THREE.Vector3(Math.sin(POSE.turn) * 0.01, d, Math.cos(POSE.turn) * 0.01)) };
+  }
+  const centre = () => { const r = room(); return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
+  function setOpen(on) {
+    if (on === open) return;
+    open = on;
+    if (on) {
+      ctx.beforeOpen();
+      back = { pos: camera.position.clone(), target: ctx.target().clone() };
+    }
+    landed = false;
+    document.body.classList.toggle('sheet-open', on);
+    view.classList.remove('landed');
+    view.hidden = !on;
+    cancel();
+    if (on) { refresh(); mountSvg(); say(); }
+    ctx.fly(on ? above() : back, () => { if (open) land(); });
+    if (!on) back = null;
+  }
+  function land() { // the sharp page over the texture
+    landed = true;
+    place();
+    view.classList.add('landed');
+  }
+  function place() {
+    page.updateWorldMatrix(true, false);
+    camera.updateMatrixWorld();
+    const at = (x, y) => { const p = new THREE.Vector3(x, y, 0).applyMatrix4(page.matrixWorld).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
+    const [x0, y0] = at(-PAGE.w / 2, PAGE.h / 2), [x1, y1] = at(PAGE.w / 2, -PAGE.h / 2);
+    Object.assign(paper.style, { left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${y1 - y0}px` });
+  }
+  function resize() { if (open && landed) { ctx.jump(above()); place(); } }
+  function mountSvg() {
+    paper.innerHTML = draw({ live: true });
+    show();
+  }
+
+  // ---------------------------------------------------------------- the pen
+  const over = () => paper.querySelector('.over');
+  const el = (attr, v) => [...paper.querySelectorAll(`[${attr}]`)].filter((e) => e.getAttribute(attr) === v);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  function toPage(e) { // the pointer, in the units of the drawing
+    const m = paper.querySelector('.drawing').getScreenCTM().inverse();
+    return new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
+  }
+  function show() { // what is hovered or selected stands out
+    if (!open) return;
+    for (const g of paper.querySelectorAll('[data-node]')) g.classList.toggle('hot', !!picked && g.dataset.node === picked.node.id && (!picked.pin || !g.dataset.sym || g.dataset.sym === picked.pin));
+    for (const c of paper.querySelectorAll('[data-dot]')) c.classList.toggle('armed', c.dataset.dot === armed);
+    view.classList.toggle('drawing-wire', !!armed);
+  }
+  function rubber(e) {
+    const s = model.art.spots.get(armed), p = toPage(e);
+    over().innerHTML = `<path class="rubber" d="M${s.x} ${s.y}L${p.x} ${p.y}"/>`;
+  }
+  function say(text = 'Click a pin, then the pin it goes to. Click a line to see it or remove it.') { hint.textContent = text; }
+  const goes = (key) => {
+    const others = (model.nl.nodeOf.get(key)?.pins || []).filter((k) => k !== key);
+    if (!others.length) return '';
+    return others.length > 2 ? `${others.length} other pins` : others.map((k) => pinName(model.nl, k)).join(' and ');
+  };
+  function cancel() {
+    armed = picked = null;
+    drag = null;
+    pop.hidden = true;
+    if (paper.firstChild) { over().innerHTML = ''; show(); }
+    say();
+  }
+  function arm(key) {
+    cancel();
+    armed = key;
+    show();
+    const g = goes(key);
+    say(g ? `${pinName(model.nl, key)}, connected to ${g}. Click another pin to add it, or press Delete to disconnect it.` : `${pinName(model.nl, key)}: click the pin it goes to, Esc to give up.`);
+  }
+  // one edit of the project; the blocks stay where they are from now on
+  async function edit(fn) {
+    const kept = freeze(model.plan);
+    cancel();
+    try {
+      const done = await ctx.edit((pr, env) => {
+        pr.sheet = { ...pr.sheet, blocks: kept };
+        return fn(pr, env);
+      });
+      if (done?.text) { say(`${done.text}.`); ctx.log(done.text); }
+    } catch (err) {
+      ctx.flash(`${err.message[0].toUpperCase()}${err.message.slice(1)}.`);
+    }
+    refresh();
+  }
+  const join = (a, b) => edit((pr, env) => connect(pr, env, a, b));
+  const cutPin = (key) => edit((pr, env) => disconnect(pr, env, key));
+
+  // ---- the card of a connection ----
+  function pick(id, pin, e) {
+    cancel();
+    const node = model.nl.nodes.find((n) => n.id === id);
+    if (!node) return;
+    picked = { node, pin };
+    show();
+    const { nl } = model, two = node.pins.length === 2;
+    const how = [];
+    const wires = node.wires.map((i) => ctx.project().wires[i]);
+    const kinds = { ribbon: 'ribbon cable', dupont: 'Dupont wire', solder: 'soldered wire' };
+    const names = [...new Set(wires.map((w) => kinds[w.kind] || w.kind))];
+    if (wires.length) how.push(wires.length > 1 ? `${wires.length} wires (${names.join(', ')})` : names[0]);
+    if (node.links.length || node.pins.some((k) => k[0] === '@')) how.push('soldered under the perfboard');
+    const rows = [...node.pins].sort((a, b) => (b === pin) - (a === pin));
+    pop.innerHTML = `<h3>${two ? 'Connection' : esc(node.name)}</h3>
+      <ul>${rows.map((k) => `<li${k === pin ? ' class="me"' : ''}><span>${esc(nl.pins.get(k).block.label)}</span><b>${esc(nl.pins.get(k).pin)}</b>${two ? '' : `<button class="cap-icon" data-cut="${esc(k)}" title="Disconnect this pin" aria-label="Disconnect ${esc(pinName(nl, k))}"><svg class="ico"><use href="#i-close"/></svg></button>`}</li>`).join('')}</ul>
+      ${how.length ? `<p class="muted small">${esc(how.join(', '))}</p>` : ''}
+      ${two || pin ? `<button class="wide" data-cut="${esc(pin || node.pins[0])}">${two ? 'Remove this connection' : `Disconnect ${esc(pinName(nl, pin))}`} <kbd>Del</kbd></button>` : ''}`;
+    pop.hidden = false;
+    const r = pop.getBoundingClientRect();
+    pop.style.left = `${Math.min(Math.max(10, e.clientX - r.width / 2), innerWidth - r.width - 10)}px`;
+    pop.style.top = `${Math.min(Math.max(70, e.clientY + 18), innerHeight - r.height - 80)}px`;
+    say(two ? `${pinName(nl, node.pins[0])} to ${pinName(nl, node.pins[1])}.` : `${node.pins.length} pins together: ${node.name}.`);
+  }
+  pop.addEventListener('click', (e) => { const k = e.target.closest('[data-cut]')?.dataset.cut; if (k) cutPin(k); });
+
+  // ---- pointer ----
+  const at = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#sheet-paper [data-pin], #sheet-paper [data-wire], #sheet-paper [data-block]');
+  view.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !landed || e.target.closest('#sheet-pop')) return;
+    e.preventDefault();
+    const t = at(e), key = t?.dataset.pin;
+    if (key) {
+      if (armed && armed !== key) { join(armed, key); return; }
+      if (armed === key) { cancel(); return; }
+      arm(key);
+      drag = { from: key, x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (armed) { cancel(); return; }
+    if (t?.dataset.wire) { pick(t.dataset.wire, t.dataset.pinOf, e); return; }
+    cancel();
+    if (t?.dataset.block) {
+      const p = model.plan.get(t.dataset.block);
+      drag = { block: t.dataset.block, x: e.clientX, y: e.clientY, from: toPage(e), home: [p.x, p.y], moved: false };
+    }
+  });
+  addEventListener('pointermove', (e) => {
+    if (!open || !landed) return;
+    if (drag?.block) {
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+      drag.moved = true;
+      const p = toPage(e), it = model.plan.get(drag.block);
+      drag.at = [drag.home[0] + p.x - drag.from.x, drag.home[1] + p.y - drag.from.y]
+        .map((v, i) => Math.round(Math.min(Math.max(v, i ? 24 : 16), i ? 154 - it.h : 281 - it.w) / 2) * 2);
+      const by = `translate(${drag.at[0] - drag.home[0]} ${drag.at[1] - drag.home[1]})`;
+      for (const g of [...el('data-body', drag.block), ...el('data-words', drag.block)]) g.setAttribute('transform', by);
+      const mine = new Set([...it.L, ...it.R]);
+      for (const g of paper.querySelectorAll('[data-node]')) {
+        const n = model.nl.nodes.find((x) => x.id === g.dataset.node);
+        g.classList.toggle('faded', g.dataset.sym ? mine.has(g.dataset.sym) : n.pins.some((k) => mine.has(k)));
+      }
+      return;
+    }
+    if (armed) { rubber(e); return; }
+    const t = at(e);
+    const id = t?.dataset.wire || (t?.dataset.pin && model.nl.nodeOf.get(t.dataset.pin)?.id);
+    for (const g of paper.querySelectorAll('[data-node]')) g.classList.toggle('near', !!id && g.dataset.node === id);
+  });
+  addEventListener('pointerup', (e) => {
+    if (!open || !drag) return;
+    const d = drag;
+    drag = null;
+    if (d.block) {
+      if (!d.moved || (d.at[0] === d.home[0] && d.at[1] === d.home[1])) { mountSvg(); return; }
+      const kept = freeze(model.plan);
+      const b = model.plan.get(d.block).block;
+      kept[d.block] = { at: d.at, ...(b.category === 'boards' ? { pins: kept[d.block].pins } : {}) }; // its pins may change side
+      ctx.edit((pr) => { pr.sheet = { ...pr.sheet, blocks: kept }; }).catch((err) => ctx.flash(err.message)).then(refresh);
+      return;
+    }
+    // dragged from pin to pin
+    const key = at(e)?.dataset.pin;
+    if (key && key !== d.from) join(d.from, key);
+    else if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) cancel();
+  });
+
+  // ---- keys; true when the sheet has taken it ----
+  function key(e) {
+    if (!open) return false;
+    if (e.ctrlKey || e.metaKey) { if (!e.key.match(/^[zys]$/i)) return false; cancel(); return false; }
+    if (e.key === '?') return false;
+    const k = e.key.toLowerCase();
+    if (k === 'escape') { if (armed || picked) cancel(); else setOpen(false); }
+    else if (k === 'w') setOpen(false);
+    else if (k === 'delete' || k === 'backspace') {
+      const pin = armed || picked?.pin || (picked?.node.pins.length === 2 ? picked.node.pins[0] : null);
+      if (pin && model.nl.nodeOf.get(pin)?.pins.length > 1) cutPin(pin);
+      else if (picked) say('Several pins meet here: take one out with its cross.');
+    } else if ((k === 'enter' || k === ' ') && document.activeElement?.dataset?.pin) {
+      const p = document.activeElement.dataset.pin;
+      if (armed && armed !== p) join(armed, p).then(() => el('data-pin', p)[0]?.focus());
+      else arm(p);
+    } else return !e.target.closest('button') && k !== 'tab';
+    e.preventDefault();
+    return true;
+  }
+
+  // ---------------------------------------------------------------- its bar
+  function setTheme(t) {
+    theme = t;
+    localStorage.setItem(THEME_KEY, t);
+    for (const b of $('sheet-bar').querySelectorAll('[data-theme]')) {
+      b.classList.toggle('on', b.dataset.theme === t);
+      b.setAttribute('aria-pressed', String(b.dataset.theme === t));
+    }
+    if (model) refresh();
+  }
+  $('sheet-bar').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.theme) setTheme(b.dataset.theme);
+    if (b.dataset.sheet === 'close') setOpen(false);
+    if (b.dataset.sheet === 'print') print();
+    if (b.dataset.sheet === 'tidy') { cancel(); ctx.edit((pr) => { delete pr.sheet; }).then(refresh); }
+  });
+  // on paper (or as a PDF): always the paper version, in sharp lines, one A4 page
+  async function print() {
+    refresh();
+    const css = document.createElement('style');
+    css.textContent = '@page { size: A4 landscape; margin: 0; }';
+    const box = document.createElement('div');
+    box.id = 'print-sheet';
+    box.innerHTML = draw({ theme: 'paper', hand: false, page: '#fff' });
+    document.head.append(css);
+    document.body.append(box);
+    const title = document.title;
+    document.title = `${model.info.title} wiring`;
+    await document.fonts.load("12px 'Architects Daughter'").catch(() => {});
+    addEventListener('afterprint', () => { css.remove(); box.remove(); document.title = title; }, { once: true });
+    window.print();
+  }
+  setTheme(theme);
+
+  return {
+    get open() { return open; },
+    get back() { return back; },
+    group, setOpen, schedule, refresh, cancel, key, resize, centre,
+    hit: (raycaster) => group.visible && raycaster.intersectObject(page).length > 0,
+    svg: (o) => { refresh(); return draw(o); },
+  };
+}

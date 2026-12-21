@@ -90,10 +90,21 @@ simulated hardware (in the spirit of Wokwi).
   served by a plain static server.
 - `js/project.js`: project / variant formats, `patchBoard` (new + legacy
   board keys), migration of old `inkstation-sim` configs (`migrateConfig`).
+- The wiring sheet: `js/wiring.js` (pure logic: the pin-to-pin connections read
+  out of wires + board items + nets, and written back; pins as `screen.BUSY`,
+  `@esp.GPIO10` on the board), `js/sheet-draw.js` (layout, line routing, the A4
+  SVG in mm, themes blueprint and paper), `js/sheet.js` (the page on the desk as
+  a texture, the camera landing on it, the same SVG over it to edit, printing).
+  Block positions: `sheet.blocks` in `dryfit.json`.
+  `node --test tests/wiring.test.mjs` after a change to the logic.
+- History: a step is `{scene, project}`; undo writes `dryfit.json` too. Every
+  project edit goes through `editProject`. When another browser reloads the
+  project it publishes nothing and applies the shared scene again.
 - `js/shapes.js`: design volumes (box, cylinder, extrude with wall).
 - `js/agent.js`: the `window.ink` API (state/describe/set/move/turn, shape,
   collisions (OBB SAT), fits, measure, view, section, run, save, board, block,
-  route, cables, project, library, add/removePart, wire/unwire). `ink.run(path)`
+  route, cables, project, library, add/removePart, connect/disconnect/
+  connections/sheet, wire/unwire). `ink.run(path)`
   looks in the project first, then in the app. Cable router: 2.5 mm voxel grid
   inside the thickest-walled volume, A* on 26 neighbours, then string pulling.
 - `js/live.js`: client side of the live sync (ignores the scenes of other
@@ -167,6 +178,7 @@ Examples / Library.
 
 Next: building by hand, without an agent (`docs/CONSTRUCTION.md`: selection of
 several things and groups, wiring, the perfboard bench, the checks), in four
-stages. Rule: whatever `window.ink` can do to a project, the interface can do
+stages. Stage 1 (undo of the project, the wiring sheet) is done (2026-12-21);
+next is stage 2, selecting several things and groups. Rule: whatever `window.ink` can do to a project, the interface can do
 too. Then the GitHub issues (build documents: #8), and new parts for the
 builds that use dryfit (the rocket).

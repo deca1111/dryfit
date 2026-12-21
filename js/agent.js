@@ -491,7 +491,7 @@ export function installAgent(ctx) {
     for (const g of out) if (g.wires.length > 1) g.name += ` · ${g.wires.length} wires`;
     return out;
   }
-  function cables({ show = false } = {}) {
+  function cables({ show = false, detail = false } = {}) {
     const encl = enclosure();
     const inside = encl ? insideOf(encl) : null;
     const parts = roots().map((c) => ({ c, boxes: obbs(c, -0.3) }));
@@ -555,6 +555,7 @@ export function installAgent(ctx) {
       r.ok = problems.length === 0;
       if (problems.length) r.problems = problems;
       r.type = kind;
+      if (detail) Object.assign(r, { mm: len, name: g.name.split(' · ')[0], ends: g.wires.map((w) => [w.from, w.to]) });
       out.push(r);
     }
     if (show) {
@@ -770,11 +771,27 @@ export function installAgent(ctx) {
       if (id === ctx.boardId) throw new Error('the perfboard is set up in dryfit.json by hand');
       if (!ctx.getProject().parts[id]) throw new Error(`no part ${id} in the project`);
       await ctx.editProject((pr) => {
+        ctx.disconnectPart(pr, id);
         delete pr.parts[id];
-        pr.wires = pr.wires.filter((w) => w.from[0] !== id && w.to?.[0] !== id);
       });
       return Object.keys(ctx.getProject().parts);
     },
+    // connect two pins: connect('screen.BUSY', 'esp.GPIO10'). The cable, the
+    // connector on the perfboard and the wire under it follow. disconnect takes
+    // one pin out of what it is tied to; connections() lists them all.
+    connect: (a, b) => ctx.connectPins(a, b).then((r) => r.text),
+    disconnect: (a) => ctx.disconnectPin(a).then((r) => r.text),
+    connections() {
+      const nl = ctx.getNetlist();
+      const name = (k) => k.replace(/^@/, '');
+      return {
+        connections: nl.nodes.filter((n) => n.pins.length > 1).map((n) => ({ name: n.name, kind: n.kind, pins: n.pins.map(name) })),
+        free: Object.fromEntries(nl.blocks.map((b) => [b.id, b.pins.filter((p) => (nl.nodeOf.get(p.key)?.pins.length || 0) < 2).map((p) => p.pin)]).filter(([, l]) => l.length)),
+      };
+    },
+    // the wiring sheet: sheet() opens it, sheet(false) closes it, sheet('svg')
+    // or sheet('svg', 'paper') returns the drawing
+    sheet: (what = true, theme) => ctx.sheet(what, theme),
     // add a wire between two anchors: wire(['board', 'sensor.SDA'], ['sensor2', 'SDA'], { kind: 'dupont', color: '#2f80ed' })
     // kind: dupont | ribbon | solder; anchors: ink.describe(id) lists none, ink.library(part).pins does
     async wire(from, to, { kind = 'dupont', color = '#888888', label, id, ...rest } = {}) {
@@ -817,6 +834,8 @@ export function installAgent(ctx) {
   project() · library(id?)       the project (parts, wires) · the parts library
   sim() · sim('tp', {usb: true}) · sim({step: 3600})   the simulation: read it, act on a part, run it
   add(id, part, {p, r, label}) · removePart(id)    add / remove a part (saved in dryfit.json)
+  connect('screen.BUSY', 'esp.GPIO10') · disconnect('screen.BUSY') · connections()   connections, pin to pin:
+       the cable, the board's connector and the wire under it follow · sheet(true|false|'svg')  the wiring sheet
   wire(from, to, {kind, color, label}) · unwire(index|id) · unwire(partA, partB)   cables, ends as [part, anchor]
   run('enclosures/desk.js', {D: 42})   run a script of the project (or of the app)
   save('Name')                    save the scene as a variant of the project`;

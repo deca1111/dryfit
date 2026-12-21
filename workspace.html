@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>dryfit</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/rubik@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/architects-daughter@5/index.css">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     {
@@ -51,6 +52,10 @@
       <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="8" width="17" height="8" rx="2"/><path d="M19.5 10.5h2v3h-2M6.5 12h4M8.5 10v4"/></symbol>
       <symbol id="i-switch" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="15.5" cy="12" r="2.8"/></symbol>
       <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.2h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.5z"/></symbol>
+      <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="1.5"/><path d="M6.5 8.5h4v4h-4zM14 14h3.5M10.5 10.5H14V16M16 8.5h2"/></symbol>
+      <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 17h-2"/><path d="M7 14h10v6H7z"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+      <symbol id="i-tidy" viewBox="0 0 24 24"><rect x="3.5" y="4" width="6" height="6" rx="1"/><rect x="14.5" y="4" width="6" height="6" rx="1"/><rect x="9" y="14.5" width="6" height="6" rx="1"/><path d="M9.5 7h5M12 7v7.5"/></symbol>
       <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h.01M11 14h.01M15 14h.01" stroke-width="2.4"/></symbol>
     </defs>
   </svg>
@@ -130,6 +135,7 @@
         <details class="sec" data-sec="wiring" open>
           <summary><span class="sec-ico wiring"><svg class="ico"><use href="#i-cable"/></svg></span><span class="sec-title">Wiring</span><span id="cable-count" class="count"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
           <p class="sec-note">Each cable: its length, what to buy, and the room for its plugs (14 mm plug + 6 mm to bend the wire).</p>
+          <button data-open-sheet class="wide" title="Connect the pins on paper (W)"><svg class="ico"><use href="#i-sheet"/></svg><span>Open the wiring sheet</span><kbd>W</kbd></button>
           <ul id="cable-list" class="cable-list"></ul>
           <button id="cable-show" class="wide"><svg class="ico"><use href="#i-eye"/></svg><span>Show the problems in the scene</span></button>
         </details>
@@ -236,11 +242,33 @@
     <button data-act="xray" class="led" title="The wiring under the board, drawn over everything"><svg class="ico"><use href="#i-xray"/></svg><span>X-ray</span></button>
     <button data-act="flip" class="led" title="Look at the solder side of the board, on its own (nothing moves in the layout)"><svg class="ico"><use href="#i-flip"/></svg><span>Underside</span></button>
     <span class="sep"></span>
+    <button data-open-sheet title="The wiring sheet: connect the pins on paper (W)"><svg class="ico"><use href="#i-sheet"/></svg><span>Wiring</span></button>
+    <span class="sep"></span>
     <button data-act="labels" class="led on" title="Part names in the scene"><svg class="ico"><use href="#i-tag"/></svg><span>Labels</span></button>
     <button data-act="wires" class="led on" title="Show the cables"><svg class="ico"><use href="#i-cable"/></svg><span>Cables</span></button>
     <button data-act="refs" class="led on" title="Objects on the desk (the mug, the clock), for scale"><svg class="ico"><use href="#i-mug"/></svg><span>Objects</span></button>
     <span class="sep"></span>
     <button data-act="reset" title="Every part back to its home position"><svg class="ico"><use href="#i-reset"/></svg><span>Reset</span></button>
+  </nav>
+
+  <!-- the wiring sheet, open: the page over the desk, the card of a connection, its bar -->
+  <section id="sheet-view" aria-label="Wiring sheet" hidden>
+    <div id="sheet-paper"></div>
+    <div id="sheet-pop" class="panel" hidden></div>
+  </section>
+  <nav id="sheet-bar" aria-label="Wiring sheet">
+    <button data-sheet="close" title="Back to the bench (W or Esc)"><svg class="ico"><use href="#i-back"/></svg><span>Bench</span></button>
+    <span class="sep"></span>
+    <p id="sheet-hint" role="status"></p>
+    <span class="sep"></span>
+    <button data-hist="undo" class="cap-icon" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ico"><use href="#i-undo"/></svg></button>
+    <button data-hist="redo" class="cap-icon" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
+    <button data-sheet="tidy" title="Arrange the blocks again, by themselves"><svg class="ico"><use href="#i-tidy"/></svg><span>Tidy up</span></button>
+    <span class="sep"></span>
+    <button data-theme="blueprint" class="led" title="White lines on blue">Blueprint</button>
+    <button data-theme="paper" class="led" title="Blue pencil on white">Paper</button>
+    <span class="sep"></span>
+    <button data-sheet="print" title="Print it, or save it as a PDF: one A4 page, on white"><svg class="ico"><use href="#i-print"/></svg><span>Print</span></button>
   </nav>
 
   <dialog id="help" class="panel help">
@@ -260,7 +288,8 @@
           <li>A selected part gets a 3D handle: <b>T</b> move, <b>R</b> rotate, <b>S</b> stretch (volumes), <b>L</b> its own axes</li>
           <li>Drag the blocks of the perfboard from hole to hole</li>
           <li><b>Add a part</b> (<b>A</b>): drag one from the library onto the mat</li>
-          <li><b>Delete</b>: remove the selected volume</li>
+          <li><b>The wiring sheet</b> (<b>W</b>, or click it behind the mat): click a pin, then the pin it goes to; click a line to remove it</li>
+          <li><b>Delete</b>: remove the selected part or volume</li>
         </ul>
       </section>
       <section>

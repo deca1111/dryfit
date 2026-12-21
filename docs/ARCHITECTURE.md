@@ -89,7 +89,8 @@ toggle that is on stays down with its LED lit.
   the parts tree (board items under the board), the wiring (what to buy, what
   fails) and the volumes. **Add a part** (or `A`) opens the parts library, a
   drawer of cutting mat at the scale of the thumbnails: drag a part onto the
-  mat.
+  mat. The wiring sheet (`W`) lies on the desk behind the mat: the connections
+  are drawn, made and removed there (`docs/CONSTRUCTION.md`).
 - **Running** (Run, only when the project has a simulation): the bench is
   powered, a green glow runs around the screen (amber when paused) and the
   room dims a little; the clock and the firmware run, a click on a switch or
@@ -206,13 +207,22 @@ my-project/                anywhere on disk
 - `wires`: the cables between parts, ends as `[part, anchor]`; `kind` is the
   default realisation (the board items' `conn` option of the variant can turn
   a Dupont cable into a soldered wire). An `id` lets the simulation find a wire.
+- `sheet` (optional): where the blocks lie on the wiring sheet,
+  `{ "blocks": { "<part or board item>": { "at": [x, y] } } }` in mm on the A4
+  page; without it the sheet lays itself out.
+- A connection made pin to pin (the sheet, `ink.connect`) is written as what it
+  takes to build it: a wire, a pin of a connector in `items`, a net. The
+  connectors dryfit made that way carry `"auto": true, "for": "<part>"`, get
+  the nearest free holes in the variants saved before them, and go with their
+  last wire.
 - The perfboard is the part that carries `items` (zero or one per project).
   Reference objects (library category `reference`, such as the mug) are left
   out of the measures.
 - `info` (on a part or a board item): what the info panel says about it in
   this project (`title`, `sub`, `rows`, `tip`); without it, its library entry.
-- Parts and wires are added with `ink.add()` / `ink.wire()` (and removed with
-  `ink.removePart()` / `ink.unwire()`); dryfit.py writes the file.
+- Parts and wires are added with `ink.add()`, `ink.connect()` / `ink.wire()` (and
+  removed with `ink.removePart()`, `ink.disconnect()` / `ink.unwire()`), or in
+  the interface; dryfit.py writes the file.
 
 A variant (`variants/<name>.json`) is one arrangement of those parts:
 

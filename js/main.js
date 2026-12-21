@@ -19,6 +19,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { projectDialog, chooseFolder } from './project-dialog.js';
+import { wiringSheet } from './sheet.js';
+import { placeMissing, connect, disconnect, disconnectPart, resolvePin, netlist } from './wiring.js';
 
 const lib = await loadLibrary();
 const PB = lib.module('prototyping/perfboard');
@@ -276,8 +278,14 @@ function disposeTree(obj) {
     for (const m of [].concat(o.material)) if (!sharedMats.has(m)) { m.map?.dispose(); m.dispose(); }
   });
 }
+const describeItems = (items) => PB.describeItems(items, lib);
+// what js/wiring.js needs to know about the project's surroundings
+const wiringEnv = () => ({ boardId: BOARD_ID, meta: (id) => lib.parts[id]?.meta, layout, describe: describeItems });
 function mountBoard() {
   if (!BOARD_ID) return;
+  // connectors dryfit made after this layout was saved: they get a place on it
+  const full = placeMissing(BOARD_DEF, layout, describeItems);
+  if (full.length && ready) flash(`No free holes left on the perfboard for ${full.map((id) => `${itemName(id).replace(/^The/, 'the')}`).join(', ')}: make it bigger, or move its blocks.`);
   let prev = null;
   if (board) {
     const g = board.group;
@@ -702,7 +710,7 @@ function floorPoint(e) {
 
 const canvas = renderer.domElement;
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || sheet?.open) return;
   if (tc.object && tc.axis !== null) { controls.enabled = false; drag = { gizmo: true }; return; }
   const hit = pick(e);
   if (!hit) { drag = { empty: true, x: e.clientX, y: e.clientY }; return; }
@@ -756,7 +764,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (drag) return;
   const hit = pick(e);
-  canvas.style.cursor = !hit ? 'default'
+  canvas.style.cursor = !hit ? (sheet?.hit(raycaster) ? 'pointer' : 'default')
     : mode === 'design' && hit.object?.userData.blockId && flipT === 0 ? 'move'
     : hit.compId ? 'grab' : 'pointer';
   hoverWire(hit && hit.wireId !== undefined ? hit.wireId : null);
@@ -769,7 +777,9 @@ canvas.addEventListener('pointerup', (e) => {
   canvas.style.cursor = 'default';
   if (d.gizmo) return;
   if (d.empty) {
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) select(null);
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4) return;
+    pick(e);
+    if (sheet?.hit(raycaster)) sheet.setOpen(true); else select(null);
     return;
   }
   if (d.wire !== undefined) { selectWire(d.wire); return; }
@@ -994,7 +1004,7 @@ function selectWire(i) {
   let label = w.label || `${w.from.join('.')} → ${w.to ? w.to.join('.') : ''}`;
   if (kind === 'solder') label = label.replace('Dupont F-F', 'Soldered wire');
   $('info-body').innerHTML = `
-    <h2><span class="swatch" style="background:${hex}"></span>${label}</h2>
+    <h2><span class="swatch" style="background:${hex}"></span>${esc(label)}</h2>
     <p class="sub">${WIRE_KIND[kind] || kind}</p>
     <dl><dt>From</dt><dd class="mono">${esc(w.from.join('.'))}</dd><dt>To</dt><dd class="mono">${esc(w.to ? w.to.join('.') : '—')}</dd>
     ${w.curve ? `<dt>Length</dt><dd class="mono">${fr(w.curve.getLength() / 10)} cm</dd>` : ''}</dl>`;
@@ -1023,13 +1033,15 @@ $('info').addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
   if (!act) return;
   if (act === 'rotate') rotateSelected();
-  if (act === 'remove-part' && selected) {
-    const id = selected, n = project.wires.filter((w) => w.from[0] === id || w.to?.[0] === id).length;
-    if (!confirm(`Remove “${id}” from the project${n ? ` with its ${n} wire${n > 1 ? 's' : ''}` : ''}? It is taken out of dryfit.json.`)) return;
-    select(null);
-    window.ink.removePart(id).then(() => log(`“${id}” removed from the project.`, 'ok'), (err) => log(`Cannot remove ${id}: ${err.message}.`, 'warn'));
-  }
+  if (act === 'remove-part') removeSelectedPart();
 });
+function removeSelectedPart() {
+  const id = selected, name = project.parts[id]?.label ?? id;
+  if (!project.parts[id] || id === BOARD_ID) return;
+  select(null);
+  window.ink.removePart(id).then(() => { log(`“${esc(name)}” removed from the project, with its connections.`, 'ok'); flash(`${name} removed. Ctrl+Z brings it back.`, 'ok'); },
+    (err) => log(`Cannot remove ${esc(id)}: ${esc(err.message)}.`, 'warn'));
+}
 function rotateSelected() {
   if (!selected) return;
   const root = comps[comps[selected].dragRoot];
@@ -1041,8 +1053,14 @@ function rotateSelected() {
 
 // ---------- toolbar ----------
 let camAnim = null;
-function goView(v) {
-  camAnim = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), v };
+// the camera turns around its target on the way (no swing near the top view),
+// and the free part of the window it is centred on slides along
+function goView(v, done = null) {
+  const s0 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  const s1 = new THREE.Spherical().setFromVector3(v.pos.clone().sub(v.target));
+  const turn = Math.atan2(Math.sin(s1.theta - s0.theta), Math.cos(s1.theta - s0.theta));
+  camAnim = { t0: performance.now(), s0, s1, turn, q0: controls.target.clone(), shift: { ...shift }, v, done };
+  frameView();
 }
 let labels = true;
 function setLabels(on) {
@@ -1113,6 +1131,7 @@ $('log-head').addEventListener('click', () => setLogOpen($('log').classList.cont
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if ($('help').open) return; // the dialog closes itself on Escape
+  if (sheet?.key(e)) return;
   const k = e.key.toLowerCase();
   if (e.key === '?') { e.preventDefault(); toggleHelp(true); return; }
   if (e.ctrlKey || e.metaKey) {
@@ -1126,15 +1145,18 @@ addEventListener('keydown', (e) => {
     if (k === 'r') setGizmo('rotate');
     if (k === 's') setGizmo('scale');
     if (k === 'l') toggleSpace();
-    if ((e.key === 'Delete' || e.key === 'Backspace') && comps[selected]?.shape) removeShape(selected);
+    if (e.key === 'Delete' || e.key === 'Backspace') { if (comps[selected]?.shape) removeShape(selected); else removeSelectedPart(); }
   } else if (k === 'r') rotateSelected();
   if (k === 'a' && mode === 'design') setLibraryOpen(!libOpen);
+  if (k === 'w') sheet.setOpen(true);
   if (e.key === ' ' && mode !== 'design' && SIM && !e.target.closest('button')) { e.preventDefault(); setSpeed(speed === 0 ? lastSpeed : 0); }
   if (e.key === 'Escape') { if (libOpen && !selected) setLibraryOpen(false); else select(null); }
 });
 
 // Keep the workbench centred in the free space between the side panels (and
 // below the top bar); the toolbar and the gizmo bar sit in its middle (--cx).
+const shift = { x: 0, y: 0 }, shiftTo = { x: 0, y: 0 }; // the centre of the view, off the middle of the window (px)
+let sheet = null; // the wiring sheet (js/sheet.js), once the scene is there
 function frameView() {
   camera.aspect = innerWidth / innerHeight;
   const vis = (el) => el && getComputedStyle(el).display !== 'none';
@@ -1144,13 +1166,22 @@ function frameView() {
   const top = vis($('topbar')) ? $('topbar').getBoundingClientRect().bottom : 0;
   const dx = (left + right) / 2 - innerWidth / 2;
   document.documentElement.style.setProperty('--cx', `${(left + right) / 2}px`);
-  camera.setViewOffset(innerWidth, innerHeight, -dx, -top / 2, innerWidth, innerHeight);
+  shiftTo.x = -dx;
+  shiftTo.y = -top / 2;
+  if (sheet?.open) { const c = sheet.centre(); shiftTo.x = innerWidth / 2 - c.x; shiftTo.y = innerHeight / 2 - c.y; }
+  if (!camAnim) setShift(shiftTo.x, shiftTo.y);
   camera.updateProjectionMatrix();
+}
+function setShift(x, y) {
+  shift.x = x;
+  shift.y = y;
+  camera.setViewOffset(innerWidth, innerHeight, x, y, innerWidth, innerHeight);
 }
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   labelRenderer.setSize(innerWidth, innerHeight);
   frameView();
+  sheet?.resize();
 });
 frameView();
 
@@ -1193,6 +1224,7 @@ function endUnderside() { // at once, back to the layout
 function showOnlyBoard(on) {
   for (const c of Object.values(comps)) if (c.dragRoot !== BOARD_ID) c.group.visible = !on && (!c.reference || showRefs);
   deskClock.group.visible = !on && showRefs;
+  sheet.group.visible = !on;
   for (const w of wires) w.mesh.visible = showWires && !on;
   rebuildWiresFor(null); // the plugs
 }
@@ -1283,6 +1315,7 @@ function renderOverview() {
     nShapes ? `${nShapes} volume${nShapes === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
 }
 function updateDesignUi() {
+  sheet?.schedule();
   renderOverview();
   if (!board) {
     const all = new THREE.Box3();
@@ -1609,6 +1642,7 @@ function setVariant(name, cfg = null) {
   currentVariant = name || null;
   savedVariant = cfg && migrateConfig(cfg);
   if (currentVariant) localStorage.setItem(VARIANT_KEY, currentVariant); else localStorage.removeItem(VARIANT_KEY);
+  sheet?.schedule();
   updateVariantUi();
   if (currentVariant && !cfg) {
     readSaved(name).then((c) => { if (currentVariant === name) { savedVariant = c; updateVariantUi(); } }, () => {});
@@ -1709,8 +1743,8 @@ function applyConfig(input, { fromHistory = false, keepSelection = false } = {})
 
 // ---- the project itself (parts and wires): edited through window.ink ----
 // The scene follows the new project: parts gone are removed, new ones are
-// added at their home position, every wire is rebuilt. The perfboard and its
-// items are edited in dryfit.json by hand for now.
+// added at their home position, every wire is rebuilt, and so is the perfboard
+// when its items or its nets changed.
 function syncProject(next) {
   const prev = project;
   for (const id of Object.keys(prev.parts)) {
@@ -1719,13 +1753,22 @@ function syncProject(next) {
     if (!n || n.part !== prev.parts[id].part || JSON.stringify(n.params) !== JSON.stringify(prev.parts[id].params)) removePart(id);
   }
   project = next;
-  if (BOARD_ID) BOARD_DEF = next.parts[BOARD_ID];
+  clearWires();
+  if (BOARD_ID) {
+    BOARD_DEF = next.parts[BOARD_ID];
+    const what = ({ items, nets, netColors }) => JSON.stringify([items, nets, netColors]);
+    if (what(BOARD_DEF) !== what(prev.parts[BOARD_ID])) {
+      for (const id of Object.keys(prev.parts[BOARD_ID].items)) if (!BOARD_DEF.items[id]) delete layout.items[id];
+      endUnderside();
+      renderBoardPanel();
+      mountBoard();
+    }
+  }
   for (const [id, def] of Object.entries(next.parts)) if (id !== BOARD_ID && !comps[id]) addPart(id, def);
   for (const [id, def] of Object.entries(next.parts)) {
     const lab = comps[id]?.labelEl;
     if (lab && def.label && def.label !== prev.parts[id]?.label) lab.textContent = def.label;
   }
-  clearWires();
   addProjectWires();
   applyPartOptions();
   rebuildWiresFor(null);
@@ -1740,6 +1783,7 @@ function syncProject(next) {
 // fn changes a copy of the project; checked, applied to the scene, then saved
 // to <project>/dryfit.json through dryfit.py and shared with the other browsers
 async function editProject(fn) {
+  flushHistory();
   const next = JSON.parse(JSON.stringify(project));
   next.parts ||= {};
   next.wires ||= [];
@@ -1755,30 +1799,69 @@ async function editProject(fn) {
   // the new wires must reach real anchors, or the edit is undone
   const lost = (next.wires || []).length - wires.length;
   if (lost > 0) { syncProject(before); throw new Error(`${lost} wire(s) point to anchors that do not exist (see the console)`); }
+  saveBoard();
   saveLayout();
-  const saved = await store.writeProject(project).then(() => true, (err) => { console.warn(err); return false; });
-  liveBus.publish({ project: { dir: PROJECT_DIR, rev: Date.now() } });
-  liveBus.publishConfig();
-  if (!saved) log(`Cannot write ${inProject('dryfit.json')}: the change is only in this page.`, 'warn');
+  recordHistory(true);
+  await writeProject();
   return result;
 }
-// another browser changed the project file: load it again
+// one write at a time, in order: undo can follow an edit at once
+let writing = Promise.resolve();
+function writeProject() {
+  const data = project;
+  writing = writing.then(async () => {
+    const saved = await store.writeProject(data).then(() => true, (err) => { console.warn(err); return false; });
+    liveBus.publish({ project: { dir: PROJECT_DIR, rev: Date.now() } });
+    liveBus.publishConfig();
+    if (!saved) log(`Cannot write ${esc(inProject('dryfit.json'))}: the change is only in this page.`, 'warn');
+  });
+  return writing;
+}
+// connections, pin to pin (js/wiring.js): the cable, the connector on the board
+// and the wire under it follow. Pins as 'screen.BUSY', 'esp.GPIO10'.
+const connectPins = (a, b) => editProject((pr) => {
+  const env = wiringEnv();
+  return connect(pr, env, resolvePin(pr, env, a), resolvePin(pr, env, b));
+});
+const disconnectPin = (a) => editProject((pr) => {
+  const env = wiringEnv();
+  return disconnect(pr, env, resolvePin(pr, env, a));
+});
+// another browser changed the project file: load it again. → true if it was
+// different; the shared scene is applied next, and both make one step
 async function reloadProject(v) {
-  if (!v || !store.sameProject(v.dir)) return;
+  if (!v || !store.sameProject(v.dir)) return false;
   const next = await store.readProject();
-  if (JSON.stringify(next) !== JSON.stringify(project)) syncProject(next);
+  if (JSON.stringify(next) === JSON.stringify(project)) return false;
+  flushHistory();
+  hist.restoring = true;
+  try { syncProject(next); } finally { hist.restoring = false; }
+  return true;
 }
 
 // ---- history: one snapshot after each change; rapid changes (typing a size) are merged ----
-function snapshot() { const c = getConfig(''); delete c.savedAt; delete c.name; return JSON.stringify(c); }
+// A step holds the scene and the project (parts, wires, nets): adding a part or
+// a connection is undone like a move.
+function snapshot() {
+  const c = getConfig('');
+  delete c.savedAt;
+  delete c.name;
+  // always in the same order: a part that comes back is the last one built
+  const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+  c.parts = sorted(c.parts);
+  if (c.board?.items) c.board = { ...c.board, items: sorted(c.board.items) };
+  return JSON.stringify(c);
+}
 function recordHistory(now = false) {
   if (hist.restoring || !ready) return;
   clearTimeout(hist.timer);
   hist.timer = 0;
   const push = () => {
     hist.timer = 0;
-    const snap = snapshot();
-    if (snap === hist.list[hist.idx]) return;
+    const snap = { scene: snapshot(), project: JSON.stringify(project) };
+    const last = hist.list[hist.idx];
+    if (last && last.scene === snap.scene && last.project === snap.project) return;
+    if (last?.project === snap.project) snap.project = last.project; // one copy in memory
     hist.list.length = hist.idx + 1;
     hist.list.push(snap);
     if (hist.list.length > 100) hist.list.shift();
@@ -1792,26 +1875,34 @@ function flushHistory() { if (hist.timer) recordHistory(true); }
 function undo() {
   flushHistory();
   if (hist.idx <= 0) { log('Nothing to undo.', ''); return; }
-  hist.idx--;
-  applyConfig(JSON.parse(hist.list[hist.idx]), { fromHistory: true });
+  goToStep(hist.idx - 1);
+}
+function goToStep(idx) {
+  hist.idx = idx;
+  const step = hist.list[idx];
+  const edited = step.project !== JSON.stringify(project);
+  if (edited) {
+    hist.restoring = true;
+    try { select(null); syncProject(JSON.parse(step.project)); } finally { hist.restoring = false; }
+  }
+  applyConfig(JSON.parse(step.scene), { fromHistory: true });
   updateHistoryUi();
-  liveBus.publishConfig();
+  if (edited) writeProject(); else liveBus.publishConfig();
 }
 function redo() {
   flushHistory();
   if (hist.idx >= hist.list.length - 1) return;
-  hist.idx++;
-  applyConfig(JSON.parse(hist.list[hist.idx]), { fromHistory: true });
-  updateHistoryUi();
-  liveBus.publishConfig();
+  goToStep(hist.idx + 1);
 }
 function updateHistoryUi() {
   $('cfg-undo').disabled = hist.idx <= 0;
   $('cfg-redo').disabled = hist.idx >= hist.list.length - 1;
+  for (const h of ['undo', 'redo']) document.querySelector(`#sheet-bar [data-hist="${h}"]`).disabled = $(`cfg-${h}`).disabled;
   updateVariantUi();
 }
 $('cfg-undo').addEventListener('click', undo);
 $('cfg-redo').addEventListener('click', redo);
+$('sheet-bar').addEventListener('click', (e) => { const h = e.target.closest('[data-hist]')?.dataset.hist; if (h) sheet.cancel(); if (h === 'undo') undo(); if (h === 'redo') redo(); });
 
 // ---- named configs kept in this browser ----
 function localConfigs() {
@@ -2132,7 +2223,9 @@ document.addEventListener('drop', (e) => {
   const at = dropPoint(e);
   if (at) addFromLibrary(partId, at);
 });
-$('lib-search').addEventListener('input', (e) => libView?.filter(e.target.value));$('prj-recent').addEventListener('click', (e) => { const p = e.target.closest('[data-path]')?.dataset.path; if (p) goToProject(p); });
+$('lib-search').addEventListener('input', (e) => libView?.filter(e.target.value));
+for (const b of document.querySelectorAll('[data-open-sheet]')) b.addEventListener('click', () => sheet.setOpen(true));
+$('prj-recent').addEventListener('click', (e) => { const p = e.target.closest('[data-path]')?.dataset.path; if (p) goToProject(p); });
 
 // =====================================================================
 // Main loop
@@ -2194,14 +2287,18 @@ function frame(now) {
   }
   for (const c of Object.values(comps)) if (c.update && !c.shape) c.update(dt, time); // animated parts (the mug's steam)
 
+  const arrived = camAnim && now - camAnim.t0 >= 900 ? camAnim : null;
   if (camAnim) {
     const f = Math.min(1, (now - camAnim.t0) / 900);
     const e = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
-    camera.position.lerpVectors(camAnim.p0, camAnim.v.pos, e);
-    controls.target.lerpVectors(camAnim.q0, camAnim.v.target, e);
-    if (f >= 1) { camAnim = null; savePrefs(); }
+    const { s0, s1, turn, q0, v, done } = camAnim, mix = THREE.MathUtils.lerp;
+    controls.target.lerpVectors(q0, v.target, e);
+    camera.position.setFromSphericalCoords(mix(s0.radius, s1.radius, e), mix(s0.phi, s1.phi, e), s0.theta + turn * e).add(controls.target);
+    setShift(mix(camAnim.shift.x, shiftTo.x, e), mix(camAnim.shift.y, shiftTo.y, e));
+    if (f >= 1) { camera.position.copy(v.pos); camAnim = null; }
   }
   controls.update();
+  if (arrived) { arrived.done?.(); savePrefs(); }
   if (SIM) updateUi(now);
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
@@ -2211,6 +2308,23 @@ function frame(now) {
 if (firmwareFactory) {
   try { sim.setFirmware(firmwareFactory(sim)); } catch (err) { console.warn(err); log(`The firmware stub does not start: ${esc(err.message)}`, 'warn'); }
 }
+sheet = wiringSheet({
+  $, scene, camera, boardId: BOARD_ID, anisotropy: renderer.capabilities.getMaxAnisotropy(),
+  project: () => project, env: wiringEnv, variant: () => currentVariant,
+  boardText: () => (layout ? `${BOARD_DEF.label || 'Perfboard'}, ${layout.cols} × ${layout.rows} holes` : ''),
+  cables() { if (!window.ink) return []; window.ink.route(); return window.ink.cables({ detail: true }); }, // new cables find their way first
+  edit: (fn) => editProject((pr) => fn(pr, wiringEnv())),
+  flash, log: (t) => log(`${esc(t)}.`, 'ok'),
+  target: () => controls.target,
+  beforeOpen() { // the desk as it is: no underside view, no drawer, nothing selected
+    if (flipPose) { const v = flipView; endUnderside(); if (v) { camera.position.copy(v.pos); controls.target.copy(v.target); } }
+    setLibraryOpen(false);
+    select(null);
+    if (!$('toast').className.startsWith('msg-')) $('toast').classList.add('hide');
+  },
+  fly(v, done) { controls.enabled = !sheet.open; goView(v, done); },
+  jump(v) { camAnim = null; camera.position.copy(v.pos); controls.target.copy(v.target); controls.update(); frameView(); },
+});
 const simLabel = (id) => project.parts[id]?.label ?? BOARD_DEF?.items?.[id]?.label ?? (comps[id]?.part && lib.meta(comps[id].part).name) ?? id;
 panel = simPanel($('sim-panel'), sim, { labelOf: simLabel });
 updateDesignUi();
@@ -2223,7 +2337,7 @@ function savePrefs() {
     mode, wires: showWires, mug: showRefs, labels, xray, log: !$('log').classList.contains('collapsed'),
     lib: libOpen,
     speed: mode === 'design' ? speedBeforeDesign : speed, open,
-    camera: { pos: camera.position.toArray(), target: controls.target.toArray() },
+    camera: { pos: (sheet?.back || { pos: camera.position }).pos.toArray(), target: (sheet?.back || controls).target.toArray() },
   }));
 }
 (function restorePrefs() {
@@ -2250,7 +2364,8 @@ setTimeout(() => $('toast').classList.add('hide'), 9000);
 window.__sim = { sim, comps, wires };
 window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
-  wires, lib, sim, getProject: () => project, editProject, boardId: BOARD_ID, projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
+  wires, lib, sim, getProject: () => project, editProject, connectPins, disconnectPin,
+  sheet: (what, theme) => (what === 'svg' ? sheet.svg(theme ? { theme } : {}) : sheet.setOpen(!!what)), disconnectPart: (pr, id) => disconnectPart(pr, wiringEnv(), id), getNetlist: () => netlist(project, wiringEnv()), boardId: BOARD_ID, projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
   getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   select, setMode, setShowWires, log, undo, redo, setLabels, frameView, refsShown: () => showRefs,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },
@@ -2273,7 +2388,8 @@ window.ink.live = installLive({
   },
   backupLocal: backupScene,
   setCamera(pos, target) {
-    camAnim = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), v: { pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target) } };
+    if (!sheet.open) goView({ pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target) });
   },
 }); // handy for poking around in the console
+sheet.refresh();
 window.ink.refreshCables?.(); // the Wiring list, now that the agent API exists

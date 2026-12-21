@@ -2,7 +2,7 @@
 // The server keeps one shared state made of fields:
 //   config  the scene (the variant: board layout, part positions, volumes) and
 //           the name of the variant it comes from, tagged with its project folder; a browser on another project ignores it
-//   project {dir, rev}: that project's dryfit.json changed (parts or wires added)
+//   project {dir, rev}: that project's dryfit.json changed (parts, wires, nets)
 //   banner  Claude's last message      marks   collision zones, dimension lines
 //   camera  the last view Claude framed (followed only if "Suivre les vues" is on)
 // Each browser publishes a field when it changes locally and applies the fields
@@ -83,14 +83,21 @@ export function installLive(ctx) {
     const ps = JSON.stringify(st.project);
     if (st.project && ps !== known.project) {
       known.project = ps;
-      if (prefs.sync) try { await ctx.reloadProject(st.project); } catch (err) { console.warn('project reload', err); }
+      // a part that is back stands at its home position until the shared scene is
+      // applied again: say nothing meanwhile, and take that scene even if it came first
+      if (prefs.sync) {
+        applyingRemote = true;
+        try { if (await ctx.reloadProject(st.project)) delete known.config; }
+        catch (err) { console.warn('project reload', err); }
+        finally { applyingRemote = false; }
+      }
     }
     for (const [k, v] of Object.entries(st)) {
       if (k === 'project') continue;
       const s = JSON.stringify(v);
       if (s === known[k]) continue;
       // our own value from before a newer one (an undo right after a move): the newer one is on its way
-      if (data.client === client && sent[k]?.includes(s)) continue;
+      if (data.client === client && known[k] !== undefined && sent[k]?.includes(s)) continue;
       known[k] = s;
       if (!prefs.sync) continue;
       if (k === 'config') applyConfig(v, data.author);

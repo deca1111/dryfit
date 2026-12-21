@@ -45,7 +45,7 @@ const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
 // ---------------------------------------------------------------- items
 // Size in holes and every named pin → hole offset, for each item.
-function describeItems(items, lib) {
+export function describeItems(items, lib) {
   const out = {};
   for (const [id, it] of Object.entries(items)) {
     let size, pins = {};

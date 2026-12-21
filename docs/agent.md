@@ -39,8 +39,8 @@ my-project/
 └─ firmware/stub.js optional: plays the firmware in the simulation
 ```
 
-`ink.add`, `ink.removePart`, `ink.wire` and `ink.unwire` edit `dryfit.json`
-through the server. Positions you change with `ink.set` / `ink.move` are the
+`ink.add`, `ink.removePart`, `ink.connect`, `ink.disconnect`, `ink.wire` and
+`ink.unwire` edit `dryfit.json` through the server. Positions you change with `ink.set` / `ink.move` are the
 scene's; `ink.save('Name')` writes them as a variant. Commit the project in
 its own repo, not in dryfit.
 
@@ -60,7 +60,8 @@ its own repo, not in dryfit.
 | What is there | `ink.state()` (parts, volumes, overall size), `ink.describe(id)` (position, box, size), `ink.project()`, `ink.library()` (part ids) / `ink.library(partId)` (its `part.json`: pins, options, description) |
 | Place | `ink.set(id, {p, r, ...options})`, `ink.move(id, [dx, dy, dz])`, `ink.turn(id, 'y', 90)`, `ink.drop(id, idBelow)` |
 | Add or remove a part | `ink.add(id, 'sensors/aht20-bmp280', {p, r, label})`, `ink.removePart(id)` |
-| Wire | `ink.wire([partA, pinA], [partB, pinB], {kind: 'dupont'│'ribbon'│'solder', color, label})`, `ink.unwire(partA, partB)` |
+| Connect | `ink.connect('screen.BUSY', 'esp.GPIO10')`, `ink.disconnect('screen.BUSY')`: pin to pin; the cable, the connector on the perfboard and the wire under it follow. `ink.connections()` lists them and the free pins. `ink.sheet()` opens the wiring sheet, `ink.sheet('svg', 'paper')` returns the drawing |
+| One cable | `ink.wire([partA, pinA], [partB, pinB], {kind: 'dupont'│'ribbon'│'solder', color, label})`, `ink.unwire(partA, partB)` |
 | Volumes (the enclosure) | `ink.shape({type: 'box'│'rbox'│'cylinder'│'extrude', dims: [x, y, z], p, r, name, wall})`, `ink.remove(id)`, `ink.clearShapes()` |
 | Check | `ink.collisions()`, `ink.fits(shellId)`, `ink.cables()` (length, Dupont to buy, room in front of each plug, `problems`), `ink.measure(a, b, {label})` |
 | Perfboard | `ink.board({cols, rows, mm, standoff, items})`, `ink.block(item, [col, row])` |

@@ -1,13 +1,13 @@
 # Building by hand
 
-Design of the construction tools: selecting several things, groups, wiring and
-the perfboard bench. Status: **proposed** (2026-12-21), nothing built yet.
+Design of the construction tools: wiring, selecting several things, groups and
+the perfboard bench. Status (2026-12-21): stage 1 is built, stages 2 to 4 are not.
 
 ## Why
 
-dryfit was driven by an AI agent first, and the interface followed. Today a
-person alone can place parts, but cannot connect them, cannot change what is on
-the perfboard, and cannot even ask whether the build fits.
+dryfit was driven by an AI agent first, and the interface followed. A person
+alone could place parts, but not connect them, not change what is on the
+perfboard, and not even ask whether the build fits.
 
 **The rule from now on: what `window.ink` can do to a project, a person can do
 in the interface.** An agent makes some things faster; dryfit must stay fully
@@ -16,16 +16,16 @@ usable without one.
 Goals:
 
 - design a project from an empty folder to a wired, checked build, by hand;
-- connections are automatic by default (path, colour, kind of cable), and each
-  of these can be changed by hand, one connection at a time;
+- connections are made pin to pin, and the rest is automatic (path, colour, kind
+  of cable, connector on the board); each can be changed by hand later;
 - one way to work on a set of things: open it, alone on screen, change what is
   inside, close it.
 
-Not goals: a schematic editor, a PCB layout tool, copper tracks. Printable
-build documents come after ([issue #8](https://github.com/deca1111/dryfit/issues/8)).
+Not goals: a full schematic editor (symbols, hierarchy, simulation), a PCB
+layout tool, copper tracks. The other printable build documents come after ([issue #8](https://github.com/deca1111/dryfit/issues/8)).
 
-It fails if hand wiring is slower than writing `dryfit.json`, or if an automatic
-path overwrites one that was set by hand.
+It fails if hand wiring is slower than writing `dryfit.json`, or if something
+automatic overwrites what was set by hand.
 
 ## What the interface is missing
 
@@ -33,25 +33,60 @@ path overwrites one that was set by hand.
 |---|---|---|
 | `add`, `removePart`, `set` (options), `shape`, `sim`, `save`, `undo` | yes | |
 | `cables` | yes (Wiring section) | |
-| `move`, `turn` | with the handle; no typed values for a part | 1 |
-| `select` | one thing at a time | 1 |
-| `wire`, `unwire` | no | 2 |
+| `connect`, `disconnect`, `connections` | yes (the wiring sheet) | 1, done |
+| `wire`, `unwire` (one cable, its kind and colour) | made by the sheet; no way to change the kind or the colour | 3 |
+| `move`, `turn` | with the handle; no typed values for a part | 2 |
+| `select` | one thing at a time | 2 |
 | `board`: size and mounting | yes; not the real size in mm nor the standoffs | 3 |
 | `block` | dragging a block works, nothing says so | 3 |
-| board items and nets | no (nor in the API: `dryfit.json` by hand) | 3 |
+| board items and nets | the connectors and their nets follow the sheet; modules and passives by hand in `dryfit.json` | 3 |
 | `collisions`, `fits` | no | 4 |
 | `section`, `measure`, `view` (front, left…) | no (3D and Top only) | 4 |
 | `run` (enclosure scripts) | no | 4 |
 
 Each stage adds the missing calls to `window.ink` as well, so both stay level.
 
-**Undo.** The history holds the scene only (`getConfig`): adding or removing a
-part or a cable is not undone by Ctrl+Z. Before anything is wired by hand, a
-history entry must hold the project too (`parts`, `wires`, board items and
-nets), and going back writes `dryfit.json` again. This is the first job of
-stage 1.
+## Stage 1: undo, and the wiring sheet (built)
 
-## Stage 1: several things at once, and groups
+**Undo.** A step of the history holds the scene and the project (`parts`,
+`wires`, board items and nets), and going back writes `dryfit.json` again. So
+adding or removing a part or a connection is undone like a move, and removing a
+part no longer asks first.
+
+**The sheet.** An A4 drawing of the connections lies on the desk behind the mat,
+always visible, drawn again when the wiring changes. `W`, a click on it, or the
+Wiring button brings the camera to rest straight above it; Esc goes back to
+where the camera was.
+
+- Click a pin, then the pin it goes to (or drag from one to the other).
+- Click a line or a symbol to see what it connects and to remove it: the whole
+  connection when it has two pins, one pin at a time when more meet there (the
+  ground). Delete works too.
+- Drag a block to move it; Tidy up lays the sheet out again.
+- Blueprint on screen by default, or paper. Print always gives the paper
+  version, one A4 page (which also makes the PDF).
+- At the bottom: the cables with what to buy, and what is not connected or
+  cannot reach.
+
+**What follows by itself.** The sheet knows only pins. `js/wiring.js` reads the
+pin-to-pin connections out of the cables, the connectors of the board and its
+nets, and writes them back: a new part gets a connector near the pins it is tied
+to, a cable, and wires under the board; they go when they are no longer used.
+Black for the ground, red for power, a free colour otherwise. A supply straight
+to the ground is refused.
+
+**Data.** Only the place of the blocks on the sheet is new, in `dryfit.json`,
+once one was moved or a connection was edited:
+
+```json
+"sheet": { "blocks": { "button": { "at": [242, 116] } } }
+```
+
+A connector dryfit made is a board item with `"auto": true, "for": "<part>"`. A
+variant saved before it existed does not know its place: it gets the nearest free
+holes when that variant is opened.
+
+## Stage 2: several things at once, and groups
 
 **Selecting**
 
@@ -88,37 +123,6 @@ collisions and the baseline do not change. API: `ink.select([ids])`,
 `ink.group(name, ids)`, `ink.ungroup(id)`, `ink.open(id)`, and `move` / `turn`
 take a group.
 
-## Stage 2: connecting
-
-**Making a connection**
-
-- The Wire tool (`W`) shows every free pin as a dot, with its name on hover.
-  Click a pin, then another: the connection is made. Esc stops.
-- A cable follows the pointer meanwhile. Pins that make no sense are dimmed,
-  and a power pin going to ground asks first (from the pins' `role`).
-- Everything else is chosen for you: black for ground, red for power, the next
-  free colour otherwise; Dupont when both ends take a plug, else soldered; the
-  path from the existing router.
-
-**Changing one.** Clicking a cable opens it in the inspector: name, colour,
-kind, both ends (each can be plugged elsewhere), length, Remove.
-
-**Its path** is *Automatic* or *By hand*. Dragging a cable adds a point it must
-go through, and makes the path *By hand*; points can be moved and removed;
-*Back to automatic* clears them. The router never touches a path set by hand;
-the checks (length, room, collisions) still apply to it.
-
-**Data.** The connection is in the project (`wires`), its path in the variant,
-since it depends on where the parts are:
-
-```json
-"paths": { "tp.OUT+>switch.1": [[-20, 12, 4], [-28, 18, 6]] }
-```
-
-A cable is named by its `id`, else by its two ends. API: `ink.wire`,
-`ink.unwire` as today, plus `ink.rewire(which, {from, to, kind, color, label})`
-and `ink.path(which, points | null)`.
-
 ## Stage 3: the perfboard bench
 
 Opening the perfboard gives a bench of its own: the board flat, seen from
@@ -127,8 +131,9 @@ above, with Underside to turn it over.
 - **Placing.** Blocks move from hole to hole, as they already do. The library
   shows what can go on a board: modules that have a `footprint`, pin headers,
   solder pads, resistors, capacitors. R turns a block a quarter turn.
-- **Connecting.** The same Wire tool, from hole to hole. A connection between
-  two pins of the board is a wire underneath.
+- **Connecting.** From hole to hole, as on the sheet. A connection between two
+  pins of the board is a wire underneath. The sheet shows it too.
+- **Cables** from the board to a part: kind and colour in the inspector.
 - **The wires underneath** are automatic: each net is chained from pin to
   nearest pin. Moving an end, or drawing a wire yourself, sets that net by
   hand: its wires stay as drawn until *Back to automatic*. A net that is not
@@ -160,6 +165,11 @@ API: `ink.board({ items })` also adds and removes items, `ink.net(name, pins)`,
 
 ## Later
 
+**Cable paths by hand.** A cable is routed automatically; making it go through
+chosen points in 3D is slow to do with a mouse and rarely needed. If it is: the
+points go in the variant, since they depend on where the parts are, and the
+router leaves that cable alone.
+
 Several perfboards in one project: the code assumes one (`BOARD_ID`), and
 stages 1 to 3 do not need more.
 
@@ -177,7 +187,8 @@ stages 1 to 3 do not need more.
 
 | | For | Against |
 |---|---|---|
-| **Pin to pin, automatic path that can be taken over** (chosen by Léo) | fast, and exact where it matters | two states to keep apart, shown clearly |
+| **Pin to pin on a 2D sheet, the rest automatic** (chosen by Léo) | readable, fast, prints as a wiring diagram; one place for every connection | a second view to keep in step with the scene |
+| Pin to pin in the 3D scene | nothing to switch to | small pins, hidden behind parts; crowded past ten wires |
 | Every wire drawn hole by hole | the drawing is the soldering plan | slow for a first idea |
 | Nets only | the least work | what is drawn is not what gets soldered |
 

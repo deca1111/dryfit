@@ -18,6 +18,9 @@ them, and the tool tells you whether everything fits.
   shell", dimension lines, section views.
 - **Cables**: routed automatically inside the enclosure, with their real
   length, the Dupont cable to buy and the room in front of each plug.
+- **Wiring sheet**: an A4 blueprint lying on the desk. Click a pin, then the
+  pin it goes to; the cables, connectors and perfboard wires follow in 3D. It
+  prints as a wiring diagram.
 - **Perfboard layout**: move the modules from hole to hole, swap straight
   Dupont, right-angle headers or soldered wires, see the wiring underneath.
 - **Enclosure scripts**: parametric volumes (extruded profiles, bosses,
@@ -60,14 +63,15 @@ menu first.
   mug's drink, the USB cable…), turn and remove, the details folded under
   *About*. The left panel lists the project's parts, its wiring (with what to
   buy and what fails) and its volumes; **Add a part** (or A) opens the
-  library: drag a part onto the mat.
+  library: drag a part onto the mat. **Wiring** (or W) goes over to the wiring
+  sheet: click two pins to connect them, a line to remove it.
 - **Run** (when the project has a simulation): the bench is powered (a green
   glow runs around it), the clock and the firmware stub run, click a switch
   or a button to use it; the left panel shows what each part does, and the
   alarm clock on the desk follows the simulated time. **Stop** goes back to
   building.
 - **Variants**: save layouts from the top bar and switch between them;
-  Ctrl+Z undoes anything.
+  Ctrl+Z undoes anything, added and removed parts and connections included.
 - Press **?** for the controls.
 
 A project is a folder:
