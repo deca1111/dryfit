@@ -81,7 +81,9 @@
             "c1": [6, 2],
             "c2": [7, 2]
           },
-          "silkscreen": { "text": "2×1 MΩ + 100 nF" },
+          "silkscreen": {
+            "text": "2×1 MΩ + 100 nF"
+          },
           "info": {
             "title": "2 × 1 MΩ divider + 100 nF",
             "sub": "To measure the battery",
@@ -165,11 +167,6 @@
           "pins": ["screen.SCL", "esp.GPIO4"]
         },
         {
-          "net": "spi",
-          "name": "SPI data",
-          "pins": ["screen.SDA", "esp.GPIO6"]
-        },
-        {
           "net": "i2c",
           "name": "I²C SCL",
           "pins": ["sensor.SCL", "esp.GPIO21"]
@@ -183,6 +180,11 @@
           "net": "btn",
           "name": "Wake",
           "pins": ["button.BTN", "esp.GPIO5"]
+        },
+        {
+          "net": "signal",
+          "name": "SDA",
+          "pins": ["screen.SDA", "esp.GPIO6"]
         }
       ],
       "netColors": {
@@ -192,7 +194,8 @@
         "spi": "#1fb5c4",
         "i2c": "#2ecc71",
         "adc": "#a66bd3",
-        "btn": "#3d8bfd"
+        "btn": "#3d8bfd",
+        "signal": "#1fb5c4"
       },
       "presets": {
         "prototype": {
@@ -288,7 +291,9 @@
     },
     "sensor": {
       "part": "sensors/aht20-bmp280",
-      "options": { "header": "up" },
+      "options": {
+        "header": "up"
+      },
       "label": "AHT20 + BMP280 sensor",
       "labelY": 22,
       "home": {
@@ -327,7 +332,9 @@
     },
     "battery": {
       "part": "power/18650-holder",
-      "options": { "cell": "liitokala-34b" },
+      "options": {
+        "cell": "liitokala-34b"
+      },
       "label": "18650 cell",
       "labelY": 28,
       "home": {
@@ -457,17 +464,6 @@
       "label": "Screen ribbon · SCL → GPIO4 (SPI clock)"
     },
     {
-      "from": ["screen", "SDA"],
-      "to": ["board", "screen.SDA"],
-      "kind": "ribbon",
-      "color": "#2f80ed",
-      "radius": 0.48,
-      "housingB": true,
-      "lift": 4,
-      "sag": 0.1,
-      "label": "Screen ribbon · SDA → GPIO6 (SPI data)"
-    },
-    {
       "from": ["screen", "GND"],
       "to": ["board", "screen.GND"],
       "kind": "ribbon",
@@ -476,7 +472,7 @@
       "housingB": true,
       "lift": 4,
       "sag": 0.1,
-      "label": "Screen ribbon · GND → ground"
+      "label": "Ribbon cable · E-paper screen GND → ground"
     },
     {
       "from": ["screen", "VCC"],
@@ -511,7 +507,7 @@
       "housingB": true,
       "lift": 6,
       "sag": 0.16,
-      "label": "Dupont F-F · sensor GND → ground"
+      "label": "Dupont wire · AHT20 + BMP280 sensor GND → ground"
     },
     {
       "from": ["board", "sensor.SDA"],
@@ -578,7 +574,7 @@
       "kind": "solder",
       "color": "#1d1d1f",
       "style": "floor",
-      "label": "Soldered wire · TP4056 OUT− → board ground"
+      "label": "Soldered wire · TP4056 charger OUT- → ground"
     },
     {
       "from": ["button", "1"],
@@ -594,7 +590,7 @@
       "kind": "solder",
       "color": "#1d1d1f",
       "style": "floor",
-      "label": "Soldered wire · button → ground"
+      "label": "Soldered wire · Wake button 2 → ground"
     },
     {
       "id": "usb",
@@ -606,7 +602,74 @@
       "style": "floor",
       "lead": 14,
       "label": "USB-C cable"
+    },
+    {
+      "from": ["screen", "SDA"],
+      "to": ["board", "screen.SDA"],
+      "kind": "ribbon",
+      "radius": 0.48,
+      "housingB": true,
+      "lift": 4,
+      "sag": 0.1,
+      "color": "#2f80ed",
+      "label": "Ribbon cable · E-paper screen SDA → ESP32-C3 GPIO6"
     }
   ],
-  "defaultVariant": "compact-cube"
+  "defaultVariant": "compact-cube",
+  "sheet": {
+    "blocks": {
+      "screen": {
+        "at": [24, 32],
+        "pins": [
+          [],
+          ["screen.BUSY", "screen.RES", "screen.D/C", "screen.CS", "screen.SCL", "screen.SDA", "screen.GND", "screen.VCC"]
+        ]
+      },
+      "sensor": {
+        "at": [252, 32],
+        "pins": [
+          ["sensor.SCL", "sensor.GND", "sensor.SDA", "sensor.VDD"],
+          []
+        ]
+      },
+      "tp": {
+        "at": [98, 134],
+        "pins": [
+          ["tp.B+", "tp.B-"],
+          ["tp.OUT+", "tp.OUT-", "tp.USB"]
+        ]
+      },
+      "battery": {
+        "at": [50, 134],
+        "pins": [
+          [],
+          ["battery.+", "battery.-"]
+        ]
+      },
+      "switch": {
+        "at": [160, 134],
+        "pins": [
+          ["switch.1", "switch.2"],
+          []
+        ]
+      },
+      "button": {
+        "at": [252, 80],
+        "pins": [
+          ["button.1", "button.2"],
+          []
+        ]
+      },
+      "@esp": {
+        "at": [128, 32],
+        "pins": [
+          ["@esp.GPIO10", "@esp.GPIO3", "@esp.GPIO1", "@esp.GPIO7", "@esp.GPIO4", "@esp.GPIO6", "@esp.GPIO8", "@esp.GPIO2"],
+          ["@esp.GPIO21", "@esp.GPIO20", "@esp.GPIO5", "@esp.GPIO0", "@esp.5V", "@esp.GND", "@esp.3V3", "@esp.GPIO9"]
+        ]
+      },
+      "@divider": {
+        "at": [130, 92]
+      }
+    }
+  }
 }

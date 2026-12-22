@@ -30,6 +30,14 @@
         "p": [0, 0, 60],
         "r": [0, 0, 0]
       }
+    },
+    "kcd11-rocker": {
+      "part": "switches/kcd11-rocker",
+      "label": "KCD11 rocker switch",
+      "home": {
+        "p": [-109, 0, 11],
+        "r": [0, 0, 0]
+      }
     }
   },
   "wires": [
