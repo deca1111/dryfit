@@ -179,7 +179,7 @@ board keeps its pose in the layout, and the checks use that one.
 - **The cards**: how a module is mounted, how a connector is made, the names of
   its pins, the value of a resistor. For the board, its size in holes, its real
   size in mm, its standoffs. For a cable, its kind and colour.
-- A project without a perfboard gets one from the library, the Perfboard tab, or
+- A project without a perfboard gets one from the library, `B`, or
   the first component added. Removing the board asks first when it carries
   something.
 
@@ -254,6 +254,42 @@ the paper.
 
 Not done: the parts list as CSV, an assembly order worked out from the geometry, the
 screws and inserts.
+
+The **assemble** step is to be redone with the 3D design (below): it talks of openings
+to cut in an enclosure, when the case will be printed with them.
+
+## From an empty project to the build (built)
+
+What someone who arrives with an idea does, in which order, and where the
+interface says so.
+
+1. **New project**: a name, what it is (optional; Claude reads it too).
+2. **The blueprint, empty**: a circuit that works to begin from (`js/starters.js`: a
+   board on a battery, a sensor, a small display), one's own parts, or Claude.
+3. **A part that is missing**: the library offers to make it from its size and its pins
+   (`js/standin-plan.js`). It is saved in the project (`library`), and replaced by the
+   real part, connections kept (`swapPart`), once the library has it.
+4. **Blueprint, Bench, Build** in the top bar, in the order of the work. The perfboard is
+   not a place: it is a thing of the project that one opens (its row, the blueprint,
+   `B`), so that there can be several one day (issue #9).
+5. **The next step** is the one red button of the overview (`js/steps.js`, `nextStep`), down to
+   **Build it** when Check finds nothing. The light of the Build tab says the same.
+6. **Claude**, at the top right (`js/claude.js`): the interface writes the request and opens
+   Claude Code on the project through its `claude-cli://` link (typed, not sent). Claude
+   then works in the open page through `dryfit.py --ink`. dryfit itself has no key, no
+   account and calls no service.
+
+## Next: 3D design (to do)
+
+Until now a build is its electronics. The case, and what holds things in it, will be
+3D printed:
+
+- a case around the build, and supports for the boards (perfboard, modules without
+  holes, the cell), made in dryfit rather than drawn as see-through volumes;
+- the openings come out of the parts that go through (`through`), at the right place and
+  with some play, not as a list of holes to cut;
+- files to print, and the assemble step of the guide written from them: what to
+  print, inserts and screws, what goes in first.
 
 ## Approaches considered
 

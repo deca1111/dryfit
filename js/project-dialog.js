@@ -3,8 +3,9 @@
 //
 //   await confirmDialog({ title, text, actions: [{ id, label, primary }] }) → id | null
 //   await chooseFolder(title, initial) → path | null   (system dialog, else typed)
-//   await projectDialog({ title, action, name, location, submit }) → result | null
-//      asks a name and a location; submit(folder, name) creates the project
+//   await projectDialog({ title, action, name, location, about, submit }) → result | null
+//      asks a name and a location, and with about: true what is being built;
+//      submit(folder, name, description) creates the project
 //      and returns what the dialog resolves with; an error it throws is shown.
 import { pickFolder, projectFolder } from './storage.js';
 import { esc } from './library-ui.js';
@@ -36,14 +37,15 @@ export function confirmDialog({ title, text, actions }) {
   });
 }
 
-export function projectDialog({ title, action, name = '', location = '', submit }) {
+export function projectDialog({ title, action, name = '', location = '', about = false, submit }) {
   return new Promise((resolve) => {
     const dlg = document.createElement('dialog');
     dlg.className = 'panel project-dialog';
     dlg.innerHTML = `
       <form method="dialog">
         <h2>${esc(title)}</h2>
-        <label>Name<input name="name" class="text" required spellcheck="false" value="${esc(name)}"></label>
+        <label>Name<input name="name" class="text" required spellcheck="false" value="${esc(name)}"${about ? ' placeholder="Rocket"' : ''}></label>
+        ${about ? '<label>What are you building? <small>optional, it also tells Claude</small><textarea name="about" class="text" rows="3" placeholder="A model rocket that logs its altitude, and beeps until I find it"></textarea></label>' : ''}
         <label>Location
           <span class="loc"><input name="location" class="text mono" required spellcheck="false" value="${esc(location)}"><button type="button" class="pick">Choose…</button></span>
         </label>
@@ -71,7 +73,7 @@ export function projectDialog({ title, action, name = '', location = '', submit 
       const err = dlg.querySelector('.error');
       err.hidden = true;
       try {
-        done(await submit(folder(), f.name.value.trim()));
+        done(await submit(folder(), f.name.value.trim(), f.about?.value.trim()));
       } catch (x) {
         err.textContent = x.message;
         err.hidden = false;

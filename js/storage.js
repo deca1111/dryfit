@@ -11,7 +11,7 @@
 //   await store.readText('enclosures/compact-cube.js')   null when missing
 //   await store.listScripts()             the .js files of enclosures/
 //   await store.recent() → [{path, name}]
-//   await openProject(path) · createProject(path, name) · saveProjectAs(project, to, name) → {path, name}
+//   await openProject(path) · createProject(path, name, description) · saveProjectAs(project, to, name) → {path, name}
 //   await writeVariantIn(project, cfg)    a variant into another project (save as)
 //   await getSession() → {root, current, recent, examples, home} or null (static server)
 //   await pickFolder(title, initial) → path, null if cancelled; throws when no dialog
@@ -34,7 +34,7 @@ async function send(url, body, method = 'POST') {
 }
 
 export const openProject = (path) => send('api/open', { path });
-export const createProject = (path, name) => send('api/new', { path, name });
+export const createProject = (path, name, description = '') => send('api/new', { path, name, description });
 export const saveProjectAs = (project, to, name) => send('api/saveas', { project, to, name });
 export const writeVariantIn = async (project, cfg) => (await send('api/configs', { project, config: cfg })).file;
 export const getSession = () => get('api/session').catch(() => null);

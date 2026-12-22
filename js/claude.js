@@ -1,0 +1,100 @@
+// Ask Claude: the panel at the top right. dryfit does not talk to Claude by
+// itself: it writes the request, with what an agent needs to find this project
+// and drive this page (docs/agent.md), and opens Claude Code on it, or copies
+// it for any other agent. Claude then works through `python dryfit.py --ink`
+// (or a browser of its own) and the page shows it live (js/live.js).
+//
+//   const claude = claudePanel(ctx)   ctx: see the call in js/main.js
+//   claude.ask('propose' | 'model' | 'replace' | 'fix' | …, detail)   opens it with that request
+//   claude.busy(true | false)         a command of an agent is running in the page
+import { esc } from './library-ui.js';
+
+const MAX = 5000; // characters a claude-cli:// link may carry
+
+export function claudePanel(ctx) {
+  const { $ } = ctx, box = $('claude-menu'), text = $('claude-text');
+  let place = 'project', timer = 0; // where Claude starts: the project, or dryfit itself to add a part to its library
+
+  const ASKS = {
+    propose: { label: 'Propose parts and wiring', when: (s) => !s.links,
+      text: () => `Propose the parts and the wiring for this project: ${ctx.project().description || '(what I am building: …)'}\nTell me what you would use and why, ask what you need to know, then put it on the blueprint.` },
+    fix: { label: 'Fix what Check finds', when: (s) => s.problems > 0, text: () => 'Look at what Check finds in this project and fix it. Tell me before you change a part or a connection.' },
+    arrange: { label: 'Arrange it smaller', when: (s) => s.parts > 1, text: () => 'Arrange the parts so that the whole build is as small as it can be, with every cable reaching. Show me two or three layouts and save each as a variant.' },
+    case: { label: 'Draw a case around it', when: (s) => s.parts > 1 && !s.shell, text: () => 'Draw a case around the build, to be 3D printed: walls, the openings for what goes through, and what holds the board. Ask me how it is used first.' },
+    explain: { label: 'Explain the circuit', when: (s) => s.links > 0, text: () => 'Explain this circuit to me: what each connection does, and anything that looks wrong or fragile.' },
+    model: { label: 'Model a part I have', dryfit: true, when: () => true,
+      text: (d) => `Add a part to the dryfit library: ${d || '(which one: name, link to its page or datasheet)'}.\nFollow CONTRIBUTING.md: model it from its datasheet or from photos with a ruler, never from memory, and ask me for what is missing. Then add it to my project.` },
+    replace: { dryfit: true, text: (d) => `My project uses a stand-in for “${d}”, a plain block. Add the real part to the dryfit library (CONTRIBUTING.md: from its datasheet or from photos with a ruler, never from memory, ask me for what is missing), then put it in place of the stand-in with ink.swap, so that its connections stay.` },
+  };
+
+  const cwd = () => (place === 'dryfit' ? ctx.root() : ctx.folder());
+  const page = () => `${location.origin}${location.pathname}?project=${encodeURIComponent(ctx.folder())}`;
+  function request() {
+    const root = ctx.root(), sep = root.includes('\\') ? '\\' : '/', port = location.port && location.port !== '8123' ? ` --port ${location.port}` : '';
+    return `${text.value.trim()}
+
+---
+This is about my dryfit project "${ctx.project().name}", in ${ctx.folder()}. It is open in my browser (${page()}) and I watch what you do there.
+dryfit is in ${root}. Read ${root}${sep}docs${sep}agent.md first: it says how to read and change the open project. No browser tool needed, this runs in my page:
+python "${root}${sep}dryfit.py"${port} --project "${ctx.folder()}" --ink "ink.state()"`;
+  }
+
+  function ask(kind = null, detail = '') {
+    const a = ASKS[kind];
+    if (a) { text.value = a.text(detail); place = a.dryfit ? 'dryfit' : 'project'; }
+    toggle(true);
+    text.focus();
+    const gap = text.value.indexOf('('); // what is left to fill in
+    if (a && gap >= 0 && text.value.indexOf('…)', gap) > 0) text.setSelectionRange(gap, text.value.indexOf(')', gap) + 1);
+    else text.setSelectionRange(text.value.length, text.value.length);
+    ready();
+  }
+  const say = (html, kind = '') => { $('claude-said').innerHTML = html; $('claude-said').className = kind; $('claude-said').hidden = !html; };
+  function ready() { const empty = !text.value.trim(); $('claude-open').disabled = $('claude-copy').disabled = empty || !ctx.server(); }
+  function suggestions() {
+    const s = ctx.state();
+    $('claude-asks').innerHTML = Object.entries(ASKS).filter(([, a]) => a.when?.(s)).slice(0, 5).map(([k, a]) => `<button data-ask="${k}">${esc(a.label)}</button>`).join('');
+  }
+  function toggle(on = box.hidden) {
+    if (on === !box.hidden) return;
+    box.hidden = !on;
+    $('claude-btn').setAttribute('aria-expanded', String(on));
+    if (!on) return;
+    say(ctx.server() ? '' : 'Start dryfit with <b>python dryfit.py</b>: Claude needs it to change the project.');
+    suggestions();
+    ready();
+  }
+
+  $('claude-btn').addEventListener('click', (e) => { e.stopPropagation(); toggle(); if (!box.hidden) text.focus(); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#claude-menu, #claude-btn, .part-sheet, dialog, [data-ask-claude]')) toggle(false); });
+  text.addEventListener('input', ready);
+  $('claude-asks').addEventListener('click', (e) => { const k = e.target.closest('[data-ask]')?.dataset.ask; if (k) ask(k); });
+  $('claude-open').addEventListener('click', () => {
+    const q = request();
+    if (q.length > MAX) { say(`The request is too long for a link (${q.length} characters, ${MAX} at most): copy it instead.`, 'warn'); return; }
+    // a link the system hands to Claude Code: a terminal, with the request typed but not sent
+    const a = document.createElement('a');
+    a.href = `claude-cli://open?cwd=${encodeURIComponent(cwd())}&q=${encodeURIComponent(q)}`;
+    a.click();
+    say('A terminal opens with the request typed in: press <b>Enter</b> there. What Claude does shows up here.<br><span class="muted">Nothing opened? <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener">Install Claude Code</a> and use it once, or copy the request.</span>', 'ok');
+  });
+  $('claude-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(request()); say(`Copied. Paste it to an agent that can run commands on this computer${place === 'dryfit' ? ', started in the folder of dryfit' : ''}.`, 'ok'); }
+    catch { say('The browser refused to copy.', 'warn'); }
+  });
+
+  return {
+    ask, toggle, request, get open() { return !box.hidden; },
+    busy(on) { clearTimeout(timer); if (on) $('claude-btn').classList.add('busy'); else timer = setTimeout(() => $('claude-btn').classList.remove('busy'), 1200); },
+  };
+}
+
+// a command from an agent (python dryfit.py --ink): run in this page, its result
+// is what the last line gives, or what it returns
+export async function runInk(ink, code) {
+  const Async = Object.getPrototypeOf(async () => {}).constructor;
+  let fn;
+  try { fn = new Async('ink', `return (${code.trim().replace(/;$/, '')}\n)`); } catch { fn = new Async('ink', code); }
+  const r = await fn(ink);
+  return r === undefined ? null : JSON.parse(JSON.stringify(r));
+}

@@ -99,6 +99,7 @@ const loadImage = (src) => new Promise((resolve, reject) => {
 // the committed picture when there is one, else a fresh drawing (saved through
 // save(id, url) when given)
 export async function thumbnail(lib, id, { save } = {}) {
+  if (lib.meta(id).standin) return { ...renderThumb(lib, id), fresh: false }; // of one project: nothing to keep
   try {
     const img = await loadImage(`parts/${id}/thumb.png`);
     return { url: img.src, w: img.naturalWidth, h: img.naturalHeight, mm: partSize(lib, id), fresh: false };

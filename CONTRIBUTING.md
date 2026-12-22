@@ -14,6 +14,10 @@ python dryfit.py
 
 ## Add a part
 
+(In a hurry? **New part** in the library makes a stand-in in your project: a block
+of the right size with its pins. This page is for the real model, which everybody
+gets.)
+
 A part is a folder `parts/<category>/<part-name>/`:
 
 | File | What it holds |

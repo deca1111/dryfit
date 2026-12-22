@@ -60,7 +60,7 @@ The browser opens on the **home screen**:
 Inside a project, the **workspace**:
 
 ```
- ┌ dryfit  inkstation ⌄ / compact cube ⌄ [Save] ↺ ┐ ┌ Blueprint │ Bench │ Perfboard ┐ ┌ Check ③ [▶ Run] ┐ ┌ ● live ? ┐
+ ┌ dryfit  inkstation ⌄ / compact cube ⌄ [Save] ↺ ┐ ┌ Blueprint › Bench › Build ● ┐ ┌ Check ③ [▶ Run] ┐ ┌ ✦ Claude ● ? ┐
  ┌ Scene  28   [+ Add] A ┐ ┌ Parts library ┐                     ┌ Inspector ─────────┐
  │  Perfboard            │ │ (drawer, open │                     │ the selection: its │
  │    ESP32-C3 …         │ │  with A)      │     3D scene        │ options, its       │
@@ -217,6 +217,9 @@ my-project/                anywhere on disk
   home position (`p` in mm, `r` in degrees). The perfboard also carries what
   is mounted on it (`items`), its underside wiring (`nets`, as `<item>.<pin>`)
   and a few ready-made layouts (`presets`).
+- `library` (optional): the stand-ins of the project, by part id,
+  `{ "own/mpu6050": { "name", "size": [W, D, H], "pins": […], "pins2": […], "grid" } }`
+  (`js/standin-plan.js`); `description`: what the build is, in a sentence.
 - `wires`: the cables between parts, ends as `[part, anchor]`; `kind` is the
   default realisation (the board items' `conn` option of the variant can turn
   a Dupont cable into a soldered wire). An `id` lets the simulation find a wire.

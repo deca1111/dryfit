@@ -44,8 +44,8 @@ if (session) {
 $('h-new').addEventListener('click', async () => {
   message('');
   const made = await projectDialog({
-    title: 'New project', action: 'Create project', location: session.home,
-    submit: (folder, name) => createProject(folder, name),
+    title: 'New project', action: 'Create project', location: session.recent[0] && !session.recent[0].path.startsWith(session.root) ? session.recent[0].path.replace(/[\\/][^\\/]+$/, '') : session.home, about: true,
+    submit: createProject,
   });
   if (made) location.href = workspace(made.path);
 });

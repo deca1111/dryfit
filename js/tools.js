@@ -36,7 +36,7 @@ export function inspectionTools(ctx) {
   }
   let list = null; // on screen
   function openCheck() {
-    if (ctx.sheetOpen()) ctx.closeSheet();
+    ctx.toBench();
     ctx.openThing(null);
     ctx.select(null);
     ctx.showProperties('check');
@@ -51,7 +51,7 @@ export function inspectionTools(ctx) {
         <p class="sub">${shell ? `Checked with ${esc(ctx.nameOf(shell))} as the enclosure` : 'No enclosure yet: a volume with a wall is checked as one'}</p></div></header>
       ${groups.map((g) => `<h3>${g}</h3><ul class="problems">${list.map((p, i) => (p.group === g ? `<li><button data-problem="${i}" class="${p.level}"><span>${esc(p.text)}</span></button></li>` : '')).join('')}</ul>`).join('')}
       ${n ? '' : '<ul class="warnings"><li class="ok">No collision between the parts</li><li class="ok">Everything fits, every part is connected</li></ul>'}
-      <div class="actions"><button data-tool-act="check"><svg class="ico"><use href="#i-reset"/></svg><span>Check again</span></button><button data-tool-act="uncheck"><svg class="ico"><use href="#i-close"/></svg><span>Close</span></button></div>`;
+      <div class="actions"><button data-tool-act="check"><svg class="ico"><use href="#i-reset"/></svg><span>Check again</span></button>${n ? '<button data-tool-act="ask" data-ask-claude title="Claude Code looks at them with you"><svg class="ico"><use href="#i-spark"/></svg><span>Ask Claude</span></button>' : ''}<button data-tool-act="uncheck"><svg class="ico"><use href="#i-close"/></svg><span>Close</span></button></div>`;
   }
   function closeCheck() {
     if (!list) return;
@@ -81,6 +81,7 @@ export function inspectionTools(ctx) {
     }
     const act = e.target.closest('[data-tool-act]')?.dataset.toolAct;
     if (act === 'check') openCheck();
+    if (act === 'ask') ctx.askClaude();
     if (act === 'uncheck') { closeCheck(); ctx.select(null); }
   });
 

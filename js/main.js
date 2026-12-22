@@ -23,7 +23,13 @@ import { wiringSheet } from './sheet.js';
 import { buildGuide } from './guide.js';
 import { perfboardBench } from './bench.js';
 import { inspectionTools } from './tools.js';
-import { renderSteps } from './steps.js';
+import { renderSteps, ready as buildReady } from './steps.js';
+import { claudePanel, runInk } from './claude.js';
+import { thumbnail } from './thumbs.js';
+import { registerStandins } from './standin.js';
+import { standinDialog, swapDialog } from './standin-dialog.js';
+import { checkStandin, ownId, isOwn } from './standin-plan.js';
+import { STARTERS, partsOf } from './starters.js';
 import * as G from './groups.js';
 import { placeMissing, freeHoles, connect, disconnect, disconnectPart, removeItem, setPins, mountPart as mountOnBoard, unmountPart, resolvePin, netlist, checks as wiringChecks } from './wiring.js';
 
@@ -40,6 +46,7 @@ const PROJECT_DIR = store.path; // its absolute folder: also its identity in the
 let project = await store.readProject();
 if (project.format !== 'dryfit-project') throw new Error(`${PROJECT_DIR}: dryfit.json is not a dryfit project`);
 document.title = `${project.name} · dryfit`;
+registerStandins(lib, project); // the parts of the project that are not in the library
 // browser storage is per project: dryfit-<name>@<project folder>. Older keys
 // are read once and renamed: inkstation-sim-<name>@<folder>, and the bare
 // dryfit-<name> / inkstation-sim-<name> of the inkstation, dryfit's default
@@ -258,6 +265,7 @@ let layout = !BOARD_ID ? null : (() => {
 })();
 let board = null;
 let bench = null; // the perfboard bench (js/bench.js), once the scene is there
+let claude = null; // the panel that asks Claude (js/claude.js)
 let guide = null; // the build guide (js/guide.js)
 let guideShown = null; // assembling with the guide: what is in place already (a Set), or everything
 let guideBack = null; // the camera to come back to when the guide closes
@@ -1389,6 +1397,8 @@ function renderInspector(id) {
     ${groupLine(id)}
     ${optsHtml ? `<section class="insp-sec"><h3 title="How the real part is made or mounted. Saved with the variant; the project's choice is the default.">Options</h3>${optsHtml}</section>` : ''}
     ${simulated ? `<section class="insp-sec"><h3 title="What happens to the part in the simulation">Simulation ${mode === 'design' ? '<small>paused, press Run</small>' : '<small class="live">live</small>'}</h3><div class="insp-sim"></div></section>` : ''}
+    ${meta.standin && store.server && mode === 'design' ? `<section class="insp-sec"><h3 title="A plain block of the right size, with its pins">Stand-in</h3><p class="muted small">It connects and it takes its room. The simulation and the pictures need the real part.</p>
+      <div class="actions"><button data-act="standin" title="Its name, its size, its pins"><svg class="ico"><use href="#i-ruler"/></svg><span>Change it</span></button><button data-act="swap" title="A part of the library in its place, with the same connections"><svg class="ico"><use href="#i-revert"/></svg><span>Replace it</span></button></div></section>` : ''}
     ${poseHtml(id)}
     ${actions.length ? `<div class="actions">${actions.join('')}</div>` : ''}
     ${inf.tip ? `<p class="hint-line"><svg class="ico"><use href="#i-bulb"/></svg><span>${inf.tip}</span></p>` : ''}
@@ -1420,7 +1430,7 @@ function genericInfo(id) {
   const pins = Object.keys(meta.pins || {});
   return {
     title: c?.labelEl?.textContent || it?.label || it?.name || id,
-    sub: meta.name || (it ? `${it.kind} on the perfboard` : ''),
+    sub: (meta.standin && `${project.library[meta.id].size.join(' × ')} mm`) || meta.name || (it ? `${it.kind} on the perfboard` : ''),
     rows: [
       ...(meta.description ? [['Description', meta.description]] : []),
       ...(pins.length ? [['Pins', pins.join(' · ')]] : []),
@@ -1642,6 +1652,8 @@ $('info').addEventListener('click', (e) => {
   if (act === 'rotate') rotateSelected();
   if (act === 'remove-part' || act === 'remove') removeThings();
   if (act === 'mount') mountFromCard(selected);
+  if (act === 'standin') changeStandin(comps[selected].part);
+  if (act === 'swap') replacePart(selected);
   if (act === 'duplicate') duplicateThings();
   if (act === 'group') groupPicked();
   if (act === 'ungroup') ungroup();
@@ -1741,21 +1753,23 @@ $('view-menu').addEventListener('click', (e) => { const v = e.target.closest('[d
 addEventListener('click', (e) => { if (!e.target.closest('.bar-menu, [data-act="views"], [data-act="show"]')) toggleBarMenu(null, false); });
 // Esc closes the menu that is open, and nothing else
 function closeMenus() {
-  const open = ['view-menu', 'show-menu', 'var-menu', 'prj-menu', 'live-menu'].some((id) => !$(id).hidden);
+  const open = ['view-menu', 'show-menu', 'var-menu', 'prj-menu', 'claude-menu'].some((id) => !$(id).hidden);
   toggleBarMenu(null, false);
   toggleVariantMenu(false);
   toggleProjectMenu(false);
-  $('live-menu').hidden = true;
+  claude?.toggle(false);
   return open;
 }
 
 // ---------- the places: tabs at the top, steps in the overview ----------
 function updatePlaces() {
   if (ready) updateSteps();
-  const at = sheet?.open ? 'blueprint' : openId && openId === BOARD_ID ? 'board' : 'bench';
+  const at = guide?.open ? 'build' : sheet?.open ? 'blueprint' : 'bench'; // the perfboard is a thing of the bench
   for (const b of $('places').querySelectorAll('[data-place]')) { b.classList.toggle('on', b.dataset.place === at); b.setAttribute('aria-pressed', String(b.dataset.place === at)); }
 }
 async function goPlace(place) {
+  if (place === 'build') { guide.setOpen(true); return; }
+  if (guide.open) guide.setOpen(false, { fly: place === 'bench' });
   if (mode !== 'design' && place !== 'bench') { setMode('design'); flash('The simulation is stopped: you are building again.', 'ok'); }
   if (place === 'blueprint') { sheet.setOpen(true); return; }
   if (sheet.open) sheet.setOpen(false, { fly: place === 'bench' });
@@ -1766,16 +1780,17 @@ async function goPlace(place) {
   if (yes) { await addBoard(); openThing(BOARD_ID); }
 }
 $('places').addEventListener('click', (e) => { const p = e.target.closest('[data-place]')?.dataset.place; if (p) goPlace(p); });
-$('steps').addEventListener('click', (e) => {
-  const s = e.target.closest('[data-step]')?.dataset.step;
+function goStep(s) {
   if (s && s !== 'run' && s !== 'check' && mode !== 'design') setMode('design');
   if (s === 'parts') setLibraryOpen(true);
   if (s === 'blueprint' || s === 'board') goPlace(s);
   if (s === 'enclosure') { const shell = window.ink.enclosure(); if (shell) select(shell); else { setLibraryOpen(true); flash('Draw it with the volumes, at the bottom of the library: a box around all the parts is a good start.', 'ok'); } }
   if (s === 'check') tools.openCheck();
   if (s === 'run') setMode(mode === 'design' ? 'proto' : 'design');
-  if (s === 'guide') guide.setOpen(true);
-});
+  if (s === 'guide') goPlace('build');
+}
+$('steps').addEventListener('click', (e) => goStep(e.target.closest('[data-step]')?.dataset.step));
+$('next-step').addEventListener('click', (e) => goStep(e.currentTarget.dataset.step));
 // what Check would find, on its button: how many things, or a green light
 function showBadge(found) {
   const b = $('check-badge'), any = Object.values(comps).some((c) => c.dragRoot === c.id && !c.reference);
@@ -1786,20 +1801,26 @@ function showBadge(found) {
 }
 // the state of the build; the checks take a while, so only once things are still
 let stepsTimer = 0;
+let buildState = { parts: 0, links: 0, problems: 0 };
 function updateSteps() {
   clearTimeout(stepsTimer);
   stepsTimer = setTimeout(() => {
     if (!window.ink || drag || tc.dragging) { if (drag || tc.dragging) updateSteps(); return; }
     const found = tools.problems();
     showBadge(found);
-    if ($('overview').hidden) return;
     const nl = netlist(project, wiringEnv()), shell = window.ink.enclosure();
-    renderSteps($('steps'), {
+    const state = {
       parts: Object.values(comps).filter((c) => c.dragRoot === c.id && !c.shape && !c.reference && c.id !== BOARD_ID).length,
       connections: wiringChecks(nl), links: nl.nodes.filter((n) => n.pins.length > 1).length,
       board: board && { warnings: board.report.warnings, items: Object.keys(BOARD_DEF.items).length },
       shell: shell && nameOf(shell), problems: found.length, sim: SIM, running: mode !== 'design', guide: guide?.progress() || null,
-    });
+    };
+    buildState = state;
+    const go = buildReady(state), at = state.guide; // the light of Build: it can start, it is under way, it is done
+    $('build-led').className = `led-dot ${at ? (at.done >= at.total ? 'ok' : 'next') : go ? 'ok' : ''}`;
+    $('places').querySelector('[data-place="build"]').title = `Build it for real: what to gather, solder, wire and test, one step at a time (G). ${at ? `${at.done} of ${at.total} done`
+      : go ? 'Connected and checked: ready to build' : !state.parts ? 'There is nothing to build yet' : !state.links ? 'Its parts are not connected yet' : `Check finds ${found.length} thing${found.length === 1 ? '' : 's'} to look at first`}.`;
+    if (!$('overview').hidden) renderSteps($('steps'), state, $('next-step'));
   }, 350);
 }
 
@@ -1893,7 +1914,7 @@ addEventListener('keydown', (e) => {
   if (k === 'w') goPlace('blueprint');
   if (k === 'b') goPlace(openId && openId === BOARD_ID ? 'bench' : 'board');
   if (k === 'k') toggleCheck();
-  if (k === 'g') guide.setOpen(true);
+  if (k === 'g') goPlace('build');
   if (k === 'v') lookFrom('iso');
   if (k === 'x') tools.setSection(!tools.cutting);
   if (k === 'd') tools.setTape(!tools.measuring);
@@ -1912,7 +1933,7 @@ function frameView() {
   // the library drawer, while open, takes its share of the left side
   const left = Math.max(...['left', 'library'].map((id) => (vis($(id)) ? $(id).getBoundingClientRect().right : 0)));
   const right = vis($('info')) ? $('info').getBoundingClientRect().left : guide?.step === 'assemble' ? $('guide-list').getBoundingClientRect().left : innerWidth;
-  const top = vis($('topbar')) ? $('topbar').getBoundingClientRect().bottom : guide?.open ? 160 : 0;
+  const top = guide?.open ? 190 : vis($('topbar')) ? $('topbar').getBoundingClientRect().bottom : 0;
   freeWidth = right - left;
   document.documentElement.style.setProperty('--tb', `${$('toolbar').offsetHeight}px`); // on two lines when there is little room
   const dx = (left + right) / 2 - innerWidth / 2;
@@ -2015,6 +2036,7 @@ function setMode(m) {
     log('Stopped: back to building. Click a part for its 3D handle, drag the blocks of the board, add volumes.', '');
     window.ink?.refreshCables?.();
   } else {
+    if (guide?.open) guide.setOpen(false);
     if (sheet?.open) sheet.setOpen(false);
     if (openId) openThing(null);
     tools?.setTape(false);
@@ -2433,7 +2455,7 @@ function updateVariantUi() {
   $('var-name').textContent = currentVariant || 'New layout';
   $('var-name').classList.toggle('saved', !!currentVariant);
   $('var-btn').classList.toggle('edited', edited);
-  $('cfg-save').classList.toggle('primary', edited || !currentVariant); // red: there is something to save
+  $('cfg-save').classList.toggle('todo', edited || (!currentVariant && Object.values(comps).some((c) => c.dragRoot === c.id))); // lit: there is something to save
   $('cfg-revert').hidden = !edited;
   $('cfg-revert').title = `Go back to “${currentVariant}” as it was saved`;
   $('var-btn').title = !currentVariant ? 'This layout has no name yet: Save keeps it as a variant of the project'
@@ -2517,11 +2539,15 @@ function applyConfig(input, { fromHistory = false, keepSelection = false } = {})
 // when its items or its nets changed.
 function syncProject(next) {
   const prev = project;
+  // stand-ins that were made, changed or removed
+  const own = JSON.stringify(next.library || {}) !== JSON.stringify(prev.library || {});
+  const remade = (part) => own && isOwn(part) && JSON.stringify(next.library?.[part]) !== JSON.stringify(prev.library?.[part]);
+  if (own) registerStandins(lib, next);
   if (BOARD_ID && boardIn(next) !== BOARD_ID) dropBoard();
   for (const id of Object.keys(prev.parts)) {
     if (id === boardIn(prev)) continue;
     const n = next.parts[id];
-    if (!n || n.part !== prev.parts[id].part || JSON.stringify(n.params) !== JSON.stringify(prev.parts[id].params)) removePart(id);
+    if (!n || n.part !== prev.parts[id].part || JSON.stringify(n.params) !== JSON.stringify(prev.parts[id].params) || remade(n.part)) removePart(id);
   }
   project = next;
   clearWires();
@@ -2537,7 +2563,7 @@ function syncProject(next) {
   } else if (BOARD_ID) {
     BOARD_DEF = next.parts[BOARD_ID];
     const what = ({ items, nets, netColors }) => JSON.stringify([items, nets, netColors]);
-    if (what(BOARD_DEF) !== what(prev.parts[BOARD_ID])) {
+    if (what(BOARD_DEF) !== what(prev.parts[BOARD_ID]) || Object.values(BOARD_DEF.items).some((it) => remade(it.part))) {
       for (const id of Object.keys(prev.parts[BOARD_ID].items)) if (!BOARD_DEF.items[id]) delete layout.items[id];
       if (layout.runs) { // wires drawn by hand between pins that are no longer connected
         const runs = PB.cleanRuns(layout, PB.pinHoles(layout, describeItems(BOARD_DEF.items)), BOARD_DEF.nets || []);
@@ -2562,6 +2588,7 @@ function syncProject(next) {
   if (!SIM && mode !== 'design') setMode('design');
   panel?.build();
   putGroups(groups);
+  if (own && libView) { libView.rebuild(); libraryCards(); }
 }
 // fn changes a copy of the project; checked, applied to the scene (after: what
 // follows there, in the same step), then saved
@@ -2639,7 +2666,7 @@ function snapshot() {
   return JSON.stringify(c);
 }
 function recordHistory(now = false) {
-  if (hist.restoring || !ready) return;
+  if (hist.restoring || hist.hold || !ready) return;
   clearTimeout(hist.timer);
   hist.timer = 0;
   const push = () => {
@@ -2656,6 +2683,12 @@ function recordHistory(now = false) {
     liveBus.publishConfig();
   };
   if (now) push(); else hist.timer = setTimeout(push, 300);
+}
+// several edits that are one step to undo
+async function oneStep(fn) {
+  flushHistory();
+  hist.hold = true;
+  try { return await fn(); } finally { hist.hold = false; recordHistory(true); }
 }
 function flushHistory() { if (hist.timer) recordHistory(true); }
 function undo() {
@@ -2719,7 +2752,7 @@ async function saveNamedConfig() {
 }
 $('cfg-save').addEventListener('click', () => {
   // nothing named yet: ask for a name first, in the variants menu
-  if (!currentVariant && !$('cfg-name').value.trim()) { toggleVariantMenu(true); $('cfg-name').focus(); return; }
+  if (!currentVariant && !$('cfg-name').value.trim()) { toggleVariantMenu(true); $('cfg-name').value = 'First layout'; $('cfg-name').select(); return; }
   saveNamedConfig();
 });
 $('cfg-revert').addEventListener('click', async () => {
@@ -2867,9 +2900,8 @@ $('prj-menu').addEventListener('click', async (e) => {
   toggleProjectMenu(false);
   if (recent) return goToProject(recent);
   if (act === 'home') location.href = './';
-  if (act === 'guide') guide.setOpen(true);
   if (act === 'new') {
-    const made = await projectDialog({ title: 'New project', action: 'Create project', location: parentOf(PROJECT_DIR), submit: (folder, name) => createProject(folder, name) });
+    const made = await projectDialog({ title: 'New project', action: 'Create project', location: PROJECT_DIR.startsWith(session.root) ? session.home : parentOf(PROJECT_DIR), about: true, submit: createProject });
     if (made) goToProject(made.path);
   }
   if (act === 'open') {
@@ -2909,7 +2941,7 @@ function setLibraryOpen(open) {
   if (openId && openId === BOARD_ID && !sheet?.open) goView(frameOf([board])); // the board keeps the free space
   if (open && !libView) {
     libView = libraryView($('lib-grid'), lib, { pxPerMm: 2, onOpen: (id) => openPartSheet(lib, id, sheetOptions(id)) });
-    for (const b of $('lib-grid').querySelectorAll('.lib-part')) b.draggable = true;
+    libraryCards();
   }
   if (open) filterLibrary();
   sheet?.resize();
@@ -2922,7 +2954,9 @@ function filterLibrary() {
   if (!libView) return;
   const onBoard = !!openId && openId === BOARD_ID;
   $('lib-volumes').hidden = onBoard || !!sheet?.open; // they go in the scene
-  libView.filter($('lib-search').value, onBoard ? goesOnBoard : null);
+  const q = $('lib-search').value.trim();
+  libView.filter(q, onBoard ? goesOnBoard : null);
+  $('lib-grid').querySelector('.lib-none').innerHTML = `${q ? `No part called “${esc(q)}” yet.` : 'Nothing here.'}${store.server ? ' <button data-new-part>Make it</button>' : ''}`;
   $('lib-tip').textContent = onBoard ? 'What goes in the holes of the perfboard. Drag it onto the board, or click it.'
     : sheet?.open ? 'Drag a part onto the page. Click it for its sheet.' : 'Drag a part onto the mat. Click it for its sheet.';
   for (const b of $('lib-grid').querySelectorAll('.lib-part')) {
@@ -2932,6 +2966,87 @@ function filterLibrary() {
     b.querySelector('.lib-badge')?.remove();
     if (blocked) b.querySelector('.lib-name').insertAdjacentHTML('afterend', `<span class="lib-badge">${store.server ? 'Already in' : 'Read-only'}</span>`);
   }
+}
+function libraryCards() {
+  for (const b of $('lib-grid').querySelectorAll('.lib-part')) b.draggable = true;
+  filterLibrary();
+}
+// a part the library does not have: a stand-in, or Claude for the real model
+async function newStandin(name = $('lib-search').value.trim()) {
+  const r = await standinDialog({ name, claude: true });
+  if (r?.claude) claude.ask('model', r.claude);
+  if (!r?.def) return;
+  const id = ownId(r.def.name, lib.parts);
+  $('lib-search').value = '';
+  try {
+    await oneStep(async () => { await setStandin(id, r.def); await addFromLibrary(id); });
+  } catch (err) { flash(`Cannot make it: ${err.message}.`); }
+}
+async function changeStandin(id) {
+  const r = await standinDialog({ def: project.library[id] });
+  if (r?.def) try { await setStandin(id, r.def); flash(`${r.def.name} is changed, wherever it is used.`, 'ok'); } catch (err) { flash(`Cannot change it: ${err.message}.`); }
+}
+const usesOf = (pr, part) => [...Object.entries(pr.parts), ...Object.values(pr.parts).flatMap((p) => Object.entries(p.items || {}))].filter(([, d]) => d.part === part).map(([id]) => id);
+// def: null takes it out of the project's library
+function setStandin(id, def) {
+  if (!def) {
+    const used = usesOf(project, id);
+    if (used.length) throw new Error(`${lib.meta(id).name} is used in the project (${used.map(nameOf).join(', ')})`);
+    return editProject((pr) => { delete pr.library[id]; if (!Object.keys(pr.library).length) delete pr.library; });
+  }
+  const { def: clean, error } = checkStandin(def);
+  if (error) throw new Error(error.replace(/\.$/, ''));
+  const was = project.library?.[id], gone = was ? [...was.pins, ...(was.pins2 || [])].filter((p) => ![...clean.pins, ...(clean.pins2 || [])].includes(p)) : [];
+  const nl = gone.length ? netlist(project, wiringEnv()) : null;
+  for (const u of nl ? usesOf(project, id) : []) for (const p of gone) if (nl.nodeOf.get(`${project.parts[u] ? '' : '@'}${u}.${p}`)) throw new Error(`the pin ${p} is connected: disconnect it first`);
+  if (was?.grid && !clean.grid && usesOf(project, id).some((u) => !project.parts[u])) throw new Error('it is on the perfboard, so its pins must fit the holes');
+  return editProject((pr) => { pr.library = { ...pr.library, [id]: clean }; });
+}
+$('library').addEventListener('click', (e) => { if (e.target.closest('[data-new-part]')) newStandin(); });
+// another library part in place of one, with the same connections: the real model
+// of a stand-in, or another module with the same pins. pins: { old: new } names
+async function swapPart(id, part, pins = {}) {
+  const onBoard = !project.parts[id] && !!BOARD_DEF?.items?.[id];
+  const def = onBoard ? BOARD_DEF.items[id] : project.parts[id];
+  if (!def?.part || id === BOARD_ID) throw new Error(`no part ${id} in the project`);
+  if (!lib.parts[part]) throw new Error(`unknown part ${part} (see ink.library()); a part that was just added to the library needs the page to be loaded again: ink.reload()`);
+  const meta = lib.meta(part), nl = netlist(project, wiringEnv()), key = (p) => `${onBoard ? '@' : ''}${id}.${p}`;
+  if (meta.mounts || meta.category === 'prototyping') throw new Error(`${meta.name} cannot take its place`);
+  const used = Object.keys(lib.meta(def.part).pins || {}).filter((p) => nl.nodeOf.get(key(p))?.pins.length > 1);
+  const lost = used.filter((p) => !meta.pins?.[pins[p] ?? p]);
+  if (lost.length) throw new Error(`${meta.name} has no pin ${lost.join(', ')} (its pins: ${Object.keys(meta.pins || {}).join(', ')}); say which is which with { pins: { ${lost[0]}: '…' } }`);
+  if (onBoard && !meta.footprint) throw new Error(`${meta.name} does not go in the holes of a perfboard: take ${id} off first`);
+  const links = used.map((p) => [p, nl.nodeOf.get(key(p)).pins.filter((k) => k !== key(p))]);
+  const place = onBoard ? { ...layout.items[id] } : layoutData()[id];
+  return oneStep(async () => {
+    for (const p of used) if (netlist(project, wiringEnv()).nodeOf.get(key(p))?.pins.length > 1) await disconnectPin(key(p));
+    await editProject((pr) => { const d = onBoard ? pr.parts[BOARD_ID].items[id] : pr.parts[id]; d.part = part; delete d.options; delete d.params; });
+    if (!onBoard && place) window.ink.set(id, { p: place.p, r: toDeg(place.r) });
+    for (const [p, others] of links) for (const k of others) try { await connectPins(key(pins[p] ?? p), k); } catch (err) { if (!/already connected/.test(err.message)) throw err; }
+    return usesOf(project, def.part).length || !isOwn(def.part) ? null : setStandin(def.part, null); // the stand-in has done its time
+  });
+}
+async function replacePart(id) {
+  const old = comps[id].part, onBoard = !project.parts[id], nl = netlist(project, wiringEnv());
+  const used = Object.keys(lib.meta(old).pins || {}).filter((p) => nl.nodeOf.get(`${onBoard ? '@' : ''}${id}.${p}`)?.pins.length > 1);
+  const parts = Object.keys(lib.parts).filter((p) => p !== old).map((p) => lib.meta(p)).filter((m) => !m.mounts && m.category !== 'prototyping' && (!onBoard || m.footprint));
+  const r = await swapDialog({ name: nameOf(id), used, parts });
+  if (r?.claude) claude.ask('replace', nameOf(id));
+  if (r?.part) try { await swapPart(id, r.part, r.pins); flash(`${lib.meta(r.part).name} took the place of the stand-in.`, 'ok'); } catch (err) { flash(`Cannot replace it: ${err.message}.`); }
+}
+// a ready-made circuit on an empty project, in one step (js/starters.js)
+async function applyStarter(id) {
+  const s = STARTERS.find((x) => x.id === id);
+  if (!s) throw new Error(`no such starter (${STARTERS.map((x) => x.id).join(', ')})`);
+  if (Object.keys(project.parts).length) throw new Error('a starter is for an empty project');
+  return oneStep(async () => {
+    await addBoard([0, 0, 0]);
+    for (const [k, [part, label, at]] of Object.entries(s.board)) await addItem(k, { kind: 'module', part, name: `The ${label}`, label, labelY: 12 }, { at });
+    for (const [k, [part, label, [x, z], options]] of Object.entries(s.parts)) { await window.ink.add(k, part, { label, p: [x, 0, z] }); if (options) window.ink.set(k, options); }
+    for (const [a, b] of s.links) await window.ink.connect(a, b);
+    changeLayout((l) => { for (const [k, at] of Object.entries(s.holes)) l.items[k].at = at; });
+    return s;
+  });
 }
 $('lib-btn').addEventListener('click', () => { setLibraryOpen(!libOpen); if (libOpen) $('lib-search').focus(); });
 $('lib-close').addEventListener('click', () => setLibraryOpen(false));
@@ -2956,7 +3071,7 @@ function renderPartList() {
     const icon = id === BOARD_ID && !item ? 'board' : it && !meta ? { header: 'cable', pads: 'link', passives: 'resistor' }[it.kind] || 'chip' : CATEGORY_ICON[meta?.category] || 'chip';
     const target = c ? id : BOARD_ID;
     return `<li data-id="${esc(target)}"${item ? ` data-item="${esc(id)}"` : ''} tabindex="0" style="--d:${depth}" class="${depth ? 'child' : ''}${c && picked.includes(id) ? ' sel' : ''}${off(target)}" title="${esc(sub)}">
-      <svg class="ico"><use href="#i-${icon}"/></svg><span>${esc(it ? itemTitle(label) : label)}</span></li>`;
+      <svg class="ico"><use href="#i-${icon}"/></svg><span>${esc(it ? itemTitle(label) : label)}</span>${id === BOARD_ID && !item && openId !== BOARD_ID ? '<button data-open-row title="Alone on screen: its blocks, and the wires underneath (B)">Open</button>' : ''}</li>`;
   };
   const itemTitle = (t) => t.replace(/^The (.)/, (_, c) => c.toUpperCase());
   const volume = (id, depth) => { // stands out from the parts by its colour, and its sizes
@@ -2999,6 +3114,7 @@ function pickFromList(e) {
   if (!li) return;
   const fold = e.target.closest('[data-fold]')?.dataset.fold;
   if (fold) { if (!folded.delete(fold)) folded.add(fold); renderPartList(); return; }
+  if (e.target.closest('[data-open-row]')) { goPlace('board'); return; }
   if (e.target.closest('button')) return;
   const id = li.dataset.id;
   if (!comps[id] && !isGroup(id)) return;
@@ -3018,6 +3134,11 @@ renderPartList();
 function sheetOptions(partId) {
   const m = lib.meta(partId);
   return {
+    more: m.standin && store.server ? [
+      { icon: 'ruler', label: 'Change it', title: 'Its name, its size, its pins', run: () => changeStandin(partId) },
+      { icon: 'spark', label: 'Get the real model', title: 'Ask Claude to model it from its datasheet or your photos', run: () => claude.ask('replace', m.name) },
+      { icon: 'trash', label: 'Remove', title: 'Out of the library of this project', run: async () => { try { await setStandin(partId, null); } catch (err) { flash(`Cannot remove it: ${err.message}.`); } } },
+    ] : [],
     onAdd: addFromLibrary,
     addLabel: m.mounts || (openId && openId === BOARD_ID) ? 'Add to the perfboard' : sheet?.open ? 'Add to the project' : 'Add to the scene',
     addBlocked: !store.server ? 'Read-only: start dryfit with python dryfit.py to change the project.'
@@ -3269,6 +3390,9 @@ function frame(now) {
 if (firmwareFactory) {
   try { sim.setFirmware(firmwareFactory(sim)); } catch (err) { console.warn(err); log(`The firmware stub does not start: ${esc(err.message)}`, 'warn'); }
 }
+claude = claudePanel({
+  $, project: () => project, folder: () => PROJECT_DIR, root: () => store.session?.root || '', server: () => store.server, state: () => buildState,
+});
 sheet = wiringSheet({
   $, scene, camera, get boardId() { return BOARD_ID; }, anisotropy: renderer.capabilities.getMaxAnisotropy(),
   project: () => project, env: wiringEnv, variant: () => currentVariant,
@@ -3287,8 +3411,15 @@ sheet = wiringSheet({
   },
   fly(v, done) { controls.enabled = !sheet.open; goView(v, done); },
   onOpen: updatePlaces,
+  openBoard: () => goPlace('board'), toBench: () => goPlace('bench'),
   addPart: () => { setLibraryOpen(!libOpen); if (libOpen) $('lib-search').focus(); },
   libraryOpen: () => libOpen, closeLibrary: () => setLibraryOpen(false),
+  // the empty page: ways to begin
+  canStart: () => store.server, starters: STARTERS, pictures: (s) => Promise.all(partsOf(s).map((id) => thumbnail(lib, id))),
+  async start(id) {
+    try { const s = await applyStarter(id); flash(`${s.name}: ${Object.keys(s.parts).length + 1} parts and ${s.links.length} connections. Change what you want, Ctrl+Z takes it all back.`, 'ok'); } catch (err) { flash(`${err.message}.`); }
+  },
+  askClaude: () => claude.ask('propose'),
   async remove(b) { // a block of the page: a part, or something on the board
     const env = wiringEnv();
     try {
@@ -3308,7 +3439,6 @@ guide = buildGuide({
   problems: () => tools.problems().length,
   openings: () => tools.problems({ notes: true }).filter((p) => p.level === 'note').map((p) => ({ id: p.ids[0], text: p.text.replace(/^.*?: (.)/, (_, c) => c.toUpperCase()) })),
   inside: () => buildRoots().filter((c) => !c.shape).map((c) => ({ id: c.id, label: partLabel(c.id) })),
-  openCheck: () => tools.openCheck(),
   blueprint: () => (netlist(project, wiringEnv()).blocks.length ? sheet.svg({ theme: 'paper', hand: false, page: '#fff' }) : ''),
   beforeOpen() {
     if (mode !== 'design') setMode('design');
@@ -3322,12 +3452,13 @@ guide = buildGuide({
     camAnim = null;
     guideBack = { pos: camera.position.clone(), target: controls.target.clone() };
   },
-  onClose() {
+  onOpen: updatePlaces,
+  onClose({ fly = true } = {}) {
     bracketsOn([]);
     guideShown = null;
     refreshView();
     updateDesignUi();
-    goView(guideBack);
+    if (fly) goView(guideBack); else { camAnim = null; camera.position.copy(guideBack.pos); controls.target.copy(guideBack.target); controls.update(); }
     guideBack = null;
     updatePlaces();
   },
@@ -3373,6 +3504,7 @@ guide = buildGuide({
 });
 bench = perfboardBench({
   changed: () => { if (bench.block) renderBlock(bench.block); },
+  close: () => openThing(null),
   putAwayTape: () => { if (tools?.measuring) tools.setTape(false); },
   $, scene, PB, esc, flash, itemName, boardPoint,
   board: () => board, def: () => BOARD_DEF, layout: () => layout, project: () => project, env: wiringEnv,
@@ -3387,7 +3519,8 @@ tools = inspectionTools({
   closeLibrary: () => setLibraryOpen(false),
   $, scene, camera, store, esc, flash, log, goView, realPose, showProperties, openThing, nameOf, argsKey: skey('enclosure-args'),
   target: () => controls.target, select, record: () => recordHistory(true),
-  sheetOpen: () => sheet.open, closeSheet: () => sheet.setOpen(false), openSheet: () => goPlace('blueprint'), openBoard: () => goPlace('board'),
+  askClaude: () => claude.ask('fix'),
+  toBench() { if (guide.open) guide.setOpen(false); if (sheet.open) sheet.setOpen(false); }, openSheet: () => goPlace('blueprint'), openBoard: () => goPlace('board'),
   boardWarnings: () => board?.report.warnings || [], netlist: () => netlist(project, wiringEnv()),
   boxOfAll: () => boxOf(Object.values(comps).filter((c) => c.dragRoot === c.id && !c.reference && c.group.visible)),
   hitPoint(e) {
@@ -3450,7 +3583,7 @@ window.__sim = { sim, comps, wires };
 window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
   wires, lib, sim, getProject: () => project, editProject, connectPins, disconnectPin,
-  guide,
+  guide, setStandin, applyStarter, swapPart, ownId: (name) => ownId(name, lib.parts), starters: STARTERS,
   sheet: (what, theme) => (what === 'svg' ? sheet.svg(theme ? { theme } : {}) : sheet.setOpen(!!what)), getNetlist: () => netlist(project, wiringEnv()), get boardId() { return BOARD_ID; },
   addItem, addBoard, putOnBoard, takeOffBoard, removeFrom, removeItem: (pr, id) => removeItem(pr, wiringEnv(), id), pagePlace, editItem, wireKind: setWireKind, problems: (o) => tools.problems(o), board: () => board, getBoardDef: () => BOARD_DEF, PB,
   projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
@@ -3479,15 +3612,17 @@ window.ink.live = installLive({
     recordHistory(true);
   },
   backupLocal: backupScene,
+  async runJob(code) { // from python dryfit.py --ink
+    claude.busy(true);
+    try { return { result: await runInk(window.ink, code) }; } catch (err) { return { error: String(err?.message || err) }; } finally { claude.busy(false); }
+  },
   setCamera(pos, target) {
     if (!sheet.open) goView({ pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target) });
   },
 }); // handy for poking around in the console
 sheet.refresh();
 updateSteps();
-if (!Object.keys(project.parts).length && store.server) { // a new project: its first step is the parts
-  setLibraryOpen(true);
-  $('toast').textContent = 'Start with what you have: drag the parts from the library onto the mat.';
-}
+// a new project starts on its blueprint, which offers ways to begin
+if (!Object.keys(project.parts).length && store.server && !location.hash) whenSettled(() => { if (!Object.keys(project.parts).length) { setLibraryOpen(false); goPlace('blueprint'); } });
 if (location.hash.startsWith('#guide')) whenSettled(() => guide.setOpen(location.hash.split('=')[1] || true)); // the page was reloaded at the bench
 window.ink.refreshCables?.(); // the list of cables, now that the agent API exists

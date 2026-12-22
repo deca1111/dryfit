@@ -74,7 +74,23 @@ export function installLive(ctx) {
   }
   setInterval(() => { if (pending && !ctx.isBusy()) applyConfig(...pending); }, 250);
 
+  // a command of an agent (dryfit.py --ink): the first page of the project to claim
+  // it runs it; one that is not on screen lets the others go first
+  let lastJob = null;
+  async function takeJob(job) {
+    if (!job || job.id === lastJob || !ctx.sameProject(job.project)) return;
+    lastJob = job.id;
+    if (document.hidden) await new Promise((r) => setTimeout(r, 400));
+    const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+    try {
+      const { code } = await post('api/ink/claim', { id: job.id });
+      if (!code) return;
+      post('api/ink/result', { id: job.id, ...(await ctx.runJob(code)) });
+    } catch (err) { console.warn('ink command', err); }
+  }
+
   async function receive(data) {
+    takeJob(data.job);
     version = data.version;
     lastAuthor = data.author;
     const st = data.state || {};
@@ -145,19 +161,16 @@ export function installLive(ctx) {
   // ---------------------------------------------------------------- pill & menu
   function setOnline(v) { if (online !== v) { online = v; updatePill(); } }
   function updatePill() {
-    const pill = $('live-pill');
-    pill.hidden = false;
-    pill.className = !online ? 'off' : prefs.sync ? 'on' : 'paused';
-    pill.querySelector('span').textContent = !online ? 'Offline' : prefs.sync ? 'Live' : 'Not synced';
-    pill.title = online
-      ? `In sync with the other browsers open on this server${lastAuthor ? ` · last change: ${lastAuthor}` : ''}`
-      : 'The sync server does not answer (start python dryfit.py)';
+    const led = `led-dot ${!online ? 'off' : prefs.sync ? 'ok' : 'warn'}`;
+    $('live-led').hidden = false;
+    $('live-led').className = $('live-dot').className = led;
+    $('claude-btn').querySelector('span').textContent = online ? 'Claude' : 'Offline';
+    $('claude-btn').title = online ? 'Ask Claude to change this project, or to add a part' : 'dryfit.py does not answer: nothing is saved in the project until it runs again (python dryfit.py)';
+    $('live-state').textContent = !online ? 'Offline: python dryfit.py does not answer' : prefs.sync ? `Live, in sync${lastAuthor && lastAuthor !== who ? `, last change by ${lastAuthor}` : ''}` : 'Not in sync with the other browsers';
     $('live-sync').checked = prefs.sync;
     $('live-follow').checked = prefs.follow;
     $('live-who').value = who;
   }
-  $('live-pill').addEventListener('click', (e) => { e.stopPropagation(); $('live-menu').hidden = !$('live-menu').hidden; });
-  document.addEventListener('click', (e) => { if (!e.target.closest('#live-menu')) $('live-menu').hidden = true; });
   $('live-sync').addEventListener('change', (e) => {
     prefs.sync = e.target.checked;
     savePrefs();

@@ -73,7 +73,10 @@
       <symbol id="i-revert" viewBox="0 0 24 24"><path d="M4.2 12a7.8 7.8 0 1 0 2.3-5.5L4.2 8.8"/><path d="M4.2 4.3v4.5h4.5M12 8v4.3l3 1.8"/></symbol>
       <symbol id="i-alone" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><rect x="8.2" y="8.2" width="7.6" height="7.6" rx="1.2"/></symbol>
       <symbol id="i-link" viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="2.5"/><circle cx="18.5" cy="6.5" r="2.5"/><path d="M8 17.5h4.5v-11H16"/></symbol>
-      <!-- the three places, small pictures of what is there -->
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.7 4.6 3.2 7.6 8.5 8.5-5.3.9-7.8 3.9-8.5 8.5-.7-4.6-3.2-7.6-8.5-8.5 5.3-.9 7.8-3.9 8.5-8.5z"/></symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H17"/></symbol>
+      <symbol id="i-paper" viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19"/></symbol>
+      <!-- the places, small pictures of what is there -->
       <symbol id="p-blueprint" viewBox="0 0 34 24">
         <path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h27A1.5 1.5 0 0 1 32 3.5V16l-6 6H3.5A1.5 1.5 0 0 1 2 20.5z" fill="#2a62c9"/>
         <path d="M2 8h30M2 14h30M9 2v20M16 2v20M23 2v20" stroke="#fff" stroke-opacity=".17" stroke-width=".7" fill="none"/>
@@ -83,6 +86,12 @@
         <rect x="1" y="2" width="32" height="20" rx="2" fill="#a56a3c"/><path d="M1 8h32M1 15.5h32" stroke="#7d4c28" stroke-width=".7"/>
         <path d="M7.5 5h19l4 14.5h-27z" fill="#2f8a6c"/><path d="M6.2 9.8h21.7M4.9 14.5h24.3M13.8 5l-1.8 14.5M20.2 5l1.8 14.5" stroke="#fff" stroke-opacity=".4" stroke-width=".7"/>
         <path d="M11 9.5l6-2.3 6 2.3v5.6l-6 2.5-6-2.5z" fill="#ece7db"/><path d="M17 11.9l6-2.4v5.6l-6 2.5z" fill="#b9b2a2"/><path d="M11 9.5l6-2.3 6 2.3-6 2.4z" fill="#fff"/></symbol>
+      <symbol id="p-build" viewBox="0 0 34 24">
+        <rect x="1.5" y="12.5" width="25" height="9.5" rx="1.5" fill="#3f9a5f"/>
+        <g fill="#dfe6df"><circle cx="5.5" cy="17.2" r="1.3"/><circle cx="10" cy="17.2" r="1.3"/><circle cx="19" cy="17.2" r="1.3"/><circle cx="23.3" cy="17.2" r="1.3"/></g>
+        <path d="M14.5 17.4l2.6-4.2 1.6 1.2z" fill="#e8ebee"/><path d="M16.6 13.4l3.6-4.7 2 1.6-3.7 4.6z" fill="#b9c0c6"/>
+        <path d="M19.6 8.2l1.3-1.6 3.2 2.6-1.3 1.6z" fill="#22262c"/><path d="M21.4 6.6L25.6 1.6a2.2 2.2 0 0 1 3 -.3l.6.5a2.2 2.2 0 0 1 .3 3L25 9.6z" fill="#ee7a2f"/>
+        <circle cx="14.3" cy="17.5" r="2" fill="#ffd166"/></symbol>
       <symbol id="p-board" viewBox="0 0 34 24">
         <rect x="1.5" y="2" width="31" height="20" rx="1.8" fill="#3f9a5f"/>
         <g fill="#dfe6df"><circle cx="5.5" cy="6" r="1.2"/><circle cx="10" cy="6" r="1.2"/><circle cx="14.5" cy="6" r="1.2"/><circle cx="19" cy="6" r="1.2"/><circle cx="23.5" cy="6" r="1.2"/><circle cx="28" cy="6" r="1.2"/>
@@ -100,15 +109,17 @@
       <button id="prj-btn" class="crumb" aria-haspopup="menu" aria-expanded="false" title="Project: open, new, save a copy"><span id="brand-project"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
       <span class="crumb-sep" aria-hidden="true">/</span>
       <button id="var-btn" class="crumb" aria-haspopup="menu" aria-expanded="false" title="Variants: the saved layouts of this project"><span id="var-name">…</span><i class="dot" aria-hidden="true"></i><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
-      <button id="cfg-save" class="primary" title="Save the scene as a variant of the project (Ctrl+S)"><svg class="ico"><use href="#i-save"/></svg><span>Save</span></button>
+      <button id="cfg-save" title="Save the scene as a variant of the project (Ctrl+S)"><svg class="ico"><use href="#i-save"/></svg><span>Save</span></button>
       <button id="cfg-revert" class="cap-icon" aria-label="Go back to the saved version" hidden><svg class="ico"><use href="#i-revert"/></svg></button>
     </div>
     <div class="hud-mid">
-    <!-- the places of the workshop, in the order of a build -->
+    <!-- the places of the workshop, in the order of a build: draw it, arrange it, make it -->
     <nav id="places" class="hud" aria-label="Places">
       <button data-place="blueprint" title="The blueprint: what is connected to what, pin to pin (W)"><svg class="pic" viewBox="0 0 34 24"><use href="#p-blueprint"/></svg><span>Blueprint</span></button>
+      <svg class="ico then" aria-hidden="true"><use href="#i-chev-down"/></svg>
       <button data-place="bench" class="on" aria-pressed="true" title="The bench: where everything sits, in 3D"><svg class="pic" viewBox="0 0 34 24"><use href="#p-bench"/></svg><span>Bench</span></button>
-      <button data-place="board" title="The perfboard: its blocks and the wires underneath (B)"><svg class="pic" viewBox="0 0 34 24"><use href="#p-board"/></svg><span>Perfboard</span></button>
+      <svg class="ico then" aria-hidden="true"><use href="#i-chev-down"/></svg>
+      <button data-place="build" title="Build it for real: what to gather, solder, wire and test, one step at a time (G)"><svg class="pic" viewBox="0 0 34 24"><use href="#p-build"/></svg><span>Build</span><i id="build-led" class="led-dot" aria-hidden="true"></i></button>
     </nav>
     <!-- trying it: does it fit, does it run -->
     <div id="transport" class="hud" aria-label="Try the build">
@@ -129,7 +140,7 @@
         <select id="speed" aria-label="Speed of the simulation" title="Speed of the simulation: simulated time per second"></select>
       </div>
       <div class="hud hud-right">
-        <button id="live-pill" hidden><i></i><span>Live</span></button>
+        <button id="claude-btn" aria-expanded="false" title="Ask Claude to change this project, or to add a part"><svg class="ico"><use href="#i-spark"/></svg><span>Claude</span><i id="live-led" class="led-dot" aria-hidden="true" hidden></i></button>
         <button id="help-btn" class="cap-icon" title="Help (?)" aria-label="Help"><svg class="ico"><use href="#i-help"/></svg></button>
       </div>
     </div>
@@ -141,7 +152,6 @@
     <button role="menuitem" data-prj="new">New project…</button>
     <button role="menuitem" data-prj="open">Open a project…</button>
     <button role="menuitem" data-prj="copy">Save a copy as…</button>
-    <button role="menuitem" data-prj="guide">Build guide <kbd>G</kbd></button>
     <div id="prj-recent-group"><p class="menu-title">Recent</p><div id="prj-recent"></div></div>
   </div>
 
@@ -163,12 +173,25 @@
     </div>
   </div>
 
-  <div id="live-menu" class="panel" hidden>
+  <!-- a request to an agent, written here and handed to Claude Code (js/claude.js) -->
+  <section id="claude-menu" class="panel" aria-label="Ask Claude" hidden>
+    <h2>Ask Claude</h2>
+    <p class="sub">Claude Code reads your design and changes it here, while you watch.</p>
+    <textarea id="claude-text" class="text" rows="5" placeholder="What do you want to add, change or understand?" aria-label="Your request"></textarea>
+    <div id="claude-asks"></div>
+    <div class="claude-go">
+      <button id="claude-open" class="primary" title="Opens a terminal with the request typed in, on this project"><svg class="ico"><use href="#i-terminal"/></svg><span>Open Claude Code</span></button>
+      <button id="claude-copy" title="The same request, for any agent that can run commands on this computer"><svg class="ico"><use href="#i-copy"/></svg><span>Copy</span></button>
+    </div>
+    <p id="claude-said" role="status" hidden></p>
+    <!-- the browsers and the agents of this server share the scene -->
+    <details id="live-box"><summary><i id="live-dot" class="led-dot" aria-hidden="true"></i><span id="live-state"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
     <label class="check"><input type="checkbox" id="live-sync" checked> Sync with the other browsers</label>
     <label class="check"><input type="checkbox" id="live-follow" checked> Follow Claude's views</label>
     <div class="row"><span>I am</span><input id="live-who" class="text" spellcheck="false"></div>
     <p class="muted">Every browser open on this server shares the scene: parts, board, volumes, and Claude's messages and marks.</p>
-  </div>
+    </details>
+  </section>
 
   <!-- left: the project (Build), the live readouts of the parts (Run) -->
   <aside id="left" class="dock">
@@ -205,7 +228,7 @@
       <div><h2>Parts library</h2><p id="lib-tip">Drag a part onto the mat. Click it for its sheet.</p></div>
       <button class="cap-icon" id="lib-close" title="Close (Esc)" aria-label="Close the library"><svg class="ico"><use href="#i-close"/></svg></button>
     </header>
-    <label class="search"><svg class="ico"><use href="#i-search"/></svg><input id="lib-search" type="search" placeholder="Name, pin, tag" spellcheck="false" aria-label="Search the library"></label>
+    <div class="lib-tools"><label class="search"><svg class="ico"><use href="#i-search"/></svg><input id="lib-search" type="search" placeholder="Name, pin, tag" spellcheck="false" aria-label="Search the library"></label><button id="lib-new" data-new-part title="Your part is not here: make a stand-in from its size and its pins, or ask Claude for the real model"><svg class="ico"><use href="#i-plus"/></svg><span>New part</span></button></div>
     <div class="drawer-mat"><div id="lib-grid"></div></div>
     <!-- not parts: shapes, to draw the enclosure or a part you do not have -->
     <div id="lib-volumes">
@@ -247,6 +270,7 @@
         <h2 id="ov-title"></h2>
         <p class="sub" id="ov-sub"></p>
         <ol id="steps" class="steps"></ol>
+        <button id="next-step" class="primary wide" hidden></button>
         <h3>Sizes</h3>
         <div class="grid2">
           <div class="full board-only"><label>Board and connectors (W × D × H)</label><b id="v-box" class="num-t">—</b></div>
@@ -259,13 +283,10 @@
       </div>
     </div>
   </aside>
-  <!-- the build guide (js/guide.js): over everything; its last step shows the scene -->
+  <!-- the third place, Build: the guide (js/guide.js), under the top bar; its last step shows the scene -->
   <section id="guide" aria-label="Build guide" hidden>
     <header id="guide-top">
-      <button data-g="exit" title="Back to the desk (Esc)"><svg class="ico"><use href="#i-back"/></svg><span>Desk</span></button>
-      <div class="g-what"><b id="guide-title"></b><span id="guide-variant"></span></div>
       <nav id="guide-steps" aria-label="Steps of the build"></nav>
-      <button id="guide-warn" title="Close the guide and show them" hidden><i class="led-dot warn" aria-hidden="true"></i><span></span></button>
       <button id="guide-print" title="The whole guide on paper, or as a PDF (Ctrl+P)"><svg class="ico"><use href="#i-print"/></svg><span>Print</span></button>
     </header>
     <main id="guide-stage" tabindex="-1"></main>
@@ -292,6 +313,9 @@
 
   <!-- the perfboard, open: its tools -->
   <nav id="bench-bar" aria-label="Perfboard">
+    <button id="bench-back" title="Back to the bench (Esc)"><svg class="ico"><use href="#i-back"/></svg><span>Bench</span></button>
+    <b id="bench-name"></b>
+    <span class="sep"></span>
     <button data-tool="move" class="on" aria-pressed="true" title="Move the blocks from hole to hole (M)"><svg class="ico"><use href="#i-move"/></svg><span>Move</span><kbd>M</kbd></button>
     <button data-tool="wire" aria-pressed="false" title="Draw wires from pin to pin, soldered underneath (C)"><svg class="ico"><use href="#i-link"/></svg><span>Connect</span><kbd>C</kbd></button>
     <span class="sep"></span>
@@ -353,6 +377,7 @@
   <!-- the blueprint, open: the page over the desk, the card of a connection, its bar -->
   <section id="sheet-view" aria-label="Blueprint" hidden>
     <div id="sheet-paper"></div>
+    <div id="sheet-start" hidden></div>
     <div id="sheet-pop" class="panel" hidden></div>
   </section>
   <nav id="sheet-bar" aria-label="Blueprint">
@@ -364,10 +389,10 @@
     <button data-hist="redo" class="cap-icon" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
     <button data-sheet="tidy" title="Arrange the blocks again, by themselves"><svg class="ico"><use href="#i-tidy"/></svg><span>Tidy up</span></button>
     <span class="sep"></span>
-    <button data-theme="blueprint" title="White lines on blue paper">Blue</button>
-    <button data-theme="paper" title="Blue pencil on white paper">White</button>
+    <button data-sheet="theme" class="cap-icon" title="White paper, or blue" aria-label="White paper, or blue"><svg class="ico"><use href="#i-paper"/></svg></button>
+    <button data-sheet="print" class="cap-icon" title="Print it, or save it as a PDF: one A4 page, on white" aria-label="Print"><svg class="ico"><use href="#i-print"/></svg></button>
     <span class="sep"></span>
-    <button data-sheet="print" title="Print it, or save it as a PDF: one A4 page, on white"><svg class="ico"><use href="#i-print"/></svg><span>Print</span></button>
+    <button data-sheet="next" title="The parts in 3D, with these connections as cables"><span>To the bench</span><svg class="ico then"><use href="#i-chev-down"/></svg></button>
   </nav>
 
   <dialog id="help" class="panel help">
@@ -387,9 +412,9 @@
           <li>A selected part gets a 3D handle: <b>T</b> move, <b>R</b> rotate, <b>S</b> stretch (volumes), <b>L</b> its own axes</li>
           <li><b>Add</b> (<b>A</b>): drag a part from the library onto the mat or the blueprint; the volumes are at the bottom</li>
           <li><b>Blueprint</b> (<b>W</b>): click a pin, then the pin it goes to; click a line to remove it</li>
-          <li><b>Perfboard</b> (<b>B</b>): <b>M</b> moves the blocks, <b>C</b> draws wires from pin to pin, <b>F</b> turns the board over, <b>R</b> turns a block, the arrows move it one hole</li>
+          <li><b>The perfboard</b> (<b>B</b>, or <b>Open</b> in the Scene list): <b>M</b> moves the blocks, <b>C</b> draws wires from pin to pin, <b>F</b> turns the board over, <b>R</b> turns a block, the arrows move it one hole</li>
           <li><b>Check</b> (<b>K</b>): what goes wrong. <b>X</b>: section, <b>D</b>: measure, <b>V</b>: back to the 3D view</li>
-          <li><b>G</b>: the build guide, to solder, test and assemble the real one</li>
+          <li><b>Build</b> (<b>G</b>): the guide to gather, solder, wire and test the real one</li>
           <li><b>Delete</b>: remove what is selected, <b>Ctrl+D</b>: duplicate it</li>
         </ul>
       </section>

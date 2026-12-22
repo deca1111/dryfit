@@ -841,6 +841,33 @@ export function installAgent(ctx) {
       });
       return describe(root(id));
     },
+    // a part that is not in the library: a block of its size with its pins, kept in
+    // the project. standin({ name: 'MPU6050', size: [W, D, H], pins: ['VCC', …], pins2: […] })
+    // → its part id, for add(); standin(partId, {…}) changes it, standin(partId, null) removes it
+    async standin(a, b) {
+      const id = typeof a === 'string' ? a : ctx.ownId(a.name || '');
+      const def = typeof a === 'string' ? b && { ...ctx.getProject().library?.[a], ...b } : a;
+      if (typeof a === 'string' && !ctx.getProject().library?.[a]) throw new Error(`no stand-in ${a} (${Object.keys(ctx.getProject().library || {}).join(', ') || 'none'})`);
+      await ctx.setStandin(id, def);
+      return def ? { id, ...ctx.lib.meta(id) } : null;
+    },
+    // another library part in place of one, connections kept: swap('imu', 'sensors/mpu6050', { pins: { INT: 'IRQ' } })
+    async swap(id, part, { pins } = {}) { await ctx.swapPart(id, part, pins); return ink.connections(); },
+    // a ready-made circuit on an empty project: starter() lists them, starter('sensor')
+    async starter(id) {
+      if (!id) return ctx.starters.map(({ id, name, text }) => ({ id, name, text }));
+      await ctx.applyStarter(id);
+      return ink.state();
+    },
+    // the scene as it is on screen, a data: URL (dryfit.py --ink "ink.picture()" --out it.png);
+    // picture('front', { ids }) looks from there first, as view() does
+    async picture(from, o) {
+      if (from) { ink.view(from, o); await new Promise((r) => setTimeout(r, 60)); }
+      ctx.renderer.render(scene, camera);
+      return ctx.renderer.domElement.toDataURL('image/png');
+    },
+    // load the page again: the library has a new part
+    reload() { setTimeout(() => location.reload(), 150); return 'the page loads again: wait a few seconds'; },
     // remove a part, or something on the perfboard, with its connections; the
     // perfboard itself goes with everything on it
     async removePart(id) {
@@ -981,6 +1008,10 @@ export function installAgent(ctx) {
   project() · library(id?)       the project (parts, wires) · the parts library
   sim() · sim('tp', {usb: true}) · sim({step: 3600})   the simulation: read it, act on a part, run it
   add(id, part, {p, r, label}) · removePart(id)    add / remove a part (saved in dryfit.json)
+  standin({name, size:[W,D,H], pins:[…], pins2:[…]})   a part the library does not have: a block with its pins, for add()
+  swap(id, part, {pins:{old:new}})   another library part in its place, connections kept
+  starter() · starter('sensor')   a ready-made circuit on an empty project · reload()   the page, when the library has a new part
+  picture(from?, {ids})           the scene as a PNG data URL (dryfit.py --ink "ink.picture('iso')" --out scene.png)
   connect('screen.BUSY', 'esp.GPIO10') · disconnect('screen.BUSY') · connections()   connections, pin to pin:
        the cable, the board's connector and the wire under it follow · sheet(true|false|'svg')  the blueprint
   wire(from, to, {kind, color, label}) · unwire(index|id) · unwire(partA, partB)   cables, ends as [part, anchor]

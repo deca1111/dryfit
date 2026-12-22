@@ -103,14 +103,10 @@ export function buildGuide(ctx) {
     const s = at(), t = s.tasks.find((x) => x.id === cur) || null, scene = s.id === 'assemble';
     document.body.classList.toggle('guide-scene', scene);
     root.dataset.step = s.id;
-    $('guide-title').textContent = ctx.project().name;
-    $('guide-variant').textContent = variant();
     $('guide-steps').innerHTML = plan.steps.map((x, k) => {
       const n = x.tasks.length - left(x).length, all = n === x.tasks.length && n > 0;
       return `<button data-g-step="${x.id}" class="${x === s ? 'on' : ''} ${all ? 'all' : ''}" ${x === s ? 'aria-current="step"' : ''} title="${esc(x.title)}: ${n} of ${x.tasks.length} done"><i>${all ? ico('check') : k + 1}</i><span>${esc(x.title)}</span></button>`;
     }).join('');
-    $('guide-warn').hidden = !problems;
-    $('guide-warn').querySelector('span').textContent = `Check finds ${things(problems)} to look at`;
     const stage = $('guide-stage'), side = $('guide-list'), top = side.scrollTop;
     root.classList.toggle('mat-only', s.id === 'gather');
     extra = [];
@@ -182,7 +178,7 @@ export function buildGuide(ctx) {
   function renderBar(s, t) {
     const k = plan.steps.indexOf(s), next = plan.steps[k + 1], n = left(s).length, main = $('guide-main');
     // one main action: what is on screen is done, then the next step
-    const act = t && !isDone(t.id) ? ['done', 'Done', 'check'] : n && s.id !== 'gather' ? ['go', isDone(t?.id) ? 'Go to the next one' : 'Start', ''] : next ? ['next', `Next step: ${next.title}`, ''] : ['close', 'Back to the desk', ''];
+    const act = t && !isDone(t.id) ? ['done', 'Done', 'check'] : n && s.id !== 'gather' ? ['go', isDone(t?.id) ? 'Go to the next one' : 'Start', ''] : next ? ['next', `Next step: ${next.title}`, ''] : ['close', 'Back to the bench', ''];
     main.dataset.g = act[0];
     main.classList.toggle('primary', act[0] === 'done' || !n || act[0] === 'go');
     main.innerHTML = `${act[2] ? ico(act[2]) : ''}<span>${esc(act[1])}</span><kbd>Enter</kbd>`;
@@ -224,7 +220,7 @@ export function buildGuide(ctx) {
   }
   document.addEventListener('visibilitychange', () => { if (open && !document.hidden) awake(true); });
 
-  function setOpen(to) { // a step, true (where it was left), or false
+  function setOpen(to, o) { // a step, true (where it was left), or false
     if (!to) {
       if (!open) return;
       open = false;
@@ -232,13 +228,14 @@ export function buildGuide(ctx) {
       document.body.classList.remove('guide-open', 'guide-scene');
       history.replaceState(null, '', location.pathname + location.search);
       awake(false);
-      ctx.onClose();
+      ctx.onClose(o);
       return;
     }
     const first = !open;
     if (first) { ctx.beforeOpen(); open = true; root.hidden = false; document.body.classList.add('guide-open'); awake(true); }
     build();
     goStep(to === true ? mine().step : to);
+    if (first) ctx.onOpen();
     if (first) $('guide-stage').focus({ preventScroll: true });
   }
   // the design changed under it (another browser, an agent)
@@ -267,8 +264,6 @@ export function buildGuide(ctx) {
     if (b.id === 'guide-prev') move(-1);
     if (b.id === 'guide-next') move(1);
     if (b.id === 'guide-print') print();
-    if (b.id === 'guide-warn') { setOpen(false); ctx.openCheck(); }
-    if (b.dataset.g === 'exit') setOpen(false);
     if (b.dataset.g === 'clear' && await ctx.confirm({ title: `Untick “${at().title}”?`, text: 'The boxes of this step are emptied, the others stay as they are.', actions: [{ id: 'yes', label: 'Untick them', primary: true }] })) { tick(at().tasks.map((t) => t.id), false); goStep(step); }
   });
   function key(e) { // true when the guide has taken it: nothing of the workspace is on screen
@@ -276,8 +271,10 @@ export function buildGuide(ctx) {
     if (document.querySelector('dialog[open], .dialog')) return true;
     const k = e.key.toLowerCase(), onButton = e.target.closest?.('button');
     if ((e.ctrlKey || e.metaKey) && k === 'p') { e.preventDefault(); print(); return true; }
+    if ((e.ctrlKey || e.metaKey) && k === 's') return false;
     if (e.ctrlKey || e.metaKey || e.altKey) return true;
-    if (k === 'escape') setOpen(false);
+    if ('wbk?'.includes(k)) return false; // the blueprint, the perfboard, the checks, the help
+    if (k === 'escape' || k === 'g') setOpen(false);
     else if ((k === 'enter' || k === ' ') && !onButton) main();
     else if (k === 'arrowdown' && step !== 'gather') move(1);
     else if (k === 'arrowup' && step !== 'gather') move(-1);

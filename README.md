@@ -18,6 +18,10 @@ them, and the tool tells you whether everything fits.
   cables, pins left out) and shows it; section view, measuring tape.
 - **Cables**: routed automatically inside the enclosure, with their real
   length, the Dupont cable to buy and the room in front of each plug.
+- **A place to start**: a new project opens on an empty blueprint, with circuits
+  that work to begin from, the library, or Claude to propose something.
+- **Any part**: one that is not in the library is made in a minute from its size
+  and its pins (a stand-in), and replaced by the real model later.
 - **Blueprint**: an A4 page lying on the desk. Drop parts on it, click a pin,
   then the pin it goes to; the cables, connectors and perfboard wires follow in 3D. It
   prints as a wiring diagram.
@@ -39,7 +43,8 @@ them, and the tool tells you whether everything fits.
   life and see the screen update.
 - **Made for AI agents**: everything the UI does is reachable from
   `window.ink`, so an agent (Claude, for instance) can drive the scene while
-  you watch it live in your own browser and give directions.
+  you watch it live in your own browser and give directions. The **Claude**
+  button writes the request and opens Claude Code on your project.
 
 ## Quick start
 
@@ -68,8 +73,9 @@ menu first.
 
 A build usually goes: gather the parts, connect them, lay out the perfboard,
 draw the enclosure, check, run, then build it for real. The overview on the right follows these steps
-and leads to each; the tabs at the top go to the **Blueprint**, the **Bench**
-and the **Perfboard**.
+and leads to each, with the next one as its red button; the tabs at the top follow the
+same order: **Blueprint** (what connects to what), **Bench** (where it all goes)
+and **Build** (making it for real; its light is green once Check finds nothing).
 
 - **Building** (the bench is off): drag parts on the mat (or off it, onto
   the desk), click one for its 3D handle (T move, R rotate, L its own axes)
@@ -78,10 +84,13 @@ and the **Perfboard**.
   *About*. The left panel lists the scene: parts, groups and volumes, with the
   cables (what to buy, what fails) folded below. **Add** (or A) opens the
   library: drag a part onto the mat, or draw a volume. **Blueprint** (or W): click two pins to
-  connect them, a line to remove it. **Perfboard** (or B): drag the blocks, draw
-  the wires, F turns the board over. **Check** (or K)
+  connect them, a line to remove it. **Open** beside the perfboard (in the list, on
+  the blueprint, or B): drag the blocks, draw the wires, F turns the board over. **Check** (or K)
   lists what goes wrong, and how many things on its button.
-- **Build guide** (G, the last step of the overview, or the project menu): one thing at a
+- **A part that is not there**: **New part** in the library, its size, its pins. The
+  stand-in is saved in your project; select it to change it or to replace it with
+  a part of the library, connections kept.
+- **Build** (or G): the build guide, one thing at a
   time on screen, Enter ticks it and shows the next, F turns the board over.
   The ticks stay in your browser; if the design changes afterwards, the guide says which
   wires to take off. **Print** makes the paper version, with the board at 1:1
@@ -113,8 +122,14 @@ my-build/
 
 ## With an AI agent
 
-Point your agent to [docs/agent.md](docs/agent.md): how to start dryfit on a
-project, open it in a browser it controls, and use `window.ink` (place parts,
+The **Claude** button, at the top right, is the short way: say what you want (or
+take one of its suggestions), and it opens a terminal with Claude Code, on your
+project, with the request typed in. You press Enter, and you see the result
+in the page. **Copy** gives the same request to another agent.
+
+For any agent, [docs/agent.md](docs/agent.md) says how to start dryfit on a
+project, run code in the open page from a terminal (`python dryfit.py --ink
+"ink.state()"`) or from a browser it controls, and use `window.ink` (place parts,
 draw volumes, check collisions and cables, run enclosure scripts, save
 variants). In the page, `ink.help()` lists the whole API. Every browser open
 on the server shares the scene, so you see what the agent does as it does it.

@@ -1,11 +1,17 @@
 """dryfit: local server and launcher (Python standard library only).
 
     python dryfit.py [folder] [--port 8123] [--no-browser]
+    python dryfit.py --ink "ink.state()" [--project folder] [--out picture.png]
 
 Opens the browser on the home screen (index.html). With a folder, straight on
 that project (workspace.html): a folder holding a dryfit.json, or a new or
 empty folder, which becomes a new project (dryfit.json, variants/,
 enclosures/, firmware/).
+
+--ink runs JavaScript in the page of a project that is open in a browser, and
+prints what it gives: how an agent without a browser drives the workspace
+(docs/agent.md). "-" reads the code from the standard input. --out writes the
+picture that ink.picture() gives to a file.
 
 The app is served from this folder; a project's files are reached through the
 API, so a project can live anywhere on disk:
@@ -14,7 +20,7 @@ API, so a project can live anywhere on disk:
   POST /api/pick {title, initial}      native folder picker (tkinter) → {path}
   PUT  /api/thumb {id, png}            write parts/<id>/thumb.png (a data: URL)
   POST /api/open {path}    check a project folder, add it to the recent list
-  POST /api/new {path, name}           create a project in a new or empty folder
+  POST /api/new {path, name, description}   create a project in a new or empty folder
   POST /api/saveas {project, to, name} copy a project to a new or empty folder
   GET  /api/file?project=&path=[&optional=1]   read a file of a project
                            (optional: 204 instead of 404 when it is missing)
@@ -23,6 +29,9 @@ API, so a project can live anywhere on disk:
   PUT  /api/project {project, data}    save the project file dryfit.json
   GET/PUT /api/live        shared state of the scene, so several browsers stay
                            in step (GET waits up to 25 s: "long polling")
+  POST /api/ink {project, code}        run code in the open page of a project,
+                           wait for its {result} or {error}; the page takes it
+                           with /api/ink/claim and answers /api/ink/result
   PUT  /api/baseline       the regression baseline (tests/baseline)
 
 A project path is absolute, or relative to this folder. The server only
@@ -39,7 +48,10 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import unicodedata
+import urllib.error
+import urllib.request
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
@@ -53,6 +65,9 @@ PORT = 8123
 CURRENT = None  # the folder given on the command line: opened by workspace.html without ?project=
 
 changed = threading.Condition()
+jobs = {}  # commands of agents, by id: {id, project, code, claimed, answer}
+job_seq = 0
+INK_CLAIM, INK_WAIT = 5, 180  # seconds: for a page to take a command, and to answer
 live = {"version": 0, "author": None, "client": None, "state": {}}
 for old in (LIVE_FILE, os.path.join(ROOT, ".live.json")):  # .live.json: before user/
     try:
@@ -113,14 +128,14 @@ def usable_new(folder):
         raise ValueError("the folder is not empty: " + folder)
 
 
-def create_project(folder, name):
+def create_project(folder, name, description=""):
     usable_new(folder)
     os.makedirs(os.path.join(folder, "variants"), exist_ok=True)
     os.makedirs(os.path.join(folder, "enclosures"), exist_ok=True)
     os.makedirs(os.path.join(folder, "firmware"), exist_ok=True)
     write_json(os.path.join(folder, "dryfit.json"), {
         "format": "dryfit-project", "version": 1, "name": name or os.path.basename(folder),
-        "description": "", "parts": {}, "wires": [],
+        "description": description, "parts": {}, "wires": [],
     })
     write_json(os.path.join(folder, "variants", "index.json"), [])
 
@@ -280,6 +295,9 @@ class Handler(SimpleHTTPRequestHandler):
             with changed:
                 changed.wait_for(lambda: live["version"] != since, timeout=25)
                 snapshot = json.loads(json.dumps(live))
+                waiting = next((j for j in jobs.values() if not j["claimed"]), None)
+            if waiting:
+                snapshot["job"] = {"id": waiting["id"], "project": waiting["project"]}
             return self.send_json(snapshot)
         if url.path == "/api/session":
             docs = os.path.join(os.path.expanduser("~"), "Documents")
@@ -341,7 +359,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"path": folder, "name": project_name(folder)})
             if path == "/api/new":
                 folder = resolve(body.get("path"))
-                create_project(folder, str(body.get("name") or "").strip())
+                create_project(folder, str(body.get("name") or "").strip(), str(body.get("description") or "").strip())
                 remember(folder)
                 return self.send_json({"path": folder, "name": project_name(folder)})
             if path == "/api/saveas":
@@ -350,6 +368,23 @@ class Handler(SimpleHTTPRequestHandler):
                 copy_project(src, dest, str(body.get("name") or "").strip())
                 remember(dest)
                 return self.send_json({"path": dest, "name": project_name(dest)})
+            if path == "/api/ink":
+                return self.run_ink(project_dir(body.get("project") or CURRENT), str(body["code"]))
+            if path == "/api/ink/claim":  # the first page to ask gets it
+                with changed:
+                    job = jobs.get(body.get("id"))
+                    mine = bool(job) and not job["claimed"]
+                    if mine:
+                        job["claimed"] = True
+                        changed.notify_all()
+                return self.send_json({"code": job["code"] if mine else None})
+            if path == "/api/ink/result":
+                with changed:
+                    job = jobs.get(body.get("id"))
+                    if job:
+                        job["answer"] = {k: body[k] for k in ("result", "error") if k in body}
+                        changed.notify_all()
+                return self.send_json({})
             if path == "/api/configs":
                 folder = project_dir(body.get("project"))
                 cfg = body["config"]
@@ -361,6 +396,22 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, OSError) as err:
             return self.send_json({"error": str(err)}, 400)
         return self.send_json({"error": "not found"}, 404)
+
+    def run_ink(self, folder, code):
+        global job_seq
+        with changed:
+            job_seq += 1
+            job = {"id": "%d-%d" % (time.time(), job_seq), "project": folder, "code": code, "claimed": False, "answer": None}
+            jobs[job["id"]] = job
+            live["version"] += 1  # wakes the pages up
+            changed.notify_all()
+            taken = changed.wait_for(lambda: job["claimed"], timeout=INK_CLAIM)
+            if taken:
+                changed.wait_for(lambda: job["answer"] is not None, timeout=INK_WAIT)
+            del jobs[job["id"]]
+        if not taken:
+            return self.send_json({"error": "this project is not open in a browser: open http://localhost:%d/workspace.html?project=%s" % (PORT, quote(folder))}, 409)
+        return self.send_json(job["answer"] or {"error": "the page did not answer in %d s" % INK_WAIT})
 
     def do_PUT(self):
         if not self.local_host() or not self.writable():
@@ -422,13 +473,48 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_json({"file": "tests/baseline/baseline.json"})
 
 
+def ink_command(code, project, port, out):
+    """python dryfit.py --ink: ask the server that is running, print the answer."""
+    if code == "-":
+        code = sys.stdin.read()
+    body = {"code": code, "project": os.path.realpath(os.path.expanduser(project)) if project else None}
+    if not project and os.path.isfile("dryfit.json"):
+        body["project"] = os.getcwd()
+    req = urllib.request.Request("http://localhost:%d/api/ink" % port, json.dumps(body).encode(), {"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=INK_CLAIM + INK_WAIT + 10) as r:
+            answer = json.load(r)
+    except urllib.error.HTTPError as err:
+        answer = json.loads(err.read() or b"{}")
+        answer.setdefault("error", str(err))
+    except OSError:
+        sys.exit("dryfit is not running on port %d: python dryfit.py <project folder>" % port)
+    if "error" in answer:
+        sys.exit("error: " + answer["error"])
+    result = answer.get("result")
+    if out:
+        head, _, b64 = str(result).partition(",")
+        if not head.startswith("data:image/"):
+            sys.exit("error: --out writes a picture, e.g. --ink \"ink.picture()\"")
+        with open(out, "wb") as f:
+            f.write(base64.b64decode(b64))
+        return print(os.path.abspath(out))
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(result if isinstance(result, str) else pretty_json(result))
+
+
 def main():
     global CURRENT, PORT
     ap = argparse.ArgumentParser(description="dryfit: dry-fit real hardware in an enclosure, in the browser.")
     ap.add_argument("folder", nargs="?", help="project folder to open (a new or empty folder becomes a new project)")
     ap.add_argument("--port", type=int, default=8123)
     ap.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    ap.add_argument("--ink", metavar="CODE", help="run JavaScript in the open page of a project and print the result (- : from the standard input)")
+    ap.add_argument("--project", help="with --ink: the project folder (default: the current folder, else the one the server was started on)")
+    ap.add_argument("--out", metavar="FILE", help="with --ink: write the picture it gives to a file")
     args = ap.parse_args()
+    if args.ink is not None:
+        return ink_command(args.ink, args.project, args.port, args.out)
     PORT = args.port
     url = f"http://localhost:{PORT}/"
     if args.folder:

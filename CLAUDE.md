@@ -39,6 +39,8 @@ simulated hardware (in the spirit of Wokwi).
   dialog, tkinter in a subprocess), `PUT /api/thumb`; `/api/live` long-poll live sync
   (state in `user/live.json`, scenes tagged with their project); recent
   projects in `user/recent.json` (`user/` not committed); `PUT /api/baseline`.
+  `--ink "code"` runs JavaScript in the open page of a project and prints the
+  result (`/api/ink`, the job goes out through the long-poll; `--out` for a picture).
   Answers only Host localhost, writes only as JSON from its own origin. A
   change to it needs a server restart.
 - `index.html` + `js/home.js`: the home screen (new / open / recent /
@@ -64,8 +66,10 @@ simulated hardware (in the spirit of Wokwi).
   the mat for the desk around it (`DESK_X`, `DESK_Z`). The scene knows the
   variant it comes from (`setVariant`, `isScene` for the "edited" dot,
   `settleVariant` at opening: last visit, else `defaultVariant`). The
-  places are tabs in the top bar (`goPlace`: Blueprint, Bench, Perfboard); the
-  overview lists the steps of a build (`js/steps.js`). A variant loads through
+  places are tabs in the top bar (`goPlace`: Blueprint, Bench, Build; the perfboard
+  is opened from its row, the blueprint or `B`); the overview lists the steps of a
+  build and its one red button is the next one (`js/steps.js`, `nextStep`).
+  `oneStep(fn)` makes several edits one step of undo. A variant loads through
   `mayReplace`, which asks when the scene is not saved. Opens
   `workspace.html?project=<folder>` (default: the folder dryfit.py was
   started on, else back to the home screen) through `js/storage.js`,
@@ -96,6 +100,14 @@ simulated hardware (in the spirit of Wokwi).
   screen: `flipPose` keeps its real pose, and any check goes through
   `realPose(fn)`. `node --test tests/perfboard.test.mjs`. A project may have no
   board, and gain or lose it while open (`BOARD_ID` is a `let`).
+- Starting a project: `js/starters.js` (ready-made circuits, `applyStarter`), the empty
+  page of the blueprint (`begin()` in `js/sheet.js`), stand-ins for parts the library
+  does not have (`js/standin-plan.js` pure logic, `js/standin.js` the model,
+  `js/standin-dialog.js`; saved as `library` in `dryfit.json`, ids `own/…`),
+  `swapPart` (another part, connections kept). `node --test tests/standin.test.mjs`.
+- `js/claude.js`: the Claude button: writes the request, opens Claude Code
+  (`claude-cli://open?q=…&cwd=…`, typed but not sent) or copies it; also runs the
+  commands of `--ink`. The state of the live sync is in its panel.
 - `js/tools.js`: Check, section, measuring tape, enclosure scripts as forms
   (`// @arg W Width` names a field). A part with `through` in its `part.json`
   (switch, USB port) is an opening to make, a `note` not counted as a problem.
@@ -216,7 +228,14 @@ to a project, the interface can do too, and the reverse.
 The build guide (`docs/CONSTRUCTION.md`, issue #8) is done, 2026-12-21; left from the
 issue: CSV, assembly order, screws.
 
-Next: Léo's feedback on it; the footprint of the screen (its 2×4 pins, once pin
+From an empty project to the guide (`docs/CONSTRUCTION.md`): the start page, stand-ins,
+the Build tab, the Claude button, done 2026-12-21.
+
+Next, the big one: **3D design** (`docs/CONSTRUCTION.md`, "Next: 3D design"): a printed case
+around the build and supports for the boards. The Assemble step of the guide is
+wrong until then (openings are printed, not cut).
+
+Then: the footprint of the screen (its 2×4 pins, once pin
 1 is located on the real module; the TP4056 stays off the board, `offGrid`);
 several perfboards (GitHub issue); then the GitHub issues
 (build documents: #8), and new parts for the builds that use dryfit (the

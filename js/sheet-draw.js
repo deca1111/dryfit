@@ -347,6 +347,10 @@ export function svg(nl, plan, art, { theme = 'blueprint', info = {}, hand = them
     const r = art.frame;
     shapes.push(`<rect class="frame" x="${f(r.x0)}" y="${f(r.y0)}" width="${f(r.x1 - r.x0)}" height="${f(r.y1 - r.y0)}"/>`);
     words.push(text(r.x0 + 2.5, r.y0 + 4.6, info.board || 'Perfboard', { size: 2.9, cls: 'soft' }));
+    if (live) { // the way in, on screen only
+      const x = r.x1 - 30.5, y = r.y0 + 1.6;
+      hits.push(`<g class="openboard" data-open-board tabindex="0" role="button" aria-label="Open the perfboard"><rect x="${f(x)}" y="${f(y)}" width="29" height="5.4" rx="1.4"/><text x="${f(x + 14.5)}" y="${f(y + 3.7)}" text-anchor="middle" font-size="2.7">Open the perfboard</text></g>`);
+    }
     const plugs = [];
     for (const w of art.wires) for (const x of w.cross) { const l = nl.plugOf.get(x.key); if (l) plugs.push({ ...x, item: l.slice(1).split('.')[0] }); }
     plugs.sort((a, b) => a.flat - b.flat || (a.flat ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
@@ -420,7 +424,7 @@ export function svg(nl, plan, art, { theme = 'blueprint', info = {}, hand = them
 .ws-${theme} .plug,.ws-${theme} .ball{fill:${c.fill};stroke:${c.ink};stroke-width:.42}
 .ws-${theme} .pin{fill:${c.fill};stroke:${c.soft};stroke-width:.35}.ws-${theme} .pin.on{fill:${c.ink};stroke:${c.ink}}
 .ws-${theme} .rule{fill:none;stroke:${c.ink};stroke-width:.3}.ws-${theme} .rule.b{stroke-width:.7}
-.ws-${theme}{--ws-hot:${c.hot}}
+.ws-${theme}{--ws-hot:${c.hot};--ws-ink:${c.ink}}
 </style>
 <defs>${tile('fine', 2, c.fine, 0.12)}${tile('grid', 10, c.grid, 0.2)}
 <filter id="ws-hand-${theme}" x="-1%" y="-1%" width="102%" height="102%"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="0.55"/></filter></defs>

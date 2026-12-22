@@ -160,6 +160,8 @@ export function wiringSheet(ctx) {
     document.body.classList.toggle('sheet-open', on);
     view.classList.remove('landed');
     view.hidden = !on;
+    start.hidden = true;
+    $('sheet-bar').classList.remove('blank');
     cancel();
     if (on) { refresh(); mountSvg(); say(); }
     if (!on) ctx.closeLibrary();
@@ -172,6 +174,7 @@ export function wiringSheet(ctx) {
     landed = true;
     place();
     view.classList.add('landed');
+    begin();
   }
   function place() {
     page.updateWorldMatrix(true, false);
@@ -180,7 +183,7 @@ export function wiringSheet(ctx) {
     const [x0, y0] = at(-PAGE.w / 2, PAGE.h / 2), [x1, y1] = at(PAGE.w / 2, -PAGE.h / 2);
     Object.assign(paper.style, { left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${y1 - y0}px` });
   }
-  function resize() { if (open && landed) { pop.hidden = true; ctx.jump(above()); place(); } }
+  function resize() { if (open && landed) { pop.hidden = true; ctx.jump(above()); place(); begin(); } }
   function mountSvg() {
     paper.innerHTML = draw({ live: true });
     show();
@@ -196,6 +199,8 @@ export function wiringSheet(ctx) {
   }
   function show() { // what is hovered or selected stands out
     if (!open) return;
+    bar();
+    if (landed) begin();
     for (const g of paper.querySelectorAll('[data-node]')) g.classList.toggle('hot', !!picked?.node && g.dataset.node === picked.node.id && (!picked.pin || !g.dataset.sym || g.dataset.sym === picked.pin));
     for (const g of paper.querySelectorAll('[data-body]')) g.classList.toggle('chosen', picked?.block === g.dataset.body);
     for (const c of paper.querySelectorAll('[data-dot]')) c.classList.toggle('armed', c.dataset.dot === armed);
@@ -204,6 +209,46 @@ export function wiringSheet(ctx) {
   function rubber(e) {
     const s = model.art.spots.get(armed), p = toPage(e);
     over().innerHTML = `<path class="rubber" d="M${s.x} ${s.y}L${p.x} ${p.y}"/>`;
+  }
+  // the empty page: a circuit to start from, one's own parts, or Claude
+  const start = $('sheet-start');
+  let drawn = false;
+  function begin() {
+    start.hidden = !open || !!model.nl.blocks.length || Object.keys(ctx.project().parts).length > 0 || !ctx.canStart() || ctx.libraryOpen();
+    $('sheet-bar').classList.toggle('blank', !start.hidden);
+    if (start.hidden) return;
+    start.className = `ws-${theme}`;
+    const box = paper.getBoundingClientRect();
+    Object.assign(start.style, { left: `${box.left + box.width / 2}px`, top: `${box.top + box.height * 0.03}px`, width: `${box.width * 0.92}px`, maxHeight: `${box.height * 0.94}px` });
+    if (drawn) return;
+    drawn = true;
+    const about = ctx.project().description;
+    start.innerHTML = `<h2>${esc(ctx.project().name)}</h2>${about ? `<p class="about">${esc(about)}</p>` : ''}
+      <h3>Start from a circuit that works, then change it</h3>
+      <div class="starters">${ctx.starters.map((s) => `<button data-starter="${s.id}"><span class="pics"></span><b>${esc(s.name)}</b><small>${esc(s.text)}</small></button>`).join('')}</div>
+      <h3>Or from your own parts</h3>
+      <div class="others"><button data-begin="parts">${'<svg class="ico"><use href="#i-bin"/></svg>'}<span><b>Pick them in the library</b><small>A part that is not there can be made from its size and its pins.</small></span></button>
+        <button data-begin="claude" data-ask-claude>${'<svg class="ico"><use href="#i-spark"/></svg>'}<span><b>Ask Claude to propose some</b><small>${about ? 'From what you are building.' : 'Tell it what you are building.'}</small></span></button></div>`;
+    for (const s of ctx.starters) ctx.pictures(s).then((ts) => {
+      const wide = start.querySelector('.pics').clientWidth - 8 * (ts.length - 1); // on one line, all at the same scale
+      const k = Math.min(1.25 / 6, wide / ts.reduce((n, t) => n + t.w, 0));
+      start.querySelector(`[data-starter="${s.id}"] .pics`).innerHTML = ts.map((t) => `<img src="${t.url}" alt="" width="${Math.floor(t.w * k)}">`).join('');
+    }).catch(() => {});
+  }
+  start.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.begin === 'parts') ctx.addPart();
+    if (b.dataset.begin === 'claude') ctx.askClaude();
+    if (b.dataset.starter) { start.inert = true; await ctx.start(b.dataset.starter); start.inert = false; refresh(); }
+  });
+  // one main action: the parts and their connections, then the bench
+  function bar() {
+    const linked = model.nl.nodes.some((n) => n.pins.length > 1) && checks(model.nl).every((c) => c.ok);
+    const b = (k) => $('sheet-bar').querySelector(`[data-sheet="${k}"]`);
+    b('add').classList.toggle('primary', !linked && !ctx.libraryOpen());
+    b('next').classList.toggle('primary', linked);
+    b('next').hidden = b('tidy').hidden = b('print').hidden = !model.nl.blocks.length;
   }
   function say(text) {
     hint.textContent = text || (model?.nl.blocks.length ? 'Click a pin, then the pin it goes to. Click a line or a part to see it or remove it.' : 'The page is empty: add the parts you want to connect.');
@@ -297,7 +342,8 @@ export function wiringSheet(ctx) {
   // ---- pointer ----
   const at = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#sheet-paper [data-pin], #sheet-paper [data-wire], #sheet-paper [data-block]');
   view.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !landed || e.target.closest('#sheet-pop')) return;
+    if (e.button !== 0 || !landed || e.target.closest('#sheet-pop, #sheet-start')) return;
+    if (e.target.closest('[data-open-board]')) { ctx.openBoard(); return; }
     e.preventDefault();
     const t = at(e), key = t?.dataset.pin;
     if (key) {
@@ -370,7 +416,8 @@ export function wiringSheet(ctx) {
       const pin = armed || picked?.pin || (picked?.node?.pins.length === 2 ? picked.node.pins[0] : null);
       if (pin && model.nl.nodeOf.get(pin)?.pins.length > 1) cutPin(pin);
       else if (picked) say('Several pins meet here: take one out with its cross.');
-    } else if ((k === 'enter' || k === ' ') && document.activeElement?.dataset?.pin) {
+    } else if ((k === 'enter' || k === ' ') && document.activeElement?.matches('[data-open-board]')) ctx.openBoard();
+    else if ((k === 'enter' || k === ' ') && document.activeElement?.dataset?.pin) {
       const p = document.activeElement.dataset.pin;
       if (armed && armed !== p) join(armed, p).then(() => el('data-pin', p)[0]?.focus());
       else arm(p);
@@ -383,16 +430,13 @@ export function wiringSheet(ctx) {
   function setTheme(t) {
     theme = t;
     localStorage.setItem(THEME_KEY, t);
-    for (const b of $('sheet-bar').querySelectorAll('[data-theme]')) {
-      b.classList.toggle('on', b.dataset.theme === t);
-      b.setAttribute('aria-pressed', String(b.dataset.theme === t));
-    }
-    if (model) refresh();
+    if (model) { refresh(); begin(); }
   }
   $('sheet-bar').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.theme) setTheme(b.dataset.theme);
+    if (b.dataset.sheet === 'theme') setTheme(theme === 'paper' ? 'blueprint' : 'paper');
+    if (b.dataset.sheet === 'next') ctx.toBench();
     if (b.dataset.sheet === 'add') ctx.addPart();
     if (b.dataset.sheet === 'print') print();
     if (b.dataset.sheet === 'tidy') { cancel(); ctx.edit((pr) => { delete pr.sheet; }).then(refresh); }

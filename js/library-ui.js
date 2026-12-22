@@ -4,6 +4,7 @@
 //
 //   const view = libraryView(element, lib, { pxPerMm: 3, save, onOpen: (id) => … });
 //   view.filter('sensor', (id) => true) · await view.redraw()   (draws every thumbnail again)
+//   view.rebuild()   the list of parts has changed
 //   openPartSheet(lib, id, { onAdd: (id) => …, addLabel, addBlocked })
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -14,9 +15,9 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 
 const CATEGORIES = {
   boards: 'Boards', displays: 'Displays', sensors: 'Sensors', power: 'Power', switches: 'Switches',
-  prototyping: 'Prototyping', components: 'Components (they go on a perfboard)', reference: 'Size references',
+  prototyping: 'Prototyping', components: 'Components (they go on a perfboard)', reference: 'Size references', own: 'Stand-ins of this project',
 };
-const ORDER = Object.keys(CATEGORIES);
+const ORDER = ['own', ...Object.keys(CATEGORIES).filter((c) => c !== 'own')];
 const categoryName = (c) => CATEGORIES[c] || c.charAt(0).toUpperCase() + c.slice(1);
 // width × depth × height, as you would measure it on the mat
 export const sizeText = (mm) => `${fmt(mm[0])} × ${fmt(mm[2])} × ${fmt(mm[1])} mm`;
@@ -24,32 +25,39 @@ const fmt = (v) => (Math.round(v * 10) / 10).toString();
 
 export function libraryView(root, lib, { pxPerMm = 3, save, onOpen } = {}) {
   const thumbs = {};
-  const ids = [...lib.ids].sort((a, b) => {
-    const ca = ORDER.indexOf(lib.meta(a).category), cb = ORDER.indexOf(lib.meta(b).category);
-    return (ca < 0 ? 99 : ca) - (cb < 0 ? 99 : cb) || lib.meta(a).name.localeCompare(lib.meta(b).name);
-  });
-  const groups = [];
-  for (const id of ids) {
-    const c = lib.meta(id).category;
-    if (!groups.length || groups.at(-1).c !== c) groups.push({ c, ids: [] });
-    groups.at(-1).ids.push(id);
-  }
+  let ids = [], ready = null;
   root.classList.add('lib-view');
-  root.innerHTML = groups.map((g) => `
-    <section class="lib-group" data-cat="${esc(g.c)}">
-      <h3>${esc(categoryName(g.c))}</h3>
-      <div class="lib-parts">${g.ids.map((id) => `
-        <button class="lib-part" data-id="${esc(id)}" title="${esc(lib.meta(id).description || lib.meta(id).name)}">
-          <span class="lib-img"></span>
-          <span class="lib-name">${esc(lib.meta(id).name)}</span>
-          <span class="lib-size"></span>
-        </button>`).join('')}
-      </div>
-    </section>`).join('') + '<p class="lib-none" hidden>No part matches.</p>';
+  function build() {
+    ids = [...lib.ids].sort((a, b) => {
+      const ca = ORDER.indexOf(lib.meta(a).category), cb = ORDER.indexOf(lib.meta(b).category);
+      return (ca < 0 ? 99 : ca) - (cb < 0 ? 99 : cb) || lib.meta(a).name.localeCompare(lib.meta(b).name);
+    });
+    const groups = [];
+    for (const id of ids) {
+      const c = lib.meta(id).category;
+      if (!groups.length || groups.at(-1).c !== c) groups.push({ c, ids: [] });
+      groups.at(-1).ids.push(id);
+    }
+    root.innerHTML = groups.map((g) => `
+      <section class="lib-group" data-cat="${esc(g.c)}">
+        <h3>${esc(categoryName(g.c))}</h3>
+        <div class="lib-parts">${g.ids.map((id) => `
+          <button class="lib-part" data-id="${esc(id)}" title="${esc(lib.meta(id).description || lib.meta(id).name)}">
+            <span class="lib-img"></span>
+            <span class="lib-name">${esc(lib.meta(id).name)}</span>
+            <span class="lib-size"></span>
+          </button>`).join('')}
+        </div>
+      </section>`).join('') + '<p class="lib-none" hidden>No part matches.</p>';
+    ready = Promise.all(ids.map(async (id) => {
+      try { show(id, await thumbnail(lib, id, { save })); } catch (err) { console.warn(`thumbnail ${id}`, err); }
+    }));
+  }
   const el = (id) => root.querySelector(`.lib-part[data-id="${CSS.escape(id)}"]`);
   function show(id, t) {
     thumbs[id] = t;
     const b = el(id);
+    if (!b) return; // gone meanwhile
     const scale = pxPerMm / THUMB_PX_PER_MM;
     b.querySelector('.lib-img').innerHTML = `<img src="${t.url}" alt="" width="${Math.round(t.w * scale)}" height="${Math.round(t.h * scale)}">`;
     b.querySelector('.lib-size').textContent = sizeText(t.mm);
@@ -58,11 +66,10 @@ export function libraryView(root, lib, { pxPerMm = 3, save, onOpen } = {}) {
     const id = e.target.closest('.lib-part')?.dataset.id;
     if (id && onOpen) onOpen(id);
   });
-  const ready = Promise.all(ids.map(async (id) => {
-    try { show(id, await thumbnail(lib, id, { save })); } catch (err) { console.warn(`thumbnail ${id}`, err); }
-  }));
+  build();
   return {
-    ready,
+    get ready() { return ready; },
+    rebuild: build,
     filter(text, keep = null) { // keep: only these parts
       const q = text.trim().toLowerCase();
       let any = false;
@@ -95,7 +102,8 @@ function closeSheet() {
   sheet = null;
 }
 
-export function openPartSheet(lib, id, { onAdd, addLabel = 'Add to the scene', addBlocked } = {}) {
+// more: [{ icon, label, title, run }], other things to do with it
+export function openPartSheet(lib, id, { onAdd, addLabel = 'Add to the scene', addBlocked, more = [] } = {}) {
   closeSheet();
   const m = lib.meta(id);
   const mm = partSize(lib, id);
@@ -111,6 +119,7 @@ export function openPartSheet(lib, id, { onAdd, addLabel = 'Add to the scene', a
     <header><h2>${esc(m.name)}</h2><button class="icon close" title="Close (Esc)" aria-label="Close"><svg class="ico" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></header>
     <div class="sheet-view"></div>
     <p class="sheet-hint muted">Drag to turn it, scroll to zoom.</p>
+    ${more.length ? `<div class="actions sheet-more">${more.map((a, k) => `<button data-more="${k}" title="${esc(a.title || '')}"><svg class="ico"><use href="#i-${a.icon}"/></svg><span>${esc(a.label)}</span></button>`).join('')}</div>` : ''}
     ${m.description ? `<p>${esc(m.description)}</p>` : ''}
     <dl class="sheet-facts">
       <dt>Size</dt><dd class="mono">${sizeText(mm)}</dd>
@@ -177,6 +186,7 @@ export function openPartSheet(lib, id, { onAdd, addLabel = 'Add to the scene', a
   };
   el.querySelector('.close').addEventListener('click', closeSheet);
   el.querySelector('.add')?.addEventListener('click', () => { onAdd(id); closeSheet(); });
+  el.querySelector('.sheet-more')?.addEventListener('click', (e) => { const b = e.target.closest('[data-more]'); if (b) { closeSheet(); more[b.dataset.more].run(); } });
   el.querySelector('.close').focus();
 }
 export { closeSheet as closePartSheet };

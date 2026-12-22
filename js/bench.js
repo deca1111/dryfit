@@ -217,6 +217,7 @@ export function perfboardBench(ctx) {
     const b = e.target.closest('button');
     if (b?.dataset.tool) setTool(b.dataset.tool);
     if (b?.dataset.bench === 'flip') ctx.flip();
+    if (b?.id === 'bench-back') ctx.close();
   });
 
   return {
@@ -228,6 +229,7 @@ export function perfboardBench(ctx) {
       document.body.classList.toggle('bench-open', on);
       top.visible = on;
       const solder = on && ctx.flipped();
+      if (on) $('bench-name').textContent = ctx.def().label || 'Perfboard';
       $('bench-bar').querySelector('[data-tool="move"]').hidden = solder;
       const f = $('bench-bar').querySelector('[data-bench="flip"]');
       f.classList.toggle('on', solder);
