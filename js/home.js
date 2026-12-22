@@ -71,7 +71,7 @@ const view = libraryView($('h-library'), lib, {
   onOpen: (id) => openPartSheet(lib, id),
 });
 $('h-search').addEventListener('input', (e) => view.filter(e.target.value));
-if (session) {
+if (session && new URLSearchParams(location.search).has('redraw')) { // for who draws the models: ?redraw
   $('h-redraw').hidden = false;
   $('h-redraw').addEventListener('click', async () => {
     $('h-redraw').disabled = true;

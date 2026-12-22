@@ -23,6 +23,13 @@
     "SDA": { "role": "i2c-sda" },
     "VDD": { "role": "power" }
   },
+  "footprint": {
+    "comment": "Where the pins fall on a 2.54 mm grid, in holes, seen from above with the chips underneath; faces: which face looks up, 'over' being the model turned over; body.seatMm: the height of the two faces of the PCB in the model.",
+    "size": [6, 5],
+    "rows": [{ "at": [1, 4], "dir": "x", "pins": ["SCL", "GND", "SDA", "VDD"] }],
+    "faces": [["over", "chips on top"], ["flat", "chips underneath"]],
+    "body": { "at": [2.5, 2], "offsetMm": [0, -0.52], "seatMm": [1, 2.2] }
+  },
   "license": "MIT",
   "references": []
 }

@@ -606,7 +606,7 @@ export function installAgent(ctx) {
     cableTimer = setTimeout(() => ctx.realPose(() => {
       route();
       const el = $('cable-list');
-      if (!el || !el.offsetParent) return;
+      if (!el) return;
       const esc = (t) => String(t).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
       const list = cables({ detail: true });
       el.innerHTML = list.map((c) => `<li class="${c.ok ? 'ok' : ''}" data-wire="${c.wire}" tabindex="0" role="button" title="Its kind, its colour"><b>${esc(c.cable)}</b> <span class="mono">${c.length}</span>
@@ -617,10 +617,6 @@ export function installAgent(ctx) {
       if (count) count.innerHTML = list.length ? `${list.length}${bad ? `<b class="bad-n" title="${bad} with a problem">${bad}</b>` : ''}` : '';
     }), 250);
   }
-  $('cable-show')?.addEventListener('click', (e) => {
-    const on = e.currentTarget.classList.toggle('on');
-    if (on) cables({ show: true }); else clearMarks('cable');
-  });
 
   // ---------------------------------------------------------------- perfboard
   // read or change the perfboard: size in holes (cols, rows), real size (mm),
@@ -748,13 +744,13 @@ export function installAgent(ctx) {
     state, describe: (id) => (ctx.isGroup(id) ? describeGroup(id) : describe(root(id))), set, move, turn, drop,
     shape, remove, clearShapes, measure, refreshCables,
     // of the build as it is, also while the board lies on its bench
-    collisions: (o) => ctx.realPose(() => collisions(o)), fits: (id, o) => ctx.realPose(() => fits(id, o)), cables: (o) => ctx.realPose(() => cables(o)), board, block, route, markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
+    collisions: (o) => ctx.realPose(() => collisions(o)), fits: (id, o) => ctx.realPose(() => fits(id, o)), cables: (o) => ctx.realPose(() => cables(o)), board, block, route: () => ctx.realPose(route), markBox: (min, max, text, color = 0xff3b30) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), color, text),
     clearMarks: (kind) => clearMarks(kind), view,
     // the volume that counts as the enclosure (its id), or null
     enclosure: () => enclosure()?.id ?? null,
     // everything that would go wrong for real: collisions, what sticks out of the
     // enclosure, the perfboard, the cables, the connections. Empty when all is well
-    check: () => ctx.problems(),
+    check: (o) => ctx.problems(o), // { notes: true }: the openings to make too
     markZone: ({ min, max }, text) => markBox(new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)), 0xff3b30, text, 'check'), clean, say, showBanner, setMarks, section,
     // one thing, several, a group, or nothing: select('tp'), select(['tp', 'shape1']), select(null)
     select(ids) { ctx.select(ids ? units(ids) : null); return ctx.getPicked(); },
@@ -828,7 +824,7 @@ export function installAgent(ctx) {
       const m = ctx.lib.meta(part);
       if (m.category === 'prototyping') { await ctx.addBoard(p, id); return board(); }
       if (m.mounts === 'perfboard' || at) {
-        if (!m.mounts && !m.footprint) throw new Error(`${part} has no pins that fit the holes of a perfboard`);
+        if (!m.mounts && !m.footprint) throw new Error(`${part} has no pins that fit the holes of a perfboard${m.offGrid ? `. ${m.offGrid}` : ''}`);
         const item = m.mounts ? ctx.PB.itemFrom(m.item, { pins, value: value === undefined ? undefined : ohmsOf(m.item, value) })
           : { kind: 'module', part, name: `The ${label || m.name}`, label: label || m.name, labelY: 12 };
         if (m.mounts && label) item.label = label;
@@ -855,12 +851,13 @@ export function installAgent(ctx) {
       return Object.keys(ctx.getProject().parts);
     },
     // something on the perfboard: item('r1') reads it, item('r1', { at: [3, 2], rot: 1,
-    // value: '4.7k' }) changes it (also label, mount, conn, and pins: [names] of a header)
+    // value: '4.7k' }) changes it (also label, mount, conn, and pins: [names] of a header,
+    // face: 'over' | 'flat' of a module whose header goes on either face)
     async item(id, { value, pins, label, ...place } = {}) {
       needBoard();
       if (!ctx.getBoardDef().items[id]) throw new Error(`unknown board item: ${id} (${Object.keys(ctx.getBoardDef().items).join(', ')})`);
-      const bad = Object.keys(place).filter((k) => !['at', 'rot', 'mount', 'conn'].includes(k));
-      if (bad.length) throw new Error(`an item has no ${bad.join(', ')} (at, rot, mount, conn, value, pins, label)`);
+      const bad = Object.keys(place).filter((k) => !['at', 'rot', 'mount', 'conn', 'face'].includes(k));
+      if (bad.length) throw new Error(`an item has no ${bad.join(', ')} (at, rot, mount, conn, face, value, pins, label)`);
       if (value !== undefined || pins || label !== undefined) await ctx.editItem(id, { value, pins, label });
       if (Object.keys(place).length) ctx.changeLayout((l) => {
         const next = { ...l.items[id], ...place, ...(place.rot !== undefined ? { rot: ((place.rot % 4) + 4) % 4 } : {}) };

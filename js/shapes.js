@@ -162,5 +162,5 @@ export function buildShape(def) {
     mat.emissiveIntensity = on ? 0.35 : 0;
     edgeMat.needsUpdate = true;
   }
-  return { group: g, anchors: {}, refresh, live, bake, setSelected };
+  return { group: g, anchors: {}, tag: el, refresh, live, bake, setSelected };
 }

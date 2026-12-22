@@ -50,14 +50,14 @@ save them, load anyway, or stay.
 
 | `window.ink` | In the interface |
 |---|---|
-| `add`, `removePart`, `set` (options), `shape`, `sim`, `save`, `undo` | library, inspector, Volumes, Run, Save, Ctrl+Z |
+| `add`, `removePart`, `set` (options), `shape`, `sim`, `save`, `undo` | library (parts and volumes), inspector, Run, Save, Ctrl+Z |
 | `connect`, `disconnect`, `connections`, `sheet` | the blueprint |
 | `cables`, `cable`, `wire`, `unwire` | the Cables section; click a cable for its kind, its colour, or to remove it |
 | `move`, `turn`, `select`, `group`, `ungroup`, `open`, `duplicate` | handle, typed values, Shift+click, Ctrl+G, double-click, Ctrl+D |
 | `board`, `block`, `item`, `mount`, `unmount`, `net`, `runs` | the perfboard bench and its cards |
 | `check`, `collisions`, `fits` | Check (`K`) |
 | `section`, `measure`, `view` | Section (`X`), Measure (`D`), the view menu |
-| `run` (enclosure scripts) | the scripts listed under Volumes, their arguments as fields |
+| `run` (enclosure scripts) | the scripts listed under the volumes of the library, their arguments as fields |
 
 A new call comes with its place in the interface, and the reverse.
 
@@ -125,7 +125,7 @@ holes when that variant is opened.
 **Groups**
 
 - Group (Ctrl+G) and Ungroup (Ctrl+Shift+G). A group has a name, can hold
-  parts, volumes and other groups, and shows as a branch of the Parts tree.
+  parts, volumes and other groups, and shows as a branch of the list.
 - A click on a member selects the whole group; a click in the Parts tree selects
   the member alone, and "Take it out" is there. A thing is in one group at most.
 - While running, groups do not count: a click uses the part itself.
@@ -213,7 +213,7 @@ In `js/tools.js`.
 - **Measure** (`D`): two points. The corners of the parts attract the tape; a
   click beside the parts measures from the mat.
 - **Views**: 3D, top, front, back, left, right.
-- **Enclosures**: the scripts of `enclosures/` are listed under Volumes. Their
+- **Enclosures**: the scripts of `enclosures/` are listed in the library, under the volumes. Their
   arguments are the fields, read from `const P = { W: 98, …, ...args }`; a
   comment `// @arg W Width` names one, the others go under *Other dimensions*.
   Building is one step for Ctrl+Z. The list comes from `GET /api/scripts`.

@@ -27,7 +27,9 @@ export function perfboardBench(ctx) {
   scene.add(top);
   const ringGeo = new THREE.RingGeometry(0.75, 1.15, 24).rotateX(-Math.PI / 2);
   const mat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
-  const HOT = mat(0xff7a5c), SAME = mat(0xffd166), HERE = mat(0xffffff);
+  const HOT = mat(0xff7a5c), SAME = mat(0xffd166), HERE = mat(0xffffff), PIN = mat(0xffe2bd);
+  PIN.transparent = true;
+  PIN.opacity = 0.6;
   const rings = [];
   const line = (color, width) => {
     const m = new LineMaterial({ color, linewidth: width, depthTest: false, transparent: true });
@@ -90,6 +92,7 @@ export function perfboardBench(ctx) {
     if (!ctx.isOpen()) return;
     rings.forEach((r) => { r.visible = false; });
     let k = 0;
+    if (tool === 'wire') for (const h of Object.values(holes())) ring(k++, h, PIN); // where the pins are: a module hides its own
     const from = path[0], lit = tool === 'wire' && (from || over?.pin);
     if (lit) for (const p of netOf(lit)?.pins || []) if (holes()[p]) ring(k++, holes()[p], SAME);
     path.forEach((end) => ring(k++, holeOf(end), HOT));
@@ -116,13 +119,14 @@ export function perfboardBench(ctx) {
     setLine(frame, [x0, y, z0, x1, y, z0, x1, y, z0, x1, y, z1, x1, y, z1, x0, y, z1, x0, y, z1, x0, y, z0]);
   }
   function say(text) {
-    $('bench-hint').textContent = text || (tool === 'move' ? 'Drag a block to other holes, or click it. R turns it, Delete takes it off.'
+    $('bench-hint').textContent = text || (tool === 'move' ? 'Drag a block to other holes, or click it. R turns it, Delete removes it.'
       : 'Click a pin, then the pin it goes to. Click bare holes on the way to turn a corner.');
   }
 
   // ---------------------------------------------------------------- the wire tool
   function cancel() { path = []; press = null; say(); draw(); }
   function setTool(t) {
+    ctx.putAwayTape(); // one thing in hand at a time
     tool = t === 'move' && ctx.flipped() ? 'wire' : t;
     if (tool === 'wire') pickBlock(null);
     for (const b of $('bench-bar').querySelectorAll('[data-tool]')) {
@@ -170,6 +174,7 @@ export function perfboardBench(ctx) {
         ctx.change((l) => keep(l, PB.tidyRuns([...(l.runs || []), ...old, ...way.slice(1).map((end, i) => [way[i], end])], holes())));
       });
       say(`${done.text}.`);
+      ctx.changed();
       ctx.log(done.text);
     } catch (err) {
       ctx.flash(`${err.message[0].toUpperCase()}${err.message.slice(1)}.`);
@@ -212,7 +217,6 @@ export function perfboardBench(ctx) {
     const b = e.target.closest('button');
     if (b?.dataset.tool) setTool(b.dataset.tool);
     if (b?.dataset.bench === 'flip') ctx.flip();
-    if (b?.dataset.bench === 'add') ctx.addPart();
   });
 
   return {

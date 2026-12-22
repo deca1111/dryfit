@@ -10,12 +10,17 @@ export function turned([i, j], w, h, rot = 0) {
   return [i, j];
 }
 
+// Which face of a module looks up, when its footprint lets you choose:
+// footprint.faces = [[value, text], …], the first one by default. 'over': the
+// model is turned over, about its x axis.
+export const faceOf = (fp, place) => place?.face ?? fp.faces?.[0][0] ?? 'flat';
+
 // Size in holes and every named pin → hole offset, for each item, turned as the
 // layout says.
 export function describeItems(items, lib, layout = null) {
   const out = {};
   for (const [id, it] of Object.entries(items)) {
-    let size, pins = {};
+    let size, pins = {}, over = false;
     if (it.kind === 'module') {
       const fp = lib.meta(it.part).footprint;
       if (!fp) throw new Error(`perfboard: part ${it.part} has no footprint in its part.json`);
@@ -23,6 +28,9 @@ export function describeItems(items, lib, layout = null) {
       for (const row of fp.rows) row.pins.forEach((p, k) => {
         pins[p] = row.dir === 'z' ? [row.at[0], row.at[1] + k] : [row.at[0] + k, row.at[1]];
       });
+      // a header can be soldered on either face: turned over, the rows are mirrored
+      over = faceOf(fp, layout?.items?.[id]) === 'over';
+      if (over) for (const p of Object.keys(pins)) pins[p] = [pins[p][0], size[1] - 1 - pins[p][1]];
     } else if (it.kind === 'header') {
       const n = it.pins.length;
       size = it.dir === 'z' ? [1, n] : [n, 1];
@@ -35,7 +43,7 @@ export function describeItems(items, lib, layout = null) {
     const rot = (((layout?.items?.[id]?.rot || 0) % 4) + 4) % 4, odd = rot % 2 === 1;
     if (rot) for (const p of Object.keys(pins)) pins[p] = turned(pins[p], ...size, rot);
     const dir = it.kind === 'header' ? ((it.dir === 'z') !== odd ? 'z' : 'x') : it.dir;
-    out[id] = { ...it, dir, rot, size, w: size[odd ? 1 : 0], h: size[odd ? 0 : 1], pinOffsets: pins };
+    out[id] = { ...it, dir, rot, over, size, w: size[odd ? 1 : 0], h: size[odd ? 0 : 1], pinOffsets: pins };
   }
   return out;
 }

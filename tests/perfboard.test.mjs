@@ -19,6 +19,14 @@ test('quarter turns, clockwise from above', () => {
   assert.deepEqual([h.dir, h.w, h.h, h.pinOffsets[3]], ['z', 1, 3, [0, 2]]);
 });
 
+test('a module whose header goes on either face', () => {
+  const s = { s: { kind: 'module', part: 'sensors/aht20-bmp280', name: 'The sensor' } };
+  const pins = (place) => describeItems(s, lib, { items: { s: { at: [0, 0], ...place } } }).s.pinOffsets;
+  assert.deepEqual(pins({}), { SCL: [1, 0], GND: [2, 0], SDA: [3, 0], VDD: [4, 0] }); // chips on top
+  assert.deepEqual(pins({ face: 'flat' }).SCL, [1, 4]);
+  assert.deepEqual(pins({ rot: 2 }), { SCL: [4, 4], GND: [3, 4], SDA: [2, 4], VDD: [1, 4] });
+});
+
 // four pads in a row, 0 3 6 9, and one apart
 const H = { 'a.1': [0, 0], 'b.1': [3, 0], 'c.1': [6, 0], 'd.1': [9, 0], 'e.1': [0, 5] };
 const nets = [{ net: 'gnd', name: 'Ground', pins: ['a.1', 'b.1', 'c.1', 'd.1'] }, { net: 'signal', name: 'E', pins: ['e.1'] }];

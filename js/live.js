@@ -148,7 +148,7 @@ export function installLive(ctx) {
     const pill = $('live-pill');
     pill.hidden = false;
     pill.className = !online ? 'off' : prefs.sync ? 'on' : 'paused';
-    pill.querySelector('span').textContent = !online ? 'Offline' : prefs.sync ? 'Live' : 'Paused';
+    pill.querySelector('span').textContent = !online ? 'Offline' : prefs.sync ? 'Live' : 'Not synced';
     pill.title = online
       ? `In sync with the other browsers open on this server${lastAuthor ? ` · last change: ${lastAuthor}` : ''}`
       : 'The sync server does not answer (start python dryfit.py)';

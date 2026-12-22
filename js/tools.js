@@ -10,12 +10,12 @@ import { checks as wiringChecks } from './wiring.js';
 export function inspectionTools(ctx) {
   const { $, scene, camera, esc } = ctx;
   const ink = () => window.ink;
-  const lit = (act, on) => { const b = document.querySelector(`#toolbar [data-act="${act}"]`); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
+  const lit = (act, on) => { const b = document.querySelector(`#toolbar [data-act="${act}"], #transport [data-act="${act}"]`); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
 
   // ---------------------------------------------------------------- check
   // everything that would go wrong for real: [{ level: 'bad'|'warn', group, text,
   // ids?, where?: {min, max}, go?: 'blueprint'|'board' }]
-  const problems = (o) => ctx.realPose(() => findProblems(o));
+  const problems = (o) => ctx.realPose(() => findProblems(o)).filter((p) => p.level !== 'note' || o?.notes);
   function findProblems({ show = false } = {}) {
     const out = [];
     const inks = ink();
@@ -24,6 +24,9 @@ export function inspectionTools(ctx) {
     }
     const shell = inks.enclosure();
     if (shell) for (const f of inks.fits(shell)) if (!f.fits) {
+      // a switch, a button, a USB port: made to go through the wall, as long as the rest is inside
+      const through = ctx.through(f.id);
+      if (through && f.outside !== '100% of its corners') { out.push({ level: 'note', group: 'Openings to make', text: `${f.name}: ${through} goes through the wall of ${ctx.nameOf(shell)}`, ids: [f.id], where: f.where }); continue; }
       out.push({ level: 'bad', group: 'Enclosure', text: `${f.name} sticks out of ${ctx.nameOf(shell)}, or into its wall`, ids: [f.id], where: f.where });
     }
     for (const t of ctx.boardWarnings()) out.push({ level: 'bad', group: 'Perfboard', text: t, go: 'board' });
@@ -38,15 +41,16 @@ export function inspectionTools(ctx) {
     ctx.select(null);
     ctx.showProperties('check');
     lit('check', true);
-    list = problems({ show: true });
+    list = problems({ show: true, notes: true });
+    const n = list.filter((p) => p.level !== 'note').length;
     const groups = [...new Set(list.map((p) => p.group))];
     const shell = ink().enclosure();
     $('info-body').innerHTML = `
       <header class="insp-head"><span class="sec-ico check"><svg class="ico"><use href="#i-check"/></svg></span>
-        <div><h2>${list.length ? `${list.length} thing${list.length > 1 ? 's' : ''} to look at` : 'Nothing goes wrong'}</h2>
+        <div><h2>${n ? `${n} thing${n > 1 ? 's' : ''} to look at` : 'Nothing goes wrong'}</h2>
         <p class="sub">${shell ? `Checked with ${esc(ctx.nameOf(shell))} as the enclosure` : 'No enclosure yet: a volume with a wall is checked as one'}</p></div></header>
       ${groups.map((g) => `<h3>${g}</h3><ul class="problems">${list.map((p, i) => (p.group === g ? `<li><button data-problem="${i}" class="${p.level}"><span>${esc(p.text)}</span></button></li>` : '')).join('')}</ul>`).join('')}
-      ${list.length ? '' : '<ul class="warnings"><li class="ok">No collision between the parts</li><li class="ok">Everything fits, every part is connected</li></ul>'}
+      ${n ? '' : '<ul class="warnings"><li class="ok">No collision between the parts</li><li class="ok">Everything fits, every part is connected</li></ul>'}
       <div class="actions"><button data-tool-act="check"><svg class="ico"><use href="#i-reset"/></svg><span>Check again</span></button><button data-tool-act="uncheck"><svg class="ico"><use href="#i-close"/></svg><span>Close</span></button></div>`;
   }
   function closeCheck() {
@@ -55,6 +59,7 @@ export function inspectionTools(ctx) {
     lit('check', false);
     ink().clearMarks('collision');
     ink().clearMarks('check');
+    ink().clearMarks('cable');
   }
   function showProblem(p) {
     if (p.go === 'blueprint') { ctx.openSheet(); return; }
@@ -63,6 +68,7 @@ export function inspectionTools(ctx) {
     ink().clearMarks('check');
     const box = new THREE.Box3(new THREE.Vector3(...p.where.min), new THREE.Vector3(...p.where.max));
     if (p.group === 'Enclosure') ink().markZone(p.where, 'sticks out');
+    if (p.level === 'note') ink().markZone(p.where, 'opening');
     const c = box.getCenter(new THREE.Vector3()), d = Math.max(110, box.getSize(new THREE.Vector3()).length() * 3);
     ctx.goView({ target: c, pos: c.clone().addScaledVector(camera.position.clone().sub(ctx.target()).normalize(), d) });
     ctx.lit(p.ids);
@@ -137,7 +143,7 @@ export function inspectionTools(ctx) {
     dot.visible = start.visible = live.visible = false;
     $('bench-tip').hidden = true;
     if (on) ctx.flash('Click two points: the corners of the parts attract the tape. Esc puts it away.', 'ok');
-    else ink()?.clearMarks('tape');
+    else { ink()?.clearMarks('tape'); if ($('toast').textContent.startsWith('Click two points')) $('toast').classList.add('hide'); }
   }
   // the point under the pointer; a corner of the mesh when one is close
   function pointAt(e) {
@@ -204,7 +210,7 @@ export function inspectionTools(ctx) {
     let files = [];
     try { files = await ctx.store.listScripts(); } catch { /* an older dryfit.py */ }
     $('encl-box').hidden = !files.length;
-    $('encl-list').innerHTML = files.map((f) => `<li data-script="${esc(f)}" tabindex="0"><svg class="ico"><use href="#i-ruler"/></svg><span>${esc(titleOf(f))}</span></li>`).join('');
+    $('encl-list').innerHTML = files.map((f) => `<button data-script="${esc(f)}" title="Set its sizes and build it"><svg class="ico"><use href="#i-ruler"/></svg><span>${esc(titleOf(f))}</span></button>`).join('');
   }
   let script = null;
   const lastArgs = () => { try { return JSON.parse(localStorage.getItem(ctx.argsKey) || '{}'); } catch { return {}; } };
@@ -222,7 +228,7 @@ export function inspectionTools(ctx) {
       ${s.about ? `<p class="script-about">${esc(s.about)}</p>` : ''}
       ${main.length ? `<div class="nums">${main.map(field).join('')}</div>` : '<p class="muted small">This script has no number to set.</p>'}
       ${more.length ? `<details class="insp-about"><summary><span>Other dimensions</span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary><div class="nums">${more.map(field).join('')}</div></details>` : ''}
-      <button class="wide primary" data-script-act="build"><svg class="ico"><use href="#i-cube"/></svg><span>Build it</span></button>
+      <button class="wide primary" data-script-act="build"><svg class="ico"><use href="#i-ruler"/></svg><span>Build it</span></button>
       <p class="hint-line"><svg class="ico"><use href="#i-bulb"/></svg><span>It draws its volumes again and puts the parts in their place, in millimetres. Ctrl+Z goes back.</span></p>`;
   }
   async function build() {
@@ -242,8 +248,7 @@ export function inspectionTools(ctx) {
     } catch (err) { console.warn(err); ctx.flash(`The script stopped: ${err.message}. Ctrl+Z goes back.`); }
     await openScript(file);
   }
-  $('encl-list').addEventListener('click', (e) => { const f = e.target.closest('[data-script]')?.dataset.script; if (f) openScript(f); });
-  $('encl-list').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.script) { e.preventDefault(); openScript(e.target.dataset.script); } });
+  $('encl-list').addEventListener('click', (e) => { const f = e.target.closest('[data-script]')?.dataset.script; if (f) { ctx.closeLibrary(); openScript(f); } });
   $('info').addEventListener('click', (e) => { if (e.target.closest('[data-script-act="build"]')) build(); });
   $('info').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.arg !== undefined) build(); });
 

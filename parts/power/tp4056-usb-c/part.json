@@ -12,6 +12,8 @@
     "OUT-": { "role": "ground" },
     "USB": { "role": "usb-c" }
   },
+  "offGrid": "Its pads do not fall on the 2.54 mm grid: it stays off the perfboard, joined to it by wires.",
+  "through": "its USB port",
   "license": "MIT",
   "references": []
 }

@@ -136,6 +136,17 @@ test('a module off the board and back on keeps its connections', () => {
   assert.equal(pr.wires.length, weather().wires.length);
 });
 
+test('a loose module goes on the board: the connector of its cables leaves', () => {
+  const pr = weather(), e = env(pr);
+  const flat = () => netlist(pr, e).nodes.map((n) => n.pins.map((k) => k.replace('@sensor.', 'sensor.')).sort().join()).sort();
+  const before = flat();
+  mountPart(pr, e, 'sensor');
+  assert.equal(pr.parts.sensor, undefined);
+  assert.equal(pr.parts.board.items.sensor.kind, 'module');
+  assert.equal(pr.wires.some((w) => JSON.stringify(w).includes('sensor')), false);
+  assert.deepEqual(flat(), before);
+});
+
 test('the pins of a header can be renamed, added and taken away', () => {
   const pr = weather(), e = env(pr), was = pinsWith(pr, e, 'sensor.SCL');
   const names = pr.parts.board.items.sensor.pins;
@@ -146,4 +157,15 @@ test('the pins of a header can be renamed, added and taken away', () => {
   setPins(pr, e, 'sensor', pr.parts.board.items.sensor.pins.slice(0, 1));
   assert.equal(pr.parts.board.items.sensor.pins.length, 1);
   assert.ok(!pr.wires.some((w) => [w.from, w.to].some((r) => r?.[0] === 'board' && r[1].startsWith('sensor.') && r[1] !== `sensor.${pr.parts.board.items.sensor.pins[0]}`)));
+});
+
+test('a variant saved before a block existed gives it holes, and forgets the ones of the connector it replaced', () => {
+  const pr = weather(), e = env(pr), def = pr.parts.board;
+  const describe = (items) => Object.fromEntries(Object.entries(items).map(([id]) => [id, { w: 3, h: 2, pinOffsets: {} }]));
+  def.items = { r1: { kind: 'passives', parts: [] }, sensor: { kind: 'module', part: 'sensors/aht20-bmp280' } };
+  const layout = { cols: 20, rows: 12, items: { sensor: { at: [19, 11], conn: 'solder' } } };
+  assert.deepEqual(placeMissing(def, layout, describe), []);
+  for (const id of ['r1', 'sensor']) assert.ok(layout.items[id].at[0] + 3 <= 20 && layout.items[id].at[1] + 2 <= 12, id);
+  assert.equal(layout.items.sensor.conn, undefined);
+  assert.notDeepEqual(layout.items.r1.at, layout.items.sensor.at);
 });

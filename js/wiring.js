@@ -189,7 +189,9 @@ export function freeHoles(layout, info, w, h, near) {
 export function placeMissing(def, layout, describe) {
   const full = [];
   for (const id of Object.keys(layout.items || {})) if (!def.items?.[id]) delete layout.items[id]; // no longer in the project
-  const items = Object.fromEntries(Object.entries(def.items || {}).filter(([id, it]) => layout.items?.[id]?.at || it.auto));
+  const items = def.items || {};
+  // saved when a connector was there, before the part itself was put on the board: those holes are not its own
+  for (const [id, it] of Object.entries(items)) if (it.kind === 'module' && layout.items?.[id]?.conn) delete layout.items[id];
   const missing = Object.keys(items).filter((id) => !layout.items?.[id]?.at);
   if (!missing.length) return full;
   const info = describe(items);
@@ -430,6 +432,12 @@ export function mountPart(pr, env, id) {
     else if (shared) (def.nets ||= []).push({ net: 'signal', name: split(mine)[1], pins: [`=${pin}`, link] });
   }
   prune(pr, env); // its connector, when dryfit made it
+  // a connector of the project that was only there for its cables goes too
+  const left = new Set([...(def.nets || []).flatMap((n) => n.pins), ...pr.wires.flatMap((w) => [w.from, w.to]).filter((r) => r?.[0] === env.boardId).map((r) => r[1])]);
+  for (const item of new Set(cables.flatMap((w) => [w.from, w.to]).map((r) => keyOf(before, env, r)).filter((k) => k?.[0] === '@').map((k) => split(k.slice(1))[0]))) {
+    const it = def.items[item];
+    if (LINKS.has(it?.kind) && !namesOf(it).some((p) => left.has(`${item}.${p}`))) delete def.items[item];
+  }
   if (def.items[id]) throw new Error(`the perfboard already has something called ${id}`);
   const { label = m.name, labelY = 12, info } = part;
   delete pr.parts[id];
@@ -478,7 +486,8 @@ export function checks(nl) {
   if (alone.length) out.push({ ok: false, text: `Not connected: ${alone.map((b) => b.label).join(', ')}` });
   for (const b of nl.blocks) {
     if (alone.includes(b)) continue;
-    const need = b.pins.filter((p) => !on(p) && (p.role === 'ground' || (p.role === 'power' && b.category !== 'boards')));
+    const need = b.pins.filter((p) => !on(p) && (p.role === 'ground' || (p.role === 'power' && b.category !== 'boards')
+      || (b.kind === 'passives' && b.pins.length === 2))); // a resistor needs both its legs
     if (need.length) out.push({ ok: false, text: `${b.label}: ${need.map((p) => p.pin).join(', ')} not connected` });
   }
   if (nl.blocks.length && !out.length) out.push({ ok: true, text: 'Every part is connected' });

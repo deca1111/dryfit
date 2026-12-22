@@ -60,14 +60,14 @@ The browser opens on the **home screen**:
 Inside a project, the **workspace**:
 
 ```
- ┌ dryfit  inkstation ⌄ / compact cube ⌄ [Save] ┐  ┌ [▶ Run] 08:00:00 ┐   ┌ ● live ? ┐
- ┌ Parts ──────── 8 ┐ ┌ Parts library ┐                         ┌ Inspector ─────────┐
- │  Perfboard        │ │ (drawer, open │                         │ the selection: its │
- │    ESP32-C3 …     │ │  with A)      │       3D scene          │ options, its       │
- ├ Cables ────── 9 ● ┤ │ parts at      │      (the desk)         │ simulation, About ›│
- ├ Volumes ──── 21  ─┤ │ 1 cm = 20 px  │                         └────────────────────┘
- │ [Add a part]   A  │ └───────────────┘  ↶ ↷ 3D Top … Objects   ┌ Log ─────────── ⌄ ┐
- └───────────────────┘                                           └────────────────────┘
+ ┌ dryfit  inkstation ⌄ / compact cube ⌄ [Save] ↺ ┐ ┌ Blueprint │ Bench │ Perfboard ┐ ┌ Check ③ [▶ Run] ┐ ┌ ● live ? ┐
+ ┌ Scene  28   [+ Add] A ┐ ┌ Parts library ┐                     ┌ Inspector ─────────┐
+ │  Perfboard            │ │ (drawer, open │                     │ the selection: its │
+ │    ESP32-C3 …         │ │  with A)      │     3D scene        │ options, its       │
+ │  Switch …             │ │ parts at      │    (the desk)       │ simulation, About ›│
+ │  Volumes  21        › │ │ 1 cm = 20 px  │                     └────────────────────┘
+ ├ Cables  9           › ┤ ├ Volumes ──────┤
+ └───────────────────────┘ └───────────────┘ ↶ ↷ View ⌄ Show ⌄ Section Measure ┌ Log ─── ⌄ ┐
 ```
 
 The interface floats over the desk in a few glass panels, with gaps around
@@ -76,21 +76,26 @@ toggle that is on stays down with its LED lit.
 
 - **Top**: the project menu (home, new, open, save a copy, recent), the
   variants menu (the project's variants, browser backups, .json files) and
-  Save; in the middle of the screen the power of the bench (Run / Stop, its
-  LCD clock, pause, speed), always the same size, so Stop is where Run was;
-  beside it the three places of a build: Blueprint, Bench, Perfboard;
-  the live sync and help (also the `?` key).
+  Save (red when there is something to save) with, once the scene is edited,
+  a button that goes back to the saved version; in the middle the three places
+  of a build (Blueprint, Bench, Perfboard: a small picture of each, in colour for
+  the one you are in), then what tries the build: **Check**, with the number of
+  things to look at on it (or a green light), and **Run**; on the right the live
+  sync and help (also the `?` key). The clock, pause and speed of the simulation
+  come on the right only while it runs, so Stop is where Run was.
 - **Opening a project** shows the scene of the last visit, under the name of
   the variant it comes from (an amber dot: changes that are not saved). The
   first time, or when the scene has no known name, it is the project's
   `defaultVariant` (a file of `variants/`, without `.json`), else its first
   variant; an unnamed scene is kept in the browser backups first.
 - **Building** (the default, the bench is off): a click selects, with the
-  3D handle; the perfboard blocks, volumes. The left panel is the project:
-  the parts tree (board items under the board), the cables (what to buy, what
-  fails) and the volumes. **Add a part** (or `A`) opens the parts library, a
-  drawer of cutting mat at the scale of the thumbnails: drag a part onto the
-  mat. The blueprint (`W`) lies on the desk behind the mat: the connections
+  3D handle; the perfboard blocks, volumes. The left panel is one list of what
+  can be picked, moved and grouped: the parts (board items under the board),
+  the groups, the volumes (a dashed swatch and their size; under one line that
+  folds). The cables cannot be: they follow the connections, so they are one
+  folded line below (what to buy, what fails). **Add** (or `A`) opens the parts
+  library, a drawer of cutting mat at the scale of the thumbnails: drag a part
+  onto the mat. The volumes and the enclosure scripts are at its bottom. The blueprint (`W`) lies on the desk behind the mat: the connections
   are drawn, made and removed there. The perfboard has a bench of its own (`B`)
   (`docs/CONSTRUCTION.md`).
 - **Running** (Run, only when the project has a simulation): the bench is
@@ -110,10 +115,14 @@ toggle that is on stays down with its LED lit.
 - **The desk**: the mat (40 × 30 cm) lies on a wider desk; parts can be
   dragged off it. A bedside alarm clock behind the mat shows the simulated
   time (the real time without a simulation). It and the reference objects
-  are *Objects* in the toolbar.
+  are *Objects on the desk* in the Show menu.
 - **Log**: its own island at the bottom right, folded to its last line.
-- **Toolbar** (over the scene): undo / redo, views, X-ray, Check, Section,
-  Measure, labels, cables, objects, reset.
+- **Toolbar** (over the scene), only how you look at it: undo / redo, **View**
+  (where you look from; `V`: 3D), **Show** (names, cables, objects, X-ray of the
+  perfboard), Section, Measure.
+- **What a button looks like**: red is the one main action; an LED is on or off;
+  one of several (tools, themes, handles) is the light one; a bin removes, a
+  cross closes. Esc closes one thing at a time, the last one opened first.
 
 ## Concepts
 
@@ -294,7 +303,11 @@ export function build(params, lib) {   // lib: the library, for parts made of ot
 
 A module that can sit on a perfboard declares a `footprint` in its
 `part.json` (pin rows on the 2.54 mm grid, size in holes, body position);
-see `boards/esp32-c3-supermini`. The perfboard itself is a parametric part:
+see `boards/esp32-c3-supermini`. `faces` lists the ways up it can go on
+(`sensors/aht20-bmp280`: chips on top or underneath). `offGrid` says why a module
+with pads off the grid cannot (the TP4056). `through` names what goes through the
+wall of an enclosure (a rocker, a USB port): Check then lists an opening to make.
+The perfboard itself is a parametric part:
 the layout and the mounted items (module, header, passives, pads) come from
 the project, and its anchors are named `<item>.<pin>`. A component that only
 exists on a board has `"mounts": "perfboard"` and the `item` it becomes there
@@ -436,7 +449,7 @@ every later step is checked against.
    references. Thumbnails (`js/thumbs.js`): one camera, light and scale
    (6 px/mm) for every part, so they keep their relative sizes; a missing
    `thumb.png` is drawn and saved (`PUT /api/thumb`), "Redraw thumbnails"
-   redraws them all. In the workspace: a project menu in the header (Home,
+   (home screen with `?redraw`) redraws them all. In the workspace: a project menu in the header (Home,
    New, Open, Save a copy, Recent), a simpler Variants panel (the project's
    variants, the current one highlighted; browser backups folded away; the
    old "write into a folder of the browser" mode removed; undo / redo moved to

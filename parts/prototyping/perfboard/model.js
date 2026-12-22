@@ -14,7 +14,9 @@
 // ITEM KINDS (positions inside an item are in holes, from its top-left hole):
 //   module    a library part on its pin rows: { kind, part, name }
 //             its footprint (pin rows, size, body position) comes from its part.json;
-//             layout option mount: 'socket' (female headers, removable, default) or 'solder'
+//             layout options: mount 'socket' (female headers, removable, default) or
+//             'solder'; face, when the footprint has `faces` (its header can be
+//             soldered on either face): 'over' (the model turned over) or 'flat'
 //   header    a row of pins for an off-board cable: { kind, name, pins: [...], dir: 'x'|'z',
 //             silkscreen: { text, width, size } }
 //             layout option conn: 'dupont' (straight, default), 'angle' (right-angle) or 'solder'
@@ -144,10 +146,15 @@ function moduleItem(id, it, at, l, G, T, lib) {
     g.add(socket ? femaleHeader(n, cx, T, cz, axis) : box(w, 2.5, d, MAT.plastic, cx, T + 1.25, cz));
   }
   const built = lib.build(it.part);
-  let off = fp.body.offsetMm || [0, 0];
+  let off = fp.body.offsetMm || [0, 0], bodyAt = fp.body.at;
+  if (it.over) { off = [off[0], -off[1]]; bodyAt = [bodyAt[0], it.size[1] - 1 - bodyAt[1]]; }
   for (let k = 0; k < it.rot; k++) off = [-off[1], off[0]];
-  const body = turned(fp.body.at, ...it.size, it.rot);
-  built.group.position.set(G.x(at[0] + body[0]) + off[0], T + (socket ? 8.5 : 2.5), G.z(at[1] + body[1]) + off[1]);
+  const body = turned(bodyAt, ...it.size, it.rot);
+  // seatMm: the height, in the model, of the lower and upper faces of its PCB
+  const [low, high] = fp.body.seatMm || [0, 0];
+  built.group.position.set(G.x(at[0] + body[0]) + off[0], T + (socket ? 8.5 : 2.5) + (it.over ? high : -low), G.z(at[1] + body[1]) + off[1]);
+  built.group.rotation.order = 'YXZ';
+  if (it.over) built.group.rotation.x = Math.PI;
   if (it.rot) built.group.rotation.y = -it.rot * Math.PI / 2;
   g.add(built.group);
   return { group: g, built };

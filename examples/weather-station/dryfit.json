@@ -264,7 +264,7 @@
           ["Links", "Underneath, solder bridges, bare wire for the rails (3.3 V and ground) and thin insulated wires for the rest."],
           ["Size", "70 × 50 mm, on 4 brass standoffs."]
         ],
-        "tip": "Turn on “X-ray” in the bottom bar to see the wiring under the board."
+        "tip": "Turn on “X-ray” (Show, in the bottom bar) to see the wiring under the board."
       }
     },
     "screen": {

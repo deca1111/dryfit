@@ -49,16 +49,18 @@ simulated hardware (in the spirit of Wokwi).
   `js/thumbs.js` (part thumbnails, 6 px/mm, saved as `parts/<id>/thumb.png`).
 - `js/main.js` (~2100 lines): scene, cutting mat, camera, gizmo, undo, modes
   (building = `'design'`, the default / running = `'proto'`, the Run / Stop
-  button with its LCD clock in the top bar), parts placement, wires,
+  button with its LCD clock in the top bar; Check and its badge, `showBadge`), parts placement, wires,
   perfboard layout, display prefs, top bar (project and variants menus), left
-  panel (Parts, Cables, Volumes sections; the live readouts while running),
-  the library drawer (Add a part, `A`; a part that cannot be added says why
+  panel (one list, `renderPartList`: parts, groups, volumes; the cables folded
+  below; the live readouts while running), the bottom bar and its View / Show
+  menus (`BAR_MENUS`), Esc (`escape()`: one thing at a time),
+  the library drawer (Add, `A`; volumes and enclosure scripts at its bottom; a part that cannot be added says why
   on its card, its sheet and when dragged), the inspector on the right
   (`renderInspector`: options, the behaviour's controls through
   `mountPart` from `sim-panel.js`, actions, About; else the overview; board
   settings when the board is selected), the selection brackets
   (`updateFootprint`), the desk clock (`js/desk-clock.js`, shown with the
-  Objects toggle), help overlay, folding log (bottom right). Parts can leave
+  Objects toggle of Show), help overlay, folding log (bottom right). Parts can leave
   the mat for the desk around it (`DESK_X`, `DESK_Z`). The scene knows the
   variant it comes from (`setVariant`, `isScene` for the "edited" dot,
   `settleVariant` at opening: last visit, else `defaultVariant`). The
@@ -95,7 +97,8 @@ simulated hardware (in the spirit of Wokwi).
   `realPose(fn)`. `node --test tests/perfboard.test.mjs`. A project may have no
   board, and gain or lose it while open (`BOARD_ID` is a `let`).
 - `js/tools.js`: Check, section, measuring tape, enclosure scripts as forms
-  (`// @arg W Width` names a field).
+  (`// @arg W Width` names a field). A part with `through` in its `part.json`
+  (switch, USB port) is an opening to make, a `note` not counted as a problem.
 - `js/storage.js`: the storage interface (read/write the project, variants,
   scripts; open / new / save as; recent). Read-only fallback when the page is
   served by a plain static server.
@@ -183,8 +186,10 @@ simulated hardware (in the spirit of Wokwi).
   (`.on` = latched down, `.led` = with an LED), icons from the SVG sprite at
   the top of `workspace.html` (`<svg class="ico"><use href="#i-…"/></svg>`),
   Rubik, an LCD (DSEG7) for the clock. No text triangles for chevrons, no
-  boxes with a coloured left border: a state is a line with an LED dot, a
-  tip a line with an icon. Running shows as a green glow around the screen.
+  boxes with a coloured left border, no coloured underline on a tab: a state is
+  a line with an LED dot, a tip a line with an icon. Red = the main action, an
+  LED = on / off, a light key = the one chosen among several, a bin removes, a
+  cross closes. Rare actions go behind one more click. Running shows as a green glow around the screen.
 
 ## Next steps
 
@@ -200,7 +205,8 @@ four stages (undo of the project and the blueprint, several things and groups,
 the perfboard bench, the checks), 2026-12-21. Rule: whatever `window.ink` can do
 to a project, the interface can do too, and the reverse.
 
-Next: Léo's feedback on it; footprints of the sensor and the TP4056 (to measure
-on the real modules) so they can go on a perfboard; then the GitHub issues
+Next: Léo's feedback on it; the footprint of the screen (its 2×4 pins, once pin
+1 is located on the real module; the TP4056 stays off the board, `offGrid`);
+several perfboards (GitHub issue); then the GitHub issues
 (build documents: #8), and new parts for the builds that use dryfit (the
 rocket).

@@ -71,11 +71,12 @@ and the **Perfboard**.
   the desk), click one for its 3D handle (T move, R rotate, L its own axes)
   and its inspector on the right: its options, its simulation settings (the
   mug's drink, the USB cable…), turn and remove, the details folded under
-  *About*. The left panel lists the project's parts, its cables (with what to
-  buy and what fails) and its volumes; **Add a part** (or A) opens the
-  library: drag a part onto the mat. **Blueprint** (or W): click two pins to
+  *About*. The left panel lists the scene: parts, groups and volumes, with the
+  cables (what to buy, what fails) folded below. **Add** (or A) opens the
+  library: drag a part onto the mat, or draw a volume. **Blueprint** (or W): click two pins to
   connect them, a line to remove it. **Perfboard** (or B): drag the blocks, draw
-  the wires, F turns the board over. **Check** (or K) lists what goes wrong.
+  the wires, F turns the board over. **Check** (or K)
+  lists what goes wrong, and how many things on its button.
 - **Several things**: Shift+click, or Shift+drag around them; Ctrl+G makes
   them a group, a double-click opens it alone on screen, Esc goes back out.
   Ctrl+D duplicates, Delete removes.
@@ -84,7 +85,10 @@ and the **Perfboard**.
   or a button to use it; the left panel shows what each part does, and the
   alarm clock on the desk follows the simulated time. **Stop** goes back to
   building.
-- **Variants**: save layouts from the top bar and switch between them;
+- **View** and **Show**, at the bottom: where you look from, and what is drawn
+  (names, cables, objects, the wiring under the board).
+- **Variants**: save layouts from the top bar and switch between them; the
+  button beside Save goes back to the saved version;
   Ctrl+Z undoes anything, added and removed parts and connections included.
 - Press **?** for the controls.
 

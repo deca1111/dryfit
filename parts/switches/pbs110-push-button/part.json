@@ -9,6 +9,7 @@
     "1": { "role": "switch" },
     "2": { "role": "switch" }
   },
+  "through": "its button",
   "license": "MIT",
   "references": []
 }
