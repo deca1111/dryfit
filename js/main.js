@@ -20,6 +20,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { projectDialog, chooseFolder, confirmDialog } from './project-dialog.js';
 import { wiringSheet } from './sheet.js';
+import { buildGuide } from './guide.js';
 import { perfboardBench } from './bench.js';
 import { inspectionTools } from './tools.js';
 import { renderSteps } from './steps.js';
@@ -257,6 +258,9 @@ let layout = !BOARD_ID ? null : (() => {
 })();
 let board = null;
 let bench = null; // the perfboard bench (js/bench.js), once the scene is there
+let guide = null; // the build guide (js/guide.js)
+let guideShown = null; // assembling with the guide: what is in place already (a Set), or everything
+let guideBack = null; // the camera to come back to when the guide closes
 let tools = null; // check, section, measure… (js/tools.js)
 // An option's value: the variant's, else the project's (dryfit.json), else the
 // part's own default. A model applies an option either live (a function in its
@@ -749,7 +753,7 @@ function floorPoint(e) {
 const canvas = renderer.domElement;
 const adds = (e) => mode === 'design' && (e.shiftKey || e.ctrlKey || e.metaKey); // adds to what is picked
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || sheet?.open) return;
+  if (e.button !== 0 || sheet?.open || guide?.open) return; // in the guide the scene is only looked at
   if (tools?.measuring) { drag = { tape: true, x: e.clientX, y: e.clientY }; return; } // a drag still turns the camera
   if (bench?.down(e)) { controls.enabled = false; canvas.setPointerCapture(e.pointerId); drag = { bench: true }; return; }
   if (tc.object && tc.axis !== null) { controls.enabled = false; drag = { gizmo: true }; return; }
@@ -783,6 +787,7 @@ canvas.addEventListener('pointerdown', (e) => {
   };
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (guide?.open) return;
   if (tools?.measuring && !drag) { tools.tapeMove(e); return; }
   if (!drag || drag.bench) {
     const on = bench?.move(e);
@@ -854,7 +859,7 @@ canvas.addEventListener('pointerup', (e) => {
 });
 
 canvas.addEventListener('dblclick', (e) => {
-  if (mode !== 'design' || sheet?.open || tools?.measuring || openId === BOARD_ID) return;
+  if (mode !== 'design' || sheet?.open || guide?.open || tools?.measuring || openId === BOARD_ID) return;
   const hit = pick(e);
   if (hit?.compId) openFrom(hit.compId);
 });
@@ -1141,18 +1146,18 @@ function ungroup(ids = picked.filter(isGroup)) {
 // ---- opening: a group, or the perfboard, alone on screen. Only a way to look:
 // nothing moves, nothing is saved, the checks still see the whole scene ----
 let openBack = null; // the camera to come back to
-function inView(c) { return flipPose ? c.dragRoot === BOARD_ID : !openIds || openIds.has(c.dragRoot); }
-function wireInView(w) { return !flipPose && (!openIds || [...wireRoots(w)].every((id) => openIds.has(id))); }
+function inView(c) { return flipPose ? c.dragRoot === BOARD_ID : guideShown ? !!c.shape || guideShown.has(c.dragRoot) : !openIds || openIds.has(c.dragRoot); }
+function wireInView(w) { return !flipPose && (!guideShown || [...wireRoots(w)].every((id) => guideShown.has(id))) && (!openIds || [...wireRoots(w)].every((id) => openIds.has(id))); }
 function placeInView(c) {
   if (c.dragRoot !== c.id) return;
-  const wanted = !c.reference || showRefs || !!openIds?.has(c.id), on = inView(c);
+  const wanted = !c.reference || (showRefs && !guide?.open) || !!openIds?.has(c.id), on = inView(c);
   c.group.visible = wanted && on;
   c.group.userData.viewOff = wanted && !on; // hidden by the view only: still there for the checks (js/agent.js)
 }
 function refreshView() {
   openIds = openId ? new Set(leavesOf(openId)) : null;
   for (const c of Object.values(comps)) placeInView(c);
-  const desk = !flipPose && !openIds;
+  const desk = !flipPose && !openIds && !guide?.open; // the guide shows the build, nothing around it
   deskClock.group.visible = desk && showRefs;
   if (sheet) sheet.group.visible = desk;
   for (const w of wires) {
@@ -1769,6 +1774,7 @@ $('steps').addEventListener('click', (e) => {
   if (s === 'enclosure') { const shell = window.ink.enclosure(); if (shell) select(shell); else { setLibraryOpen(true); flash('Draw it with the volumes, at the bottom of the library: a box around all the parts is a good start.', 'ok'); } }
   if (s === 'check') tools.openCheck();
   if (s === 'run') setMode(mode === 'design' ? 'proto' : 'design');
+  if (s === 'guide') guide.setOpen(true);
 });
 // what Check would find, on its button: how many things, or a green light
 function showBadge(found) {
@@ -1792,7 +1798,7 @@ function updateSteps() {
       parts: Object.values(comps).filter((c) => c.dragRoot === c.id && !c.shape && !c.reference && c.id !== BOARD_ID).length,
       connections: wiringChecks(nl), links: nl.nodes.filter((n) => n.pins.length > 1).length,
       board: board && { warnings: board.report.warnings, items: Object.keys(BOARD_DEF.items).length },
-      shell: shell && nameOf(shell), problems: found.length, sim: SIM, running: mode !== 'design',
+      shell: shell && nameOf(shell), problems: found.length, sim: SIM, running: mode !== 'design', guide: guide?.progress() || null,
     });
   }, 350);
 }
@@ -1857,6 +1863,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && ['range', 'checkbox'].includes(e.target.type)) e.target.blur(); // a slider holds no text: Esc means the tool
   else if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if ($('help').open) return; // the dialog closes itself on Escape
+  if (guide?.key(e)) return;
   if (sheet?.key(e)) return;
   const k = e.key.toLowerCase();
   if (e.key === '?') { e.preventDefault(); toggleHelp(true); return; }
@@ -1886,6 +1893,7 @@ addEventListener('keydown', (e) => {
   if (k === 'w') goPlace('blueprint');
   if (k === 'b') goPlace(openId && openId === BOARD_ID ? 'bench' : 'board');
   if (k === 'k') toggleCheck();
+  if (k === 'g') guide.setOpen(true);
   if (k === 'v') lookFrom('iso');
   if (k === 'x') tools.setSection(!tools.cutting);
   if (k === 'd') tools.setTape(!tools.measuring);
@@ -1903,8 +1911,8 @@ function frameView() {
   const vis = (el) => el && getComputedStyle(el).display !== 'none';
   // the library drawer, while open, takes its share of the left side
   const left = Math.max(...['left', 'library'].map((id) => (vis($(id)) ? $(id).getBoundingClientRect().right : 0)));
-  const right = vis($('info')) ? $('info').getBoundingClientRect().left : innerWidth;
-  const top = vis($('topbar')) ? $('topbar').getBoundingClientRect().bottom : 0;
+  const right = vis($('info')) ? $('info').getBoundingClientRect().left : guide?.step === 'assemble' ? $('guide-list').getBoundingClientRect().left : innerWidth;
+  const top = vis($('topbar')) ? $('topbar').getBoundingClientRect().bottom : guide?.open ? 160 : 0;
   freeWidth = right - left;
   document.documentElement.style.setProperty('--tb', `${$('toolbar').offsetHeight}px`); // on two lines when there is little room
   const dx = (left + right) / 2 - innerWidth / 2;
@@ -2072,6 +2080,7 @@ function renderOverview() {
 }
 function updateDesignUi() {
   sheet?.schedule();
+  guide?.schedule();
   renderOverview();
   if (ready) updateSteps();
   if (!board) {
@@ -2858,6 +2867,7 @@ $('prj-menu').addEventListener('click', async (e) => {
   toggleProjectMenu(false);
   if (recent) return goToProject(recent);
   if (act === 'home') location.href = './';
+  if (act === 'guide') guide.setOpen(true);
   if (act === 'new') {
     const made = await projectDialog({ title: 'New project', action: 'Create project', location: parentOf(PROJECT_DIR), submit: (folder, name) => createProject(folder, name) });
     if (made) goToProject(made.path);
@@ -3246,6 +3256,7 @@ function frame(now) {
     setShift(mix(camAnim.shift.x, shiftTo.x, e), mix(camAnim.shift.y, shiftTo.y, e));
     if (f >= 1) { camera.position.copy(v.pos); camAnim = null; }
   }
+  if (guide?.covers && !camAnim) { requestAnimationFrame(frame); return; } // nothing of the scene shows
   controls.update();
   bench.frame();
   if (arrived) { arrived.done?.(); savePrefs(); }
@@ -3286,6 +3297,79 @@ sheet = wiringSheet({
     } catch (err) { flash(`Cannot remove ${b.label}: ${err.message}.`); }
   },
   jump(v) { camAnim = null; camera.position.copy(v.pos); controls.target.copy(v.target); controls.update(); frameView(); },
+});
+// ---- the build guide: over everything, and the scene itself for its last step ----
+const buildRoots = () => Object.values(comps).filter((c) => c.dragRoot === c.id && !c.reference && (c.group.visible || c.group.userData.viewOff));
+const bracketsOn = (ids) => { picked = ids.filter((id) => comps[id]); selected = null; updateFootprint(); picked = []; };
+guide = buildGuide({
+  $, lib, storeKey: skey('guide'), project: () => project, env: wiringEnv, variant: () => currentVariant, optionsOf,
+  femaleHeader: (n) => PB.femaleHeader(n, 0, 0, 0), confirm: confirmDialog,
+  cables: () => { window.ink.route(); return window.ink.cables({ detail: true }); },
+  problems: () => tools.problems().length,
+  openings: () => tools.problems({ notes: true }).filter((p) => p.level === 'note').map((p) => ({ id: p.ids[0], text: p.text.replace(/^.*?: (.)/, (_, c) => c.toUpperCase()) })),
+  inside: () => buildRoots().filter((c) => !c.shape).map((c) => ({ id: c.id, label: partLabel(c.id) })),
+  openCheck: () => tools.openCheck(),
+  blueprint: () => (netlist(project, wiringEnv()).blocks.length ? sheet.svg({ theme: 'paper', hand: false, page: '#fff' }) : ''),
+  beforeOpen() {
+    if (mode !== 'design') setMode('design');
+    if (sheet.open) sheet.setOpen(false, { fly: false });
+    if (openId) openThing(null, { fly: false });
+    tools.setTape(false);
+    tools.setSection(false);
+    tools.closeCheck();
+    setLibraryOpen(false);
+    select(null);
+    camAnim = null;
+    guideBack = { pos: camera.position.clone(), target: controls.target.clone() };
+  },
+  onClose() {
+    bracketsOn([]);
+    guideShown = null;
+    refreshView();
+    updateDesignUi();
+    goView(guideBack);
+    guideBack = null;
+    updatePlaces();
+  },
+  sceneOn() { refreshView(); dimHelper.visible = dimLabel.visible = false; frameView(); },
+  lookAt(id, inPlace) { // the whole build, or one part of it, closer, with only what is in place around it
+    const all = buildRoots(), c = comps[id];
+    guideShown = c && inPlace ? new Set([id, ...inPlace]) : null;
+    refreshView();
+    bracketsOn(c ? [id] : []);
+    for (const x of all) x.labelEl?.classList.toggle('here', x === c);
+    if (!all.length) return;
+    const dir = VIEW_3D.pos.clone().sub(VIEW_3D.target);
+    if (c) { const out = boxOf([c]).getCenter(new THREE.Vector3()).sub(boxOf(all).getCenter(new THREE.Vector3())); if (Math.abs(out.x) > 12) dir.x = Math.sign(out.x) * Math.abs(dir.z) * 0.8; }
+    const v = frameOf(all, dir);
+    if (c) { v.target.lerp(boxOf([c]).getCenter(new THREE.Vector3()), 0.6); v.pos.copy(v.target).addScaledVector(dir.normalize(), frameOf(all).pos.distanceTo(frameOf(all).target) * 0.75); }
+    goView(v);
+  },
+  pictures() { // the build alone on white, for the paper
+    const roots = buildRoots();
+    if (!roots.length) return [];
+    const keep = new Set([...roots.map((c) => c.group), ...wires.flatMap((w) => [w.mesh, ...w.housings.filter(Boolean)])]);
+    const hidden = scene.children.filter((o) => !o.isLight && !keep.has(o) && o.visible), bg = scene.background, fog = scene.fog, ratio = renderer.getPixelRatio();
+    const cam = new THREE.PerspectiveCamera(30, 4 / 3, 1, 6000), ball = boxOf(roots).getBoundingSphere(new THREE.Sphere());
+    for (const o of hidden) o.visible = false;
+    scene.background = new THREE.Color(0xffffff);
+    scene.fog = null;
+    renderer.setPixelRatio(1);
+    renderer.setSize(1200, 900, false);
+    const out = [['From the front, above', [0.7, 0.75, 1]], ['From the back, above', [-0.7, 0.75, -1]], ['Front', SIDES.front], ['Top', SIDES.top]].map(([name, d]) => {
+      cam.position.copy(ball.center).addScaledVector(new THREE.Vector3(...d).normalize(), (ball.radius * 0.86) / Math.sin(cam.fov * D2R / 2));
+      cam.lookAt(ball.center);
+      renderer.render(scene, cam);
+      return { name, url: renderer.domElement.toDataURL('image/jpeg', 0.9) };
+    });
+    for (const o of hidden) o.visible = true;
+    scene.background = bg;
+    scene.fog = fog;
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.render(scene, camera);
+    return out;
+  },
 });
 bench = perfboardBench({
   changed: () => { if (bench.block) renderBlock(bench.block); },
@@ -3337,7 +3421,7 @@ function savePrefs() {
     mode, wires: showWires, mug: showRefs, labels, xray, log: !$('log').classList.contains('collapsed'),
     lib: libOpen,
     speed: mode === 'design' ? speedBeforeDesign : speed, open,
-    camera: ((c) => ({ pos: c.pos.toArray(), target: c.target.toArray() }))(sheet?.back || openBack || { pos: camera.position, target: controls.target }),
+    camera: ((c) => ({ pos: c.pos.toArray(), target: c.target.toArray() }))(guideBack || sheet?.back || openBack || { pos: camera.position, target: controls.target }),
   }));
 }
 (function restorePrefs() {
@@ -3366,6 +3450,7 @@ window.__sim = { sim, comps, wires };
 window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
   wires, lib, sim, getProject: () => project, editProject, connectPins, disconnectPin,
+  guide,
   sheet: (what, theme) => (what === 'svg' ? sheet.svg(theme ? { theme } : {}) : sheet.setOpen(!!what)), getNetlist: () => netlist(project, wiringEnv()), get boardId() { return BOARD_ID; },
   addItem, addBoard, putOnBoard, takeOffBoard, removeFrom, removeItem: (pr, id) => removeItem(pr, wiringEnv(), id), pagePlace, editItem, wireKind: setWireKind, problems: (o) => tools.problems(o), board: () => board, getBoardDef: () => BOARD_DEF, PB,
   projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
@@ -3374,13 +3459,16 @@ window.ink = installAgent({
   setMode, setShowWires, log, undo, redo, setLabels, frameView, refsShown: () => showRefs,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },
 });
+let settled = false; // the scene and its variant are known
+const waiting = [];
+const whenSettled = (fn) => (settled ? fn() : waiting.push(fn));
 window.ink.live = installLive({
   $, bus: liveBus, ink: window.ink, getConfig, log, projectDir: PROJECT_DIR, reloadProject,
   // scenes published before projects were named match no project
   sameProject: (dir) => store.sameProject(dir),
   isBusy: () => !!drag || tc.dragging,
   getVariant: () => currentVariant,
-  onReady: settleVariant, // once the shared scene is there, or there is no server
+  onReady() { settleVariant(); settled = true; for (const fn of waiting.splice(0)) setTimeout(fn, 300); }, // once the shared scene is there, or there is no server
   applyRemoteConfig({ variant, ...cfg }) {
     hadScene = true;
     applyConfig(cfg, { fromHistory: true, keepSelection: true });
@@ -3401,4 +3489,5 @@ if (!Object.keys(project.parts).length && store.server) { // a new project: its 
   setLibraryOpen(true);
   $('toast').textContent = 'Start with what you have: drag the parts from the library onto the mat.';
 }
+if (location.hash.startsWith('#guide')) whenSettled(() => guide.setOpen(location.hash.split('=')[1] || true)); // the page was reloaded at the bench
 window.ink.refreshCables?.(); // the list of cables, now that the agent API exists

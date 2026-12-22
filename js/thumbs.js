@@ -2,7 +2,7 @@
 // the pictures keep the parts' real sizes relative to each other.
 //
 //   const t = await thumbnail(lib, id)   // {url, w, h, mm: [x, y, z], fresh}
-//   renderThumb(lib, id) → {url (PNG data URL), w, h, mm}
+//   renderThumb(lib, id, params?) → {url (PNG data URL), w, h, mm}; renderGroup(group): the same
 //   partSize(lib, id) → [x, y, z] in mm
 //
 // An image is THUMB_PX_PER_MM pixels per millimetre; pages show it at their own
@@ -45,9 +45,11 @@ function context() {
   return ctx;
 }
 
-export function renderThumb(lib, id) {
+export const renderThumb = (lib, id, params) => renderGroup(lib.build(id, { ...thumbParams(lib, id), ...params }).group);
+
+// any group, with the same camera and scale (the build guide: a cut header, wires)
+export function renderGroup(group) {
   const { renderer, scene, camera } = context();
-  const { group } = lib.build(id, thumbParams(lib, id));
   scene.add(group);
   group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(group);

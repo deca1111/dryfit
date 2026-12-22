@@ -27,6 +27,10 @@ them, and the tool tells you whether everything fits.
 - **Perfboard bench**: place modules, headers, resistors and capacitors from
   hole to hole, draw the wires underneath or leave them automatic, turn the
   board over to see what to solder.
+- **Build guide**: once it is designed, a page that walks you through making it:
+  what to gather, what goes in which hole, each wire to cut and solder (the
+  board already mirrored), the cables, what to test with a multimeter before
+  the battery goes in, then the assembly. Tick as you go, or print it on A4.
 - **Enclosure scripts**: parametric volumes (extruded profiles, bosses,
   rails, holes) written in a few lines of JavaScript, with their dimensions as
   fields in the interface.
@@ -63,7 +67,7 @@ menu first.
 ## Using it
 
 A build usually goes: gather the parts, connect them, lay out the perfboard,
-draw the enclosure, check, run. The overview on the right follows these steps
+draw the enclosure, check, run, then build it for real. The overview on the right follows these steps
 and leads to each; the tabs at the top go to the **Blueprint**, the **Bench**
 and the **Perfboard**.
 
@@ -77,6 +81,11 @@ and the **Perfboard**.
   connect them, a line to remove it. **Perfboard** (or B): drag the blocks, draw
   the wires, F turns the board over. **Check** (or K)
   lists what goes wrong, and how many things on its button.
+- **Build guide** (G, the last step of the overview, or the project menu): one thing at a
+  time on screen, Enter ticks it and shows the next, F turns the board over.
+  The ticks stay in your browser; if the design changes afterwards, the guide says which
+  wires to take off. **Print** makes the paper version, with the board at 1:1
+  and the blueprint as last page.
 - **Several things**: Shift+click, or Shift+drag around them; Ctrl+G makes
   them a group, a double-click opens it alone on screen, Esc goes back out.
   Ctrl+D duplicates, Delete removes.

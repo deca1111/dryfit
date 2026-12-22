@@ -112,6 +112,14 @@ simulated hardware (in the spirit of Wokwi).
   Block positions: `sheet.blocks` in `dryfit.json`. `mountPart` / `unmountPart`
   move a module on and off the board by renaming its pins in the nets.
   `node --test tests/wiring.test.mjs` after a change to the logic.
+- The build guide (`G`, last step of the overview, `ink.guide()`): `js/guide-plan.js`
+  (pure logic: project + layout + cables → steps and tasks, whose ids come from
+  their content, so a changed design unticks what changed; `leftovers` = what to
+  take off), `js/guide-draw.js` (the two faces of the board as SVG in mm),
+  `js/guide.js` (the page, the keys, the A4 paper), `guide.css`. Ticks in
+  localStorage, by variant; `#guide=<step>` reopens it after a reload. The last
+  step shows the live scene (`guideShown` in `main.js`: what is in place).
+  `node --test tests/guide.test.mjs`.
 - History: a step is `{scene, project}`; undo writes `dryfit.json` too. Every
   project edit goes through `editProject`. When another browser reloads the
   project it publishes nothing and applies the shared scene again.
@@ -204,6 +212,9 @@ Building by hand, without an agent (`docs/CONSTRUCTION.md`), is done too: its
 four stages (undo of the project and the blueprint, several things and groups,
 the perfboard bench, the checks), 2026-12-21. Rule: whatever `window.ink` can do
 to a project, the interface can do too, and the reverse.
+
+The build guide (`docs/CONSTRUCTION.md`, issue #8) is done, 2026-12-21; left from the
+issue: CSV, assembly order, screws.
 
 Next: Léo's feedback on it; the footprint of the screen (its 2×4 pins, once pin
 1 is located on the real module; the TP4056 stays off the board, `offGrid`);

@@ -28,7 +28,7 @@
 //
 // Wire anchors are named '<itemId>.<pin>' (e.g. 'screen.BUSY', 'power.VIN').
 import { THREE, MAT, PITCH, std, mesh, box, cyl, anchor, solderBlob, textPlane } from '../../common.js';
-import { describeItems, pinHoles, turned, wiresUnder, bandsOf } from './layout.js';
+import { describeItems, pinHoles, turned, wiresUnder, bandsOf, netOfHole, wireKind } from './layout.js';
 export * from './layout.js';
 
 export const BOARD_T = 1.6;
@@ -122,7 +122,7 @@ function boardTexture(l, w, d, G) {
   return tex;
 }
 
-function femaleHeader(n, cx, y0, cz, axis = 'x') {
+export function femaleHeader(n, cx, y0, cz, axis = 'x') {
   const g = new THREE.Group();
   const [w, d] = axis === 'x' ? [n * PITCH, PITCH] : [PITCH, n * PITCH];
   g.add(box(w, 8.5, d, MAT.plastic, cx, y0 + 4.25, cz));
@@ -244,8 +244,7 @@ export function ceramicCap(half, T) {
 // colour.
 function buildUnderside(l, G, H, nets, netColors) {
   const g = new THREE.Group();
-  const owner = new Map();
-  nets.forEach((n, idx) => n.pins.forEach((p) => { if (H[p]) owner.set(H[p].join(','), idx); }));
+  const owner = netOfHole(H, nets);
   const tin = std(0xc9cdd1, { metalness: 0.9, roughness: 0.3 });
   const mats = [tin];
   const netMat = {};
@@ -260,16 +259,7 @@ function buildUnderside(l, G, H, nets, netColors) {
     used.add(ha.join(',')).add(hb.join(','));
     const a = new THREE.Vector3(G.x(ha[0]), 0, G.z(ha[1]));
     const b = new THREE.Vector3(G.x(hb[0]), 0, G.z(hb[1]));
-    const straight = ha[0] === hb[0] || ha[1] === hb[1];
-    const span = Math.abs(ha[0] - hb[0]) + Math.abs(ha[1] - hb[1]);
-    let clear = straight && span <= 4;
-    if (clear) {
-      const si = Math.sign(hb[0] - ha[0]), sj = Math.sign(hb[1] - ha[1]);
-      for (let s = 1; s < span; s++) {
-        const o = owner.get(`${ha[0] + si * s},${ha[1] + sj * s}`);
-        if (o !== undefined && o !== wire.net) clear = false;
-      }
-    }
+    const clear = wireKind(wire, owner) !== 'insulated';
     let m;
     if (clear) {
       a.y = b.y = -0.45;

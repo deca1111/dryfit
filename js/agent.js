@@ -581,7 +581,7 @@ export function installAgent(ctx) {
       r.ok = problems.length === 0;
       if (problems.length) r.problems = problems;
       r.type = kind;
-      if (detail) Object.assign(r, { mm: len, name: g.name.split(' · ')[0], ends: g.wires.map((w) => [w.from, w.to]), wire: ctx.wires.indexOf(g.wires[0]) });
+      if (detail) Object.assign(r, { mm: len, name: g.name.split(' · ')[0], ends: g.wires.map((w) => [w.from, w.to]), colors: g.wires.map((w) => w.color), wire: ctx.wires.indexOf(g.wires[0]) });
       out.push(r);
     }
     if (show) {
@@ -920,6 +920,14 @@ export function installAgent(ctx) {
     // the blueprint: sheet() opens it, sheet(false) closes it, sheet('svg')
     // or sheet('svg', 'paper') returns the drawing
     sheet: (what = true, theme) => ctx.sheet(what, theme),
+    // the build guide: guide() reads its steps and what is ticked, guide({ open: 'wires' | true | false }),
+    // guide({ done: [task ids] }), guide({ undone: [task ids] })
+    guide({ open, done, undone } = {}) {
+      if (done) ctx.guide.mark([].concat(done), true);
+      if (undone) ctx.guide.mark([].concat(undone), false);
+      if (open !== undefined) ctx.guide.setOpen(open);
+      return ctx.guide.read();
+    },
     // add a wire between two anchors: wire(['board', 'sensor.SDA'], ['sensor2', 'SDA'], { kind: 'dupont', color: '#2f80ed' })
     // kind: dupont | ribbon | solder; anchors: ink.describe(id) lists none, ink.library(part).pins does
     async wire(from, to, { kind = 'dupont', color = '#888888', label, id, ...rest } = {}) {
@@ -955,6 +963,8 @@ export function installAgent(ctx) {
   check()                         everything that would go wrong: collisions, enclosure, perfboard, cables, connections
   collisions({margin, shapes})    parts that go into each other (red zones)
   fits(shapeId, {wall})           does each part fit in the volume (wall: the volume's own)?
+  guide()                         the build guide: what to gather, place, solder, test, and what is ticked
+                                  guide({open:'wires'|true|false}) · guide({done:[ids]}) · guide({undone:[ids]})
   cables({show})                  length of each cable, Dupont to buy, room in front of the plugs, path
   board({cols, rows, mm, standoff:{len, side:'under'|'over'}, items:{esp:{at:[c,r], mount}, screen:{conn}, …}})
   item(id, {at:[c,r], rot, mount, conn, value, pins, label})   read or change something on the board (rot: quarter turns)

@@ -4,7 +4,7 @@
 //
 //   renderSteps(element, state)
 //   state: { parts, connections: [{ok, text}], links, board: null | {warnings, items},
-//            shell: name | null, problems: number, running, sim }
+//            shell: name | null, problems: number, running, sim, guide: null | {done, total} }
 import { esc } from './library-ui.js';
 
 export function stepsOf(s) {
@@ -19,7 +19,8 @@ export function stepsOf(s) {
     { id: 'enclosure', title: 'Draw the enclosure', led: s.shell ? 'ok' : '', optional: !s.shell, text: s.shell ? `${s.shell}, and its volumes` : 'A box around everything, or a parametric one' },
     { id: 'check', title: 'Check that it fits', led: !s.parts ? '' : s.problems ? 'warn' : 'ok', text: !s.parts ? 'Collisions, cables, what sticks out' : s.problems ? bad(s.problems) : 'No collision, every cable reaches' },
   ];
-  if (s.sim) out.push({ id: 'run', title: 'Run it', led: s.running ? 'ok' : '', text: s.running ? 'The bench is powered' : 'Power the bench and try it' });
+  if (s.sim) out.push({ id: 'run', title: 'Run it', led: s.running ? 'ok' : '', text: s.running ? 'The bench is powered' : 'Power the bench and try it', optional: true });
+  if (s.parts) out.push({ id: 'guide', title: 'Build it for real', led: !s.guide ? '' : s.guide.done >= s.guide.total ? 'ok' : 'next', text: s.guide ? `The guide: ${s.guide.done} of ${s.guide.total} done` : 'A guide to solder, test and assemble it' });
   // the first thing still to do is lit as the next step
   if (!out.some((x) => x.led === 'next')) { const n = out.find((x) => !x.led && !x.optional); if (n) n.led = 'next'; }
   return out;

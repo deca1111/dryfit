@@ -131,6 +131,25 @@ export function wiresUnder(l, H, nets) {
   return { wires, hand, issues };
 }
 
+// How a wire under the board is made: 'bridge' (two holes side by side, a drop of
+// solder), 'bare' (short, straight, over no pin of another net: tinned wire or a
+// cut leg) or 'insulated'. owner: hole → index of its net, see netOfHole
+export function netOfHole(H, nets) {
+  const owner = new Map();
+  nets.forEach((n, i) => n.pins.forEach((p) => { if (H[p]) owner.set(keyOf(H[p]), i); }));
+  return owner;
+}
+export function wireKind({ ha, hb, net }, owner) {
+  const span = dist(ha, hb);
+  if ((ha[0] !== hb[0] && ha[1] !== hb[1]) || span > 4) return 'insulated';
+  const si = Math.sign(hb[0] - ha[0]), sj = Math.sign(hb[1] - ha[1]);
+  for (let s = 1; s < span; s++) {
+    const o = owner.get(keyOf([ha[0] + si * s, ha[1] + sj * s]));
+    if (o !== undefined && o !== net) return 'insulated';
+  }
+  return span === 1 ? 'bridge' : 'bare';
+}
+
 // Draw a wire by hand: path = [end, ...bare holes, end], its two ends on pins of
 // the same net. Everything of the net becomes hand-drawn; the longest wire that
 // the new one makes useless goes. → the new runs of the layout

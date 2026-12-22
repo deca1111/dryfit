@@ -363,7 +363,7 @@ export function wiringSheet(ctx) {
     const k = e.key.toLowerCase();
     if (k === 'escape') { if (armed || picked) cancel(); else if (ctx.libraryOpen()) ctx.closeLibrary(); else setOpen(false); }
     else if (k === 'a') ctx.addPart();
-    else if (k === 'b' || k === 'k') return false; // the perfboard, the checks
+    else if (k === 'b' || k === 'k' || k === 'g') return false; // the perfboard, the checks, the build guide
     else if (k === 'w') setOpen(false);
     else if (k === 'delete' || k === 'backspace') {
       if (picked?.block) { removeBlock(); e.preventDefault(); return true; }

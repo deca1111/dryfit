@@ -104,7 +104,7 @@ toggle that is on stays down with its LED lit.
   a button uses it, the left panel shows the live readouts of the parts.
   Stop goes back to building.
 - **Inspector** (right, only as tall as its content): the selection, else an
-  overview of the build with its steps, from the parts to the first run. For a part: its options (how the real part is made
+  overview of the build with its steps, from the parts to the build guide (`G`). For a part: its options (how the real part is made
   or mounted, saved with the variant), its simulation (the behaviour's
   controls and readouts, usable in both modes: the mug's drink, the USB
   cable), Turn / Remove, and its details folded under *About this part*. The

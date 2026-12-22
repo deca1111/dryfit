@@ -60,17 +60,20 @@
             {
               "type": "resistor",
               "from": [0, 0],
-              "to": [4, 0]
+              "to": [4, 0],
+              "value": "1 MΩ"
             },
             {
               "type": "resistor",
               "from": [0, 2],
-              "to": [4, 2]
+              "to": [4, 2],
+              "value": "1 MΩ"
             },
             {
               "type": "ceramic-cap",
               "from": [6, 2],
-              "to": [7, 2]
+              "to": [7, 2],
+              "value": "100 nF"
             }
           ],
           "pins": {

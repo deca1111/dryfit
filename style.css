@@ -677,7 +677,7 @@ body.sheet-open #sheet-bar { visibility: visible; }
 #print-sheet { display: none; }
 @media print {
   html, body { overflow: visible; height: auto; background: #fff; }
-  body.workspace > *:not(#print-sheet) { display: none !important; }
+  body.workspace > *:not(#print-sheet):not(.print-only) { display: none !important; }
   #print-sheet { display: block; width: 297mm; height: 209.5mm; overflow: hidden; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   #print-sheet svg { display: block; width: 297mm; height: 210mm; }
 }

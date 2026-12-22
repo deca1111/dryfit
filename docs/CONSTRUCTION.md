@@ -38,6 +38,7 @@ click that goes there. None is compulsory, and they can be done in any order.
 4. **Draw the enclosure**: a box around everything, or a parametric script.
 5. **Check that it fits.**
 6. **Run it**, when the project has a simulation.
+7. **Build it for real**, with the build guide (`G`).
 
 Three tabs at the top say where one is and lead to the places where this
 happens: **Blueprint** (`W`), **Bench** and **Perfboard** (`B`). Parts are added
@@ -55,6 +56,7 @@ save them, load anyway, or stay.
 | `cables`, `cable`, `wire`, `unwire` | the Cables section; click a cable for its kind, its colour, or to remove it |
 | `move`, `turn`, `select`, `group`, `ungroup`, `open`, `duplicate` | handle, typed values, Shift+click, Ctrl+G, double-click, Ctrl+D |
 | `board`, `block`, `item`, `mount`, `unmount`, `net`, `runs` | the perfboard bench and its cards |
+| `guide` | the build guide (`G`), its boxes to tick |
 | `check`, `collisions`, `fits` | Check (`K`) |
 | `section`, `measure`, `view` | Section (`X`), Measure (`D`), the view menu |
 | `run` (enclosure scripts) | the scripts listed under the volumes of the library, their arguments as fields |
@@ -227,6 +229,31 @@ router leaves that cable alone.
 
 Several perfboards in one project: the code assumes one (`BOARD_ID`), and
 stages 1 to 3 do not need more.
+
+## The build guide (built)
+
+The document for the soldering iron, made from the project and the variant, so it
+always matches the design. `js/guide-plan.js` writes the tasks (pure logic, tested),
+`js/guide-draw.js` draws the two faces of the board, `js/guide.js` is the page and
+the paper.
+
+- **Six steps**: gather, place, wire underneath, cables, test, assemble. A step with
+  nothing in it is left out (no perfboard: four steps).
+- **One thing at a time**, large enough to read from the bench, with one main key
+  (Enter). The list on the side goes anywhere: no order is forced.
+- **Order of the soldering**: the flattest parts first; the bare wires before the insulated
+  ones. A wire between holes is bare only if it touches nothing of another net.
+- **Test before power**: shorts, neighbouring pins, then each net, then the charger with
+  the switch off, then the board.
+- **A tick belongs to the content** (its holes, its pins). If the design changes, what
+  changed is to do again, and what was soldered and no longer exists is listed as to
+  be taken off. The ticks are in the browser, by variant: they describe the real
+  object, not the design.
+- **Paper**: A4, the same content, the board at 1:1 with a 50 mm line to check the printer,
+  the blueprint as last page.
+
+Not done: the parts list as CSV, an assembly order worked out from the geometry, the
+screws and inserts.
 
 ## Approaches considered
 

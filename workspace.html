@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/rubik@5/index.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/architects-daughter@5/index.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="guide.css">
   <script type="importmap">
     {
       "imports": {
@@ -140,6 +141,7 @@
     <button role="menuitem" data-prj="new">New project…</button>
     <button role="menuitem" data-prj="open">Open a project…</button>
     <button role="menuitem" data-prj="copy">Save a copy as…</button>
+    <button role="menuitem" data-prj="guide">Build guide <kbd>G</kbd></button>
     <div id="prj-recent-group"><p class="menu-title">Recent</p><div id="prj-recent"></div></div>
   </div>
 
@@ -257,6 +259,24 @@
       </div>
     </div>
   </aside>
+  <!-- the build guide (js/guide.js): over everything; its last step shows the scene -->
+  <section id="guide" aria-label="Build guide" hidden>
+    <header id="guide-top">
+      <button data-g="exit" title="Back to the desk (Esc)"><svg class="ico"><use href="#i-back"/></svg><span>Desk</span></button>
+      <div class="g-what"><b id="guide-title"></b><span id="guide-variant"></span></div>
+      <nav id="guide-steps" aria-label="Steps of the build"></nav>
+      <button id="guide-warn" title="Close the guide and show them" hidden><i class="led-dot warn" aria-hidden="true"></i><span></span></button>
+      <button id="guide-print" title="The whole guide on paper, or as a PDF (Ctrl+P)"><svg class="ico"><use href="#i-print"/></svg><span>Print</span></button>
+    </header>
+    <main id="guide-stage" tabindex="-1"></main>
+    <aside id="guide-list" aria-label="What to do in this step"></aside>
+    <footer id="guide-bar">
+      <button id="guide-prev" class="cap-icon" title="The one before (up arrow)" aria-label="The one before"><svg class="ico"><use href="#i-back"/></svg></button>
+      <button id="guide-main" class="primary"></button>
+      <button id="guide-next" class="cap-icon" title="The one after (down arrow)" aria-label="The one after"><svg class="ico turned"><use href="#i-back"/></svg></button>
+      <span id="guide-left" class="muted"></span>
+    </footer>
+  </section>
   <!-- the log, folded at the bottom right -->
   <section id="log" class="collapsed">
     <button id="log-head" aria-expanded="false"><svg class="ico"><use href="#i-list"/></svg><span>Log</span><span id="log-last" class="muted"></span><svg class="ico chev"><use href="#i-chev-down"/></svg></button>
@@ -369,6 +389,7 @@
           <li><b>Blueprint</b> (<b>W</b>): click a pin, then the pin it goes to; click a line to remove it</li>
           <li><b>Perfboard</b> (<b>B</b>): <b>M</b> moves the blocks, <b>C</b> draws wires from pin to pin, <b>F</b> turns the board over, <b>R</b> turns a block, the arrows move it one hole</li>
           <li><b>Check</b> (<b>K</b>): what goes wrong. <b>X</b>: section, <b>D</b>: measure, <b>V</b>: back to the 3D view</li>
+          <li><b>G</b>: the build guide, to solder, test and assemble the real one</li>
           <li><b>Delete</b>: remove what is selected, <b>Ctrl+D</b>: duplicate it</li>
         </ul>
       </section>
