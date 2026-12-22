@@ -224,7 +224,8 @@ export function route(nl, plan) {
     let start = [[first.out, first.d]];
     while (exits.length) {
       const goals = new Map(exits.filter((e) => !blocked[e.out] || e.out === first.out).map((e) => [e.out, e]));
-      const found = search(start, goals, id, away, joined ? tree : null);
+      // no goal left when another block covers the way out of every pin still to reach
+      const found = goals.size ? search(start, goals, id, away, joined ? tree : null) : null;
       if (!found) { for (const e of exits.splice(0)) straight.push([first.s, e.s]); break; }
       const { path } = found, e = goals.get(path.at(-1));
       for (let i = 1; i < path.length; i++) {

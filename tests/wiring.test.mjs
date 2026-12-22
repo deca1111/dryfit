@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { netlist, connect, disconnect, disconnectPart, resolvePin, placeMissing, checks, removeItem, setPins, mountPart, unmountPart } from '../js/wiring.js';
+import { arrange, route } from '../js/sheet-draw.js';
 import { describeItems } from '../parts/prototyping/perfboard/layout.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
@@ -168,4 +169,15 @@ test('a variant saved before a block existed gives it holes, and forgets the one
   for (const id of ['r1', 'sensor']) assert.ok(layout.items[id].at[0] + 3 <= 20 && layout.items[id].at[1] + 2 <= 12, id);
   assert.equal(layout.items.sensor.conn, undefined);
   assert.notDeepEqual(layout.items.r1.at, layout.items.sensor.at);
+});
+
+test('a pin whose way out is covered by another block gets a dashed line, at once', () => {
+  const pr = noBoard(), e = { boardId: null, meta, describe, layout: null };
+  connect(pr, e, 'sensor.SCL', 'esp.GPIO9');
+  const nl = netlist(pr, e);
+  const blocks = { sensor: { at: [40, 40], pins: [[], ['sensor.SCL', 'sensor.GND', 'sensor.SDA', 'sensor.VDD']] }, tp: { at: [62, 36] }, esp: { at: [200, 40] }, a: { at: [40, 110] } };
+  const t = performance.now(), art = route(nl, arrange(nl, blocks));
+  assert.equal(art.wires.length, 1);
+  assert.equal(art.wires[0].straight.length, 1);
+  assert.ok(performance.now() - t < 1000, `drawn in ${Math.round(performance.now() - t)} ms`);
 });
