@@ -86,4 +86,5 @@ A part is a folder `parts/<category>/<part-name>/`:
   `http://localhost:8123/workspace.html?project=tests/projects/inkstation`,
   then in the console `await ink.run('tests/baseline/check.js')` must report
   no difference. Also open `tests/projects/no-board` (a project without a
-  perfboard or a simulation) and check that the console stays clean.
+  perfboard or a simulation), check that the console stays clean, and that a
+  part can still be clicked, dragged and turned in the scene.
