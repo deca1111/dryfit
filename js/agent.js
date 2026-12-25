@@ -767,7 +767,7 @@ export function installAgent(ctx) {
     // copies beside the originals, without their connections; returns the new ids
     duplicate: (ids) => ctx.duplicateThings(units(ids)).then((l) => [...l]),
     mode: (m) => ctx.setMode({ build: 'design', simulate: 'proto', run: 'proto', stop: 'design' }[m] || m), wires: (on) => ctx.setShowWires(on),
-    config: (name) => ctx.getConfig(name),
+    config: (name) => ctx.variantConfig(name),
     // run a script with `ink` and `args` in scope: a path of the project first
     // (ink.run('enclosures/compact-cube.js')), else of the app (tests/baseline/check.js)
     async run(path, args = {}) {
@@ -780,7 +780,7 @@ export function installAgent(ctx) {
       return new Function('ink', 'args', `return (async () => {\n${code}\n})()`)(ink, args);
     },
     // save the current scene as a variant of the project (needs dryfit.py)
-    async save(name) { return ctx.store.writeVariant(ctx.getConfig(name)); }, load: (cfg) => ctx.applyConfig(cfg), undo: ctx.undo, redo: ctx.redo,
+    async save(name) { return ctx.store.writeVariant(ctx.variantConfig(name)); }, load: (cfg) => ctx.applyVariant(cfg), undo: ctx.undo, redo: ctx.redo,
     project: () => ctx.getProject(),
     // the simulation: ink.sim() reads it (time, supply, what each part shows);
     // ink.sim('tp', { usb: true }) acts on a part (its controls, by key; 'firmware'
@@ -1016,7 +1016,7 @@ export function installAgent(ctx) {
        the cable, the board's connector and the wire under it follow · sheet(true|false|'svg')  the blueprint
   wire(from, to, {kind, color, label}) · unwire(index|id) · unwire(partA, partB)   cables, ends as [part, anchor]
   run('enclosures/desk.js', {D: 42})   run a script of the project (or of the app)
-  save('Name')                    save the scene as a variant of the project`;
+  save('Name')                    save the scene, its parts and its connections as a variant of the project`;
     },
   };
   return ink;

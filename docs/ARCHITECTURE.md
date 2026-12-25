@@ -129,16 +129,19 @@ toggle that is on stays down with its LED lit.
 | Concept | What it is | Where it lives |
 |---|---|---|
 | **Part** | a real module at real size: model, pins, anchors, optional behaviour | `dryfit/parts/` |
-| **Project** | *what* is built: the parts used (bill of materials) and their logical connections (netlist) | `<project>/dryfit.json` |
-| **Variant** | *how* it is arranged: part positions, perfboard layout, physical realisation of each connection (Dupont, soldered wire, ribbon), enclosure, saved views | `<project>/variants/*.json` |
+| **Project** | *what* is on the bench: the parts used (bill of materials) and their logical connections (netlist) | `<project>/dryfit.json` |
+| **Variant** | a whole save: its own parts and connections, and *how* they are arranged: part positions, perfboard layout, physical realisation of each connection (Dupont, soldered wire, ribbon), enclosure, saved views | `<project>/variants/*.json` |
 | **Enclosure script** | a parametric script that builds design volumes with `ink.shape()` | `<project>/enclosures/*.js` |
 | **Part behaviour** | the physics of a module, true in every project (a cell discharges, a charger charges, an e-paper shows what it is sent, a sensor reads its surroundings) | `dryfit/parts/<part>/behavior.js` |
 | **Firmware stub** | what *this* build does (wake every 10 min, measure, refresh the screen), until real firmware emulation replaces it | `<project>/firmware/` |
 
-The project / variant split is the schematic / PCB split of an electronics
-CAD tool. All inkstation layouts (v1, desk, bevelled cube, compact cube) share
-the same parts and the same logical wiring; only the arrangement differs, so a
-new variant never restates the wiring.
+A variant carries its circuit (the parts, what is on the perfboard, the
+connections), so that trying another board or adding a sensor in one leaves the
+others as they were. Loading it puts its circuit in `dryfit.json`, which is the
+circuit on the bench. The price: a connection corrected in one variant is not
+corrected in the others. Variants saved before this have no circuit (all the
+inkstation layouts: v1, desk, bevelled cube, compact cube); they are arranged with
+the parts of the project, and get theirs the next time they are saved.
 
 ## Repository layout
 
@@ -240,7 +243,7 @@ my-project/                anywhere on disk
   removed with `ink.removePart()`, `ink.disconnect()` / `ink.unwire()`), or in
   the interface; dryfit.py writes the file.
 
-A variant (`variants/<name>.json`) is one arrangement of those parts:
+A variant (`variants/<name>.json`) is one version of the build:
 
 ```json
 {
@@ -249,9 +252,16 @@ A variant (`variants/<name>.json`) is one arrangement of those parts:
               "items": { "esp": { "at": [0, 2], "mount": "solder" }, "sensor": { "at": [23, 3], "conn": "solder" } } },
   "parts":  { "screen": { "p": [0, 26.6, 5.5], "r": [60, 0, 0], "mount": "screws" } },
   "shapes": [ { "type": "extrude", "name": "Shell", "wall": 2.5, "profile": [[26.5, 0], "…"], "p": [0, 0, 0], "r": [0, -90, 0] } ],
-  "groups": [ { "id": "lid", "name": "Lid", "members": ["screen", "button", "shape4"] } ]
+  "groups": [ { "id": "lid", "name": "Lid", "members": ["screen", "button", "shape4"] } ],
+  "circuit": { "parts": { "…": {} }, "wires": [ "…" ] }
 }
 ```
+
+`circuit` holds `parts`, `wires`, `sheet` and the stand-ins they use (`library`), as
+in `dryfit.json`. Loading the variant replaces those of the project, in one step of
+undo; the name, the description and the other stand-ins of the project stay.
+Opening a project never does: it takes a variant whose circuit is the one of
+`dryfit.json`, or none.
 
 `groups` (only when there are some) names sets of parts, volumes and other
 groups, picked, moved and opened together; each member keeps its own pose.

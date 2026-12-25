@@ -6,7 +6,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadLibrary } from '../parts/library.js';
 import { MAT } from '../parts/common.js';
-import { migrateConfig, migrateBoard, patchBoard, toDeg, toRad, VARIANT_FORMAT } from './project.js';
+import { migrateConfig, migrateBoard, patchBoard, toDeg, toRad, VARIANT_FORMAT, circuitOf, withCircuit, sameCircuit } from './project.js';
 import { Simulation, loadFirmware } from './sim.js';
 import { simPanel, readoutText, mountPart } from './sim-panel.js';
 import { buildShape, dimsText, SHAPE_COLORS, SHAPE_TYPES, DESK_PROFILE } from './shapes.js';
@@ -2440,6 +2440,7 @@ function within(a, b) {
 }
 // is the scene what this saved variant holds?
 function isScene(saved) {
+  if (saved.circuit && !sameCircuit(saved.circuit, project)) return false;
   const now = getConfig('');
   const same = (a, b) => within(a, b) && within(b, a);
   if (layout && saved.board && !same(saved.board, now.board)) return false;
@@ -2460,10 +2461,11 @@ function updateVariantUi() {
   $('cfg-revert').title = `Go back to “${currentVariant}” as it was saved`;
   $('var-btn').title = !currentVariant ? 'This layout has no name yet: Save keeps it as a variant of the project'
     : edited ? `“${currentVariant}”, with changes that are not saved`
-      : 'Variants: the saved layouts of this project';
+      : 'Variants: the saved versions of this project, each with its parts, its connections and its layout';
 }
 // A project opens on a real layout: the scene of the last visit under its own
-// name, else the project's default variant (dryfit.json), else its first one.
+// name, else the project's default variant (dryfit.json), else another one. Never
+// one with other parts than dryfit.json: opening a project does not change it.
 async function settleVariant() {
   if (currentVariant && (variantEntry(currentVariant) || localConfigs().some((c) => c.name === currentVariant))) { setVariant(currentVariant); return; }
   const before = snapshot();
@@ -2472,19 +2474,20 @@ async function settleVariant() {
   if (snapshot() !== before) return; // the scene changed meanwhile: leave it
   const same = all.find(([, cfg]) => isScene(cfg));
   if (same) { setVariant(same[0].name, same[1]); renderConfigLists(); return; }
-  const def = all.find(([e]) => e.file === `${project.defaultVariant}.json`) || all[0];
+  const fits = all.filter(([, cfg]) => !cfg.circuit || sameCircuit(cfg.circuit, project));
+  const def = fits.find(([e]) => e.file === `${project.defaultVariant}.json`) || fits.find(([, cfg]) => cfg.circuit) || fits[0];
   if (!def) { setVariant(null); return; }
   if (hadScene) backupScene(`Unnamed layout (${new Date().toLocaleString('sv-SE').slice(0, 16)})`);
   loadConfig(def[1], def[0].file, def[0].name);
 }
 function backupScene(name) {
   const list = localConfigs();
-  list.unshift(getConfig(name));
+  list.unshift(variantConfig(name));
   localStorage.setItem(CONFIGS_KEY, JSON.stringify(list.slice(0, 30)));
   renderConfigLists();
   log(`The scene that was open is kept in this browser (variants menu): ${esc(name)}.`, '');
 }
-// the scene as a variant (see js/project.js); angles in degrees
+// the scene, as in a variant (see js/project.js); angles in degrees
 function getConfig(name = $('cfg-name').value.trim() || currentVariant || 'Unnamed') {
   const parts = {};
   for (const [id, v] of Object.entries(layoutData())) parts[id] = { p: v.p, r: toDeg(v.r), ...(partOptions[id] || {}) };
@@ -2494,7 +2497,34 @@ function getConfig(name = $('cfg-name').value.trim() || currentVariant || 'Unnam
     ...(groups.length ? { groups: structuredClone(groups) } : {}),
   };
 }
-// load a variant, or an old inkstation config (migrated on the fly)
+// what a variant saves: the scene, and the parts and connections it is made of
+const variantConfig = (name) => ({ ...getConfig(name), circuit: circuitOf(project) });
+// Load a variant with its own parts and connections, in one step of undo;
+// dryfit.json follows. Without any (saved before they were), it takes the project's.
+function applyVariant(input) {
+  const cfg = migrateConfig(input);
+  if (!cfg.circuit || sameCircuit(cfg.circuit, project)) { applyConfig(cfg); return; }
+  const next = withCircuit(project, cfg.circuit);
+  for (const p of Object.values(next.parts).flatMap((d) => [d, ...Object.values(d.items || {})])) {
+    if (p.part && !lib.parts[p.part] && !next.library?.[p.part]) throw new Error(`the library has no part ${p.part}`);
+  }
+  flushHistory();
+  const before = project, scene = getConfig('');
+  hist.restoring = true;
+  try {
+    select(null);
+    syncProject(next, cfg.board);
+    const lost = next.wires.length - wires.length;
+    if (lost > 0) throw new Error(`${lost} wire(s) point to anchors that do not exist (see the console)`);
+  } catch (err) {
+    syncProject(before, scene.board);
+    applyConfig(scene, { fromHistory: true });
+    throw err;
+  } finally { hist.restoring = false; }
+  applyConfig(cfg);
+  if (store.server) writeProject();
+}
+// load a scene, or an old inkstation config (migrated on the fly): the parts stay the project's
 function applyConfig(input, { fromHistory = false, keepSelection = false } = {}) {
   const cfg = migrateConfig(input);
   const keep = keepSelection ? picked : [];
@@ -2536,8 +2566,9 @@ function applyConfig(input, { fromHistory = false, keepSelection = false } = {})
 // ---- the project itself (parts and wires): edited through window.ink ----
 // The scene follows the new project: parts gone are removed, new ones are
 // added at their home position, every wire is rebuilt, and so is the perfboard
-// when its items or its nets changed.
-function syncProject(next) {
+// when its items or its nets changed. board: its layout in the scene that comes
+// next, if one does, so that nothing looks for a place on the old one.
+function syncProject(next, board = null) {
   const prev = project;
   // stand-ins that were made, changed or removed
   const own = JSON.stringify(next.library || {}) !== JSON.stringify(prev.library || {});
@@ -2555,7 +2586,7 @@ function syncProject(next) {
     BOARD_ID = boardIn(next);
     BOARD_DEF = next.parts[BOARD_ID];
     BOARD_HOME = homeOf(BOARD_DEF.home);
-    layout = defaultLayout();
+    layout = board?.items ? PB.cloneLayout(board) : defaultLayout();
     document.body.classList.remove('noboard');
     renderBoardPanel();
     mountBoard();
@@ -2564,6 +2595,7 @@ function syncProject(next) {
     BOARD_DEF = next.parts[BOARD_ID];
     const what = ({ items, nets, netColors }) => JSON.stringify([items, nets, netColors]);
     if (what(BOARD_DEF) !== what(prev.parts[BOARD_ID]) || Object.values(BOARD_DEF.items).some((it) => remade(it.part))) {
+      if (board?.items) layout = PB.cloneLayout(board);
       for (const id of Object.keys(prev.parts[BOARD_ID].items)) if (!BOARD_DEF.items[id]) delete layout.items[id];
       if (layout.runs) { // wires drawn by hand between pins that are no longer connected
         const runs = PB.cleanRuns(layout, PB.pinHoles(layout, describeItems(BOARD_DEF.items)), BOARD_DEF.nets || []);
@@ -2699,12 +2731,12 @@ function undo() {
 function goToStep(idx) {
   hist.idx = idx;
   const step = hist.list[idx];
-  const edited = step.project !== JSON.stringify(project);
+  const scene = JSON.parse(step.scene), edited = step.project !== JSON.stringify(project);
   if (edited) {
     hist.restoring = true;
-    try { select(null); syncProject(JSON.parse(step.project)); } finally { hist.restoring = false; }
+    try { select(null); syncProject(JSON.parse(step.project), scene.board); } finally { hist.restoring = false; }
   }
-  applyConfig(JSON.parse(step.scene), { fromHistory: true });
+  applyConfig(scene, { fromHistory: true });
   updateHistoryUi();
   if (edited) writeProject(); else liveBus.publishConfig();
 }
@@ -2732,9 +2764,9 @@ async function saveNamedConfig() {
   $('cfg-name').value = name;
   if (store.server) {
     try {
-      const file = await store.writeVariant(getConfig(name));
+      const file = await store.writeVariant(variantConfig(name));
       await loadVariantList();
-      setVariant(name, getConfig(name));
+      setVariant(name, variantConfig(name));
       renderConfigLists();
       liveBus.publishConfig();
       log(`Variant “${name}” saved: ${inProject(`variants/${file}`)}.`, 'ok');
@@ -2744,9 +2776,9 @@ async function saveNamedConfig() {
     }
   }
   const list = localConfigs().filter((c) => c.name !== name);
-  list.unshift(getConfig(name));
+  list.unshift(variantConfig(name));
   localStorage.setItem(CONFIGS_KEY, JSON.stringify(list));
-  setVariant(name, getConfig(name));
+  setVariant(name, variantConfig(name));
   renderConfigLists();
   log(`Variant “${name}” kept in this browser. “Download .json” keeps a file of it.`, 'ok');
 }
@@ -2757,7 +2789,7 @@ $('cfg-save').addEventListener('click', () => {
 });
 $('cfg-revert').addEventListener('click', async () => {
   const saved = savedVariant, name = currentVariant;
-  if (saved && await mayReplace(name)) loadConfig(structuredClone(saved), 'as it was saved', name);
+  if (saved && await mayReplace(name, saved)) loadConfig(structuredClone(saved), 'as it was saved', name);
 });
 $('cfg-save2').addEventListener('click', () => { saveNamedConfig(); toggleVariantMenu(false); });
 $('cfg-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { saveNamedConfig(); toggleVariantMenu(false); } });
@@ -2777,16 +2809,19 @@ addEventListener('click', (e) => { if (!e.target.closest('#var-menu, #var-btn, #
 // that are not saved. → false to stay
 const unsaved = () => (currentVariant ? !!savedVariant && !isScene(savedVariant)
   : hist.idx > 0 || Object.values(comps).some((c) => c.shape)); // a layout with no name yet
-async function mayReplace(name, again = name === currentVariant) {
+async function mayReplace(name, cfg, again = name === currentVariant) {
   flushHistory();
-  if (!unsaved()) return true;
+  // the variant on screen was saved without its parts, and the other brings its own
+  const parts = !savedVariant?.circuit && !!cfg?.circuit && Object.keys(project.parts).length > 0 && !sameCircuit(cfg.circuit, project);
+  if (!unsaved() && !parts) return true;
   toggleVariantMenu(false);
   const actions = again ? [{ id: 'drop', label: 'Drop my changes', primary: true }]
     : currentVariant ? [{ id: 'drop', label: 'Load without saving' }, { id: 'save', label: 'Save, then load', primary: true }]
       : [{ id: 'drop', label: 'Load without saving' }, { id: 'keep', label: 'Keep a backup, then load', primary: true }];
   const now = await confirmDialog({
     title: again ? `Go back to the saved “${name}”?` : 'Your changes are not saved',
-    text: again ? 'The positions, the volumes and the layout of the perfboard go back to what was saved. The parts and the connections are the project’s: they stay.'
+    text: again ? `The positions, the volumes and the layout of the perfboard go back to what was saved. ${cfg?.circuit ? 'So do the parts and the connections.' : 'It was saved without its parts and connections: those on the bench stay.'}`
+      : currentVariant && parts ? `“${currentVariant}” was saved without its parts and connections, and “${name}” brings its own. Save first to keep those on the bench.`
       : currentVariant ? `You changed “${currentVariant}” since it was saved. Loading “${name}” replaces what is on screen.`
         : `This layout has no name yet. Loading “${name}” replaces it; a backup stays in this browser, in the variants menu.`,
     actions,
@@ -2797,12 +2832,12 @@ async function mayReplace(name, again = name === currentVariant) {
 }
 function loadConfig(cfg, from, name = cfg.name) {
   try {
-    applyConfig(cfg);
+    applyVariant(cfg);
     setVariant(name, cfg);
     liveBus.publishConfig();
     toggleVariantMenu(false);
     renderConfigLists();
-    log(`Variant “${cfg.name || 'unnamed'}” loaded (${from}). Ctrl+Z goes back.`, 'ok');
+    log(`Variant “${cfg.name || 'unnamed'}” loaded (${from}). Ctrl+Z goes back.${cfg.circuit ? '' : ' It was saved without its parts and connections: it takes those of the project. Save it to keep them with it.'}`, 'ok');
   } catch (err) {
     log(`Cannot load this variant: ${err.message}.`, 'warn');
   }
@@ -2810,7 +2845,7 @@ function loadConfig(cfg, from, name = cfg.name) {
 
 // ---- files ----
 $('cfg-export').addEventListener('click', () => {
-  const cfg = getConfig();
+  const cfg = variantConfig();
   const slug = slugify(cfg.name);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' }));
@@ -2826,7 +2861,7 @@ $('cfg-file').addEventListener('change', async (e) => {
   if (!f) return;
   let cfg;
   try { cfg = JSON.parse(await f.text()); } catch { log(`${f.name} is not a valid JSON file.`, 'warn'); return; }
-  if (await mayReplace(cfg.name || f.name, false)) loadConfig(cfg, f.name);
+  if (await mayReplace(cfg.name || f.name, cfg, false)) loadConfig(cfg, f.name);
 });
 
 function slugify(t) {
@@ -2862,16 +2897,15 @@ $('cfg-local').addEventListener('click', async (e) => {
     return;
   }
   const i = e.target.closest('[data-local]')?.dataset.local;
-  if (i !== undefined && await mayReplace(list[Number(i)].name)) loadConfig(list[Number(i)], 'this browser');
+  if (i !== undefined && await mayReplace(list[Number(i)].name, list[Number(i)])) loadConfig(list[Number(i)], 'this browser');
 });
 $('cfg-project').addEventListener('click', async (e) => {
   const i = e.target.closest('[data-project]')?.dataset.project;
   if (i === undefined) return;
   const entry = projectConfigs[Number(i)];
-  if (!await mayReplace(entry.name)) return;
-  try {
-    loadConfig(await store.readVariant(entry.file), entry.file, entry.name);
-  } catch { log(`Cannot read ${inProject(`variants/${entry.file}`)}.`, 'warn'); }
+  let cfg;
+  try { cfg = await store.readVariant(entry.file); } catch { log(`Cannot read ${inProject(`variants/${entry.file}`)}.`, 'warn'); return; }
+  if (await mayReplace(entry.name, cfg)) loadConfig(cfg, entry.file, entry.name);
 });
 async function loadVariantList() { try { projectConfigs = await store.listVariants(); } catch { /* none */ } }
 await loadVariantList();
@@ -2915,7 +2949,7 @@ $('prj-menu').addEventListener('click', async (e) => {
       submit: async (folder, name) => {
         const c = await saveProjectAs(PROJECT_DIR, folder, name);
         // the scene on screen goes along, as a variant of the copy
-        await writeVariantIn(c.path, getConfig($('cfg-name').value.trim() || 'Scene on screen')).catch(() => {});
+        await writeVariantIn(c.path, variantConfig($('cfg-name').value.trim() || 'Scene on screen')).catch(() => {});
         return c;
       },
     });
@@ -3587,7 +3621,7 @@ window.ink = installAgent({
   sheet: (what, theme) => (what === 'svg' ? sheet.svg(theme ? { theme } : {}) : sheet.setOpen(!!what)), getNetlist: () => netlist(project, wiringEnv()), get boardId() { return BOARD_ID; },
   addItem, addBoard, putOnBoard, takeOffBoard, removeFrom, removeItem: (pr, id) => removeItem(pr, wiringEnv(), id), pagePlace, editItem, wireKind: setWireKind, problems: (o) => tools.problems(o), board: () => board, getBoardDef: () => BOARD_DEF, PB,
   projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
-  getConfig, applyConfig, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
+  getConfig, variantConfig, applyVariant, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   realPose, select, isGroup, leavesOf, makeGroup, ungroup, openThing, joinOpen, turnAround, settle, removeThings, duplicateThings, getGroups: () => groups, getPicked: () => picked, taken,
   setMode, setShowWires, log, undo, redo, setLabels, frameView, refsShown: () => showRefs,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },

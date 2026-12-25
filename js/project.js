@@ -1,8 +1,10 @@
 // Project and variant formats, and the migration of the old inkstation configs.
 // See docs/ARCHITECTURE.md ("A project on disk").
 //
-// A variant (variants/<name>.json) is one arrangement of the project's parts:
+// A variant (variants/<name>.json) is a whole save: the circuit, and how it is arranged:
 //   { format: 'dryfit-variant', version: 1, name, savedAt,
+//     circuit?: { parts, wires, sheet?, library? },   (as in dryfit.json; missing in the variants
+//               saved before: they are arranged with the parts the project has)
 //     board?: { cols, rows, mm?, standoff?: {len, side},   (the project's perfboard, if any)
 //               items: { <item>: { at: [col, row], rot?, mount?|conn? } },
 //               runs?: [[end, end], …] },   (wires under the board drawn by hand)
@@ -15,6 +17,30 @@ export const VARIANT_FORMAT = 'dryfit-variant';
 const LEGACY_FORMAT = 'inkstation-sim';
 
 const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
+
+// ---- the circuit: what dryfit.json says of the parts, the board, the connections
+// and the blueprint. dryfit.json holds the one on the bench, a variant its own.
+// Of the stand-ins (library), only those it uses.
+export function circuitOf(project) {
+  const parts = clone(project.parts || {});
+  const used = new Set(Object.values(parts).flatMap((p) => [p.part, ...Object.values(p.items || {}).map((it) => it.part)]));
+  const library = Object.entries(project.library || {}).filter(([id]) => used.has(id));
+  return {
+    parts, wires: clone(project.wires || []),
+    ...(project.sheet ? { sheet: clone(project.sheet) } : {}),
+    ...(library.length ? { library: clone(Object.fromEntries(library)) } : {}),
+  };
+}
+// the project with that circuit; its name, its other stand-ins… stay
+export function withCircuit(project, circuit) {
+  const next = { ...clone(project), parts: clone(circuit.parts || {}), wires: clone(circuit.wires || []) };
+  if (circuit.sheet) next.sheet = clone(circuit.sheet); else delete next.sheet;
+  if (circuit.library) next.library = { ...next.library, ...clone(circuit.library) };
+  return next;
+}
+const sorted = (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
+export const sameCircuit = (a, b) => JSON.stringify(circuitOf(a), sorted) === JSON.stringify(circuitOf(b), sorted);
+
 const DEG = 180 / Math.PI;
 export const toDeg = (r = [0, 0, 0]) => r.map((a) => Math.round(a * DEG * 1e6) / 1e6 + 0); // + 0: no -0
 export const toRad = (r = [0, 0, 0]) => r.map((a) => a / DEG);
@@ -60,6 +86,7 @@ export function migrateConfig(cfg) {
   if (!cfg || typeof cfg !== 'object') throw new Error('not a dryfit file');
   if (cfg.format === VARIANT_FORMAT) {
     if (cfg.board && !cfg.board.items) throw new Error('variant board without items');
+    if (cfg.circuit && (typeof cfg.circuit.parts !== 'object' || !cfg.circuit.parts)) throw new Error('variant circuit without parts');
     return cfg;
   }
   if (cfg.format !== LEGACY_FORMAT || !cfg.board?.blocks) throw new Error('not a dryfit file');
