@@ -2513,11 +2513,11 @@ function applyVariant(input) {
   hist.restoring = true;
   try {
     select(null);
-    syncProject(next);
+    syncProject(next, cfg.board);
     const lost = next.wires.length - wires.length;
     if (lost > 0) throw new Error(`${lost} wire(s) point to anchors that do not exist (see the console)`);
   } catch (err) {
-    syncProject(before);
+    syncProject(before, scene.board);
     applyConfig(scene, { fromHistory: true });
     throw err;
   } finally { hist.restoring = false; }
@@ -2566,8 +2566,9 @@ function applyConfig(input, { fromHistory = false, keepSelection = false } = {})
 // ---- the project itself (parts and wires): edited through window.ink ----
 // The scene follows the new project: parts gone are removed, new ones are
 // added at their home position, every wire is rebuilt, and so is the perfboard
-// when its items or its nets changed.
-function syncProject(next) {
+// when its items or its nets changed. board: its layout in the scene that comes
+// next, if one does, so that nothing looks for a place on the old one.
+function syncProject(next, board = null) {
   const prev = project;
   // stand-ins that were made, changed or removed
   const own = JSON.stringify(next.library || {}) !== JSON.stringify(prev.library || {});
@@ -2585,7 +2586,7 @@ function syncProject(next) {
     BOARD_ID = boardIn(next);
     BOARD_DEF = next.parts[BOARD_ID];
     BOARD_HOME = homeOf(BOARD_DEF.home);
-    layout = defaultLayout();
+    layout = board?.items ? PB.cloneLayout(board) : defaultLayout();
     document.body.classList.remove('noboard');
     renderBoardPanel();
     mountBoard();
@@ -2594,6 +2595,7 @@ function syncProject(next) {
     BOARD_DEF = next.parts[BOARD_ID];
     const what = ({ items, nets, netColors }) => JSON.stringify([items, nets, netColors]);
     if (what(BOARD_DEF) !== what(prev.parts[BOARD_ID]) || Object.values(BOARD_DEF.items).some((it) => remade(it.part))) {
+      if (board?.items) layout = PB.cloneLayout(board);
       for (const id of Object.keys(prev.parts[BOARD_ID].items)) if (!BOARD_DEF.items[id]) delete layout.items[id];
       if (layout.runs) { // wires drawn by hand between pins that are no longer connected
         const runs = PB.cleanRuns(layout, PB.pinHoles(layout, describeItems(BOARD_DEF.items)), BOARD_DEF.nets || []);
@@ -2729,12 +2731,12 @@ function undo() {
 function goToStep(idx) {
   hist.idx = idx;
   const step = hist.list[idx];
-  const edited = step.project !== JSON.stringify(project);
+  const scene = JSON.parse(step.scene), edited = step.project !== JSON.stringify(project);
   if (edited) {
     hist.restoring = true;
-    try { select(null); syncProject(JSON.parse(step.project)); } finally { hist.restoring = false; }
+    try { select(null); syncProject(JSON.parse(step.project), scene.board); } finally { hist.restoring = false; }
   }
-  applyConfig(JSON.parse(step.scene), { fromHistory: true });
+  applyConfig(scene, { fromHistory: true });
   updateHistoryUi();
   if (edited) writeProject(); else liveBus.publishConfig();
 }
