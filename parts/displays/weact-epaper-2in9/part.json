@@ -3,7 +3,7 @@
   "name": "WeAct 2.9\" e-paper module",
   "category": "displays",
   "tags": ["e-paper", "e-ink", "epd", "spi", "296x128", "weact"],
-  "description": "92 × 40 mm module, 296 × 128 px panel (66.9 × 29.1 mm active area), 8-wire side-entry connector on the back.",
+  "description": "91.8 × 37.5 mm module, 296 × 128 px panel (66.9 × 29.1 mm active area), 8-wire side-entry connector on the back.",
   "params": {
     "texture": "optional canvas texture shown on the active area"
   },
@@ -22,5 +22,5 @@
     "VCC": { "role": "power" }
   },
   "license": "MIT",
-  "references": []
+  "references": ["https://github.com/WeActStudio/WeActStudio.EpaperModule/tree/master/Hardware"]
 }
