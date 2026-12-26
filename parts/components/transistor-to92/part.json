@@ -1,0 +1,62 @@
+{
+  "id": "components/transistor-to92",
+  "name": "Transistor, NPN, TO-92",
+  "category": "components",
+  "tags": [
+    "transistor",
+    "npn",
+    "to-92",
+    "bjt",
+    "switch"
+  ],
+  "description": "Generic small NPN transistor in a TO-92 case. The order of the legs changes from one reference to another: check the datasheet of yours.",
+  "pins": {
+    "B": {
+      "role": "gpio"
+    },
+    "C": {
+      "role": "gpio"
+    },
+    "E": {
+      "role": "ground"
+    }
+  },
+  "footprint": {
+    "comment": "Its three legs spread to 2.54 mm; mount it \"flush\": the case stays 3 mm above the board.",
+    "size": [
+      3,
+      1
+    ],
+    "rows": [
+      {
+        "at": [
+          0,
+          0
+        ],
+        "dir": "x",
+        "pins": [
+          "C",
+          "B",
+          "E"
+        ]
+      }
+    ],
+    "body": {
+      "at": [
+        1,
+        0
+      ],
+      "offsetMm": [
+        0,
+        0
+      ],
+      "seatMm": [
+        0,
+        0
+      ],
+      "flushMm": 3
+    }
+  },
+  "license": "MIT",
+  "references": []
+}

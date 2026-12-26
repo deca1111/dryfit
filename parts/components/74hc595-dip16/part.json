@@ -1,0 +1,67 @@
+{
+  "id": "components/74hc595-dip16",
+  "name": "74HC595 shift register, DIP-16",
+  "category": "components",
+  "tags": [
+    "74hc595",
+    "shift-register",
+    "dip-16",
+    "ic",
+    "logic"
+  ],
+  "description": "8-bit shift register with an output latch, DIP-16. The notch and pin 1 are on the left.",
+  "pins": {
+    "1 QB": {
+      "role": "gpio"
+    },
+    "2 QC": {
+      "role": "gpio"
+    },
+    "3 QD": {
+      "role": "gpio"
+    },
+    "4 QE": {
+      "role": "gpio"
+    },
+    "5 QF": {
+      "role": "gpio"
+    },
+    "6 QG": {
+      "role": "gpio"
+    },
+    "7 QH": {
+      "role": "gpio"
+    },
+    "8 GND": {
+      "role": "ground"
+    },
+    "16 VCC": {
+      "role": "power"
+    },
+    "15 QA": {
+      "role": "gpio"
+    },
+    "14 DS": {
+      "role": "gpio"
+    },
+    "13 OE": {
+      "role": "gpio"
+    },
+    "12 STCP": {
+      "role": "gpio"
+    },
+    "11 SHCP": {
+      "role": "gpio"
+    },
+    "10 MR": {
+      "role": "gpio"
+    },
+    "9 QH2": {
+      "role": "gpio"
+    }
+  },
+  "license": "MIT",
+  "references": [
+    "https://www.ti.com/lit/gpn/sn74hc595"
+  ]
+}

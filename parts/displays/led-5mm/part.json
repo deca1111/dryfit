@@ -1,0 +1,23 @@
+{
+  "id": "displays/led-5mm",
+  "name": "LED, 5 mm, clear",
+  "category": "displays",
+  "tags": [
+    "led",
+    "light",
+    "5mm",
+    "panel-mount"
+  ],
+  "description": "Clear round 5 mm LED on its two legs, the longer one (A) on the left.",
+  "pins": {
+    "A": {
+      "role": "gpio"
+    },
+    "K": {
+      "role": "ground"
+    }
+  },
+  "through": "its lens",
+  "license": "MIT",
+  "references": []
+}

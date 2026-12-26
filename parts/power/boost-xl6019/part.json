@@ -1,0 +1,34 @@
+{
+  "id": "power/boost-xl6019",
+  "name": "Adjustable boost converter, XL6019",
+  "category": "power",
+  "tags": [
+    "boost",
+    "step-up",
+    "dc-dc",
+    "converter",
+    "adjustable",
+    "xl6019",
+    "screw-terminals"
+  ],
+  "description": "Red step-up module around an XL6019E1, output set by the blue trimmer, a 2-way screw terminal at each end. It only steps up: its output is never lower than its input. The datasheet of the chip gives 5 V to 40 V at the input, so a single lithium cell (3 to 4.2 V) is under its range. Set the output with a meter before connecting anything.",
+  "pins": {
+    "IN+": {
+      "role": "power"
+    },
+    "IN-": {
+      "role": "ground"
+    },
+    "OUT+": {
+      "role": "power-out"
+    },
+    "OUT-": {
+      "role": "ground"
+    }
+  },
+  "license": "MIT",
+  "references": [
+    "https://www.lcsc.com/product-detail/C73018.html",
+    "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2309151739_XLSEMI-XL6019E1_C73018.pdf"
+  ]
+}

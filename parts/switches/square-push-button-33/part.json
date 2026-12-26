@@ -1,0 +1,32 @@
+{
+  "id": "switches/square-push-button-33",
+  "name": "Square illuminated push button, 33 mm, green",
+  "category": "switches",
+  "tags": [
+    "button",
+    "momentary",
+    "push",
+    "arcade",
+    "illuminated",
+    "panel-mount"
+  ],
+  "description": "Momentary push button with a 33 mm square bezel and a green lens, held by a round nut under the panel. The contact and lamp holder underneath is simplified: it was off in the photos.",
+  "behavior": true,
+  "pins": {
+    "1": {
+      "role": "switch"
+    },
+    "2": {
+      "role": "switch"
+    },
+    "L+": {
+      "role": "power"
+    },
+    "L-": {
+      "role": "ground"
+    }
+  },
+  "through": "its button",
+  "license": "MIT",
+  "references": []
+}

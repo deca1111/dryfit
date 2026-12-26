@@ -1,0 +1,33 @@
+{
+  "id": "switches/estop-mushroom-40",
+  "name": "Emergency stop, 40 mm mushroom, 2 NC",
+  "category": "switches",
+  "tags": [
+    "button",
+    "emergency-stop",
+    "e-stop",
+    "mushroom",
+    "latching",
+    "panel-mount",
+    "22mm"
+  ],
+  "description": "Red latching mushroom button for a 22 mm panel hole, twist to release, with two normally closed contact blocks (red-brown) on screw terminals.",
+  "behavior": true,
+  "pins": {
+    "1a": {
+      "role": "switch"
+    },
+    "1b": {
+      "role": "switch"
+    },
+    "2a": {
+      "role": "switch"
+    },
+    "2b": {
+      "role": "switch"
+    }
+  },
+  "through": "its red button",
+  "license": "MIT",
+  "references": []
+}

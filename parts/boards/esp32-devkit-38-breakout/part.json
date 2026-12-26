@@ -1,0 +1,135 @@
+{
+  "id": "boards/esp32-devkit-38-breakout",
+  "name": "ESP32 DevKit, 38 pins, on a screw terminal breakout",
+  "category": "boards",
+  "tags": [
+    "esp32",
+    "devkit",
+    "wroom-32",
+    "breakout",
+    "screw-terminals",
+    "usb-c",
+    "wifi"
+  ],
+  "description": "ESP32-WROOM-32 development board (38 pins, USB-C) plugged in its black breakout board: two rows of 19 green screw terminals, named as printed on the breakout.",
+  "pins": {
+    "3V3": {
+      "role": "power"
+    },
+    "EN": {
+      "role": "gpio"
+    },
+    "SVP 36": {
+      "role": "gpio"
+    },
+    "SVN 39": {
+      "role": "gpio"
+    },
+    "P34": {
+      "role": "gpio"
+    },
+    "P35": {
+      "role": "gpio"
+    },
+    "P32": {
+      "role": "gpio"
+    },
+    "P33": {
+      "role": "gpio"
+    },
+    "P25": {
+      "role": "gpio"
+    },
+    "P26": {
+      "role": "gpio"
+    },
+    "P27": {
+      "role": "gpio"
+    },
+    "P14": {
+      "role": "gpio"
+    },
+    "P12": {
+      "role": "gpio"
+    },
+    "GND": {
+      "role": "ground"
+    },
+    "P13": {
+      "role": "gpio"
+    },
+    "SD2": {
+      "role": "gpio"
+    },
+    "SD3": {
+      "role": "gpio"
+    },
+    "CMD": {
+      "role": "gpio"
+    },
+    "5V": {
+      "role": "power"
+    },
+    "GND_2": {
+      "role": "ground"
+    },
+    "P23": {
+      "role": "gpio"
+    },
+    "P22": {
+      "role": "gpio"
+    },
+    "TX": {
+      "role": "gpio"
+    },
+    "RX": {
+      "role": "gpio"
+    },
+    "P21": {
+      "role": "gpio"
+    },
+    "GND_3": {
+      "role": "ground"
+    },
+    "P19": {
+      "role": "gpio"
+    },
+    "P18": {
+      "role": "gpio"
+    },
+    "P5": {
+      "role": "gpio"
+    },
+    "P17": {
+      "role": "gpio"
+    },
+    "P16": {
+      "role": "gpio"
+    },
+    "P4": {
+      "role": "gpio"
+    },
+    "P0": {
+      "role": "gpio"
+    },
+    "P2": {
+      "role": "gpio"
+    },
+    "P15": {
+      "role": "gpio"
+    },
+    "SD1": {
+      "role": "gpio"
+    },
+    "SD0": {
+      "role": "gpio"
+    },
+    "CLK": {
+      "role": "gpio"
+    }
+  },
+  "license": "MIT",
+  "references": [
+    "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html"
+  ]
+}

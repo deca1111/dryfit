@@ -1,0 +1,33 @@
+{
+  "id": "displays/lcd-1602-i2c",
+  "name": "LCD 16×2, blue, I2C backpack",
+  "category": "displays",
+  "tags": [
+    "lcd",
+    "display",
+    "1602",
+    "hd44780",
+    "pcf8574",
+    "i2c"
+  ],
+  "description": "16×2 character LCD, blue backlight, 71 × 24 mm frame on an 80 × 36 mm board, with the I2C adapter soldered behind; its 4-pin header is on the left.",
+  "pins": {
+    "GND": {
+      "role": "ground"
+    },
+    "VCC": {
+      "role": "power"
+    },
+    "SDA": {
+      "role": "i2c-sda"
+    },
+    "SCL": {
+      "role": "i2c-scl"
+    }
+  },
+  "through": "its screen",
+  "license": "MIT",
+  "references": [
+    "https://www.addicore.com/products/1602-16x2-character-lcd-with-i2c-backpack"
+  ]
+}

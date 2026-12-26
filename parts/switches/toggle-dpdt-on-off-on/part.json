@@ -1,0 +1,38 @@
+{
+  "id": "switches/toggle-dpdt-on-off-on",
+  "name": "DPDT toggle switch, ON-OFF-ON, screw lugs",
+  "category": "switches",
+  "tags": [
+    "switch",
+    "toggle",
+    "dpdt",
+    "on-off-on",
+    "mode",
+    "panel-mount"
+  ],
+  "description": "Two-pole toggle switch with a centre off, for a 12 mm panel hole, six lugs. The marked positions are AUTO on the left and MAN on the right; as in any toggle the lugs in contact are on the side opposite the lever, so the MAN lugs are on the left. Pole 2 is the front row.",
+  "behavior": true,
+  "pins": {
+    "P1 COM": {
+      "role": "switch"
+    },
+    "P1 MAN": {
+      "role": "switch"
+    },
+    "P1 AUTO": {
+      "role": "switch"
+    },
+    "P2 COM": {
+      "role": "switch"
+    },
+    "P2 MAN": {
+      "role": "switch"
+    },
+    "P2 AUTO": {
+      "role": "switch"
+    }
+  },
+  "through": "its lever",
+  "license": "MIT",
+  "references": []
+}

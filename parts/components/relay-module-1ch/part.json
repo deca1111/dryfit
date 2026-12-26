@@ -1,0 +1,39 @@
+{
+  "id": "components/relay-module-1ch",
+  "name": "Relay module, 1 channel, 5 V",
+  "category": "components",
+  "tags": [
+    "relay",
+    "module",
+    "songle",
+    "iduino",
+    "5v",
+    "screw-terminals"
+  ],
+  "description": "One-channel relay board (IDUINO, blue Songle relay): S, + and - on a 3-pin header, a 3-way screw terminal on the other side: COM in the middle, NO on the side of the - pin. The maker's example drives it with a high level: check yours before relying on it.",
+  "pins": {
+    "S": {
+      "role": "gpio"
+    },
+    "+": {
+      "role": "power"
+    },
+    "-": {
+      "role": "ground"
+    },
+    "COM": {
+      "role": "switch"
+    },
+    "NO": {
+      "role": "switch"
+    },
+    "NC": {
+      "role": "switch"
+    }
+  },
+  "license": "MIT",
+  "references": [
+    "https://www.auselectronicsdirect.com.au/assets/files/(ST1080)5V%20Relay%20module.pdf",
+    "https://www.lcsc.com/product-detail/C35449.html"
+  ]
+}
