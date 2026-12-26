@@ -389,6 +389,12 @@
     <button data-hist="redo" class="cap-icon" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
     <button data-sheet="tidy" title="Arrange the blocks again, by themselves"><svg class="ico"><use href="#i-tidy"/></svg><span>Tidy up</span></button>
     <span class="sep"></span>
+    <span id="sheet-zoom" role="group" aria-label="Zoom">
+      <button data-sheet="zoom-out" class="cap-icon" title="Zoom out (-, or the wheel)" aria-label="Zoom out"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button data-sheet="zoom-fit" title="The whole page (0)">100%</button>
+      <button data-sheet="zoom-in" class="cap-icon" title="Zoom in (+, or the wheel); then drag the page to move around" aria-label="Zoom in"><svg class="ico"><use href="#i-plus"/></svg></button>
+    </span>
+    <span class="sep"></span>
     <button data-sheet="theme" class="cap-icon" title="White paper, or blue" aria-label="White paper, or blue"><svg class="ico"><use href="#i-paper"/></svg></button>
     <button data-sheet="print" class="cap-icon" title="Print it, or save it as a PDF: one A4 page, on white" aria-label="Print"><svg class="ico"><use href="#i-print"/></svg></button>
     <span class="sep"></span>
@@ -411,7 +417,7 @@
         <ul class="howto">
           <li>A selected part gets a 3D handle: <b>T</b> move, <b>R</b> rotate, <b>S</b> stretch (volumes), <b>L</b> its own axes</li>
           <li><b>Add</b> (<b>A</b>): drag a part from the library onto the mat or the blueprint; the volumes are at the bottom</li>
-          <li><b>Blueprint</b> (<b>W</b>): click a pin, then the pin it goes to; click a line to remove it</li>
+          <li><b>Blueprint</b> (<b>W</b>): click a pin, then the pin it goes to; click a line to remove it; the wheel zooms (<b>+</b>, <b>-</b>, <b>0</b> for the whole page), drag the bare page to move around</li>
           <li><b>The perfboard</b> (<b>B</b>, or <b>Open</b> in the Scene list): <b>M</b> moves the blocks, <b>C</b> draws wires from pin to pin, <b>F</b> turns the board over, <b>R</b> turns a block, the arrows move it one hole</li>
           <li><b>Check</b> (<b>K</b>): what goes wrong. <b>X</b>: section, <b>D</b>: measure, <b>V</b>: back to the 3D view</li>
           <li><b>Build</b> (<b>G</b>): the guide to gather, solder, wire and test the real one</li>
