@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { netlist, connect, disconnect, checks, pinName } from './wiring.js';
-import { PAGE, THEMES, arrange, route, freeze, svg } from './sheet-draw.js';
+import { PAGE, THEMES, arrange, route, freeze, limits, svg } from './sheet-draw.js';
 
 const THEME_KEY = 'dryfit-sheet-theme';
 const FONT_URL = 'https://cdn.jsdelivr.net/npm/@fontsource/architects-daughter@5/files/architects-daughter-latin-400-normal.woff2';
@@ -426,9 +426,9 @@ export function wiringSheet(ctx) {
     if (drag?.block) {
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
       drag.moved = true;
-      const p = toPage(e), it = model.plan.get(drag.block);
-      drag.at = [drag.home[0] + p.x - drag.from.x, drag.home[1] + p.y - drag.from.y]
-        .map((v, i) => Math.round(Math.min(Math.max(v, i ? 24 : 16), i ? 154 - it.h : 281 - it.w) / 2) * 2);
+      const p = toPage(e), it = model.plan.get(drag.block), l = limits(model.plan, model.art), [hx, hy] = drag.home;
+      const within = (v, lo, hi, home) => Math.round(Math.min(Math.max(v, Math.min(lo, home)), Math.max(hi, home)) / 2) * 2;
+      drag.at = [within(hx + p.x - drag.from.x, l.x0, l.x1 - it.w, hx), within(hy + p.y - drag.from.y, l.y0, l.y1 - it.h, hy)];
       const by = `translate(${drag.at[0] - drag.home[0]} ${drag.at[1] - drag.home[1]})`;
       for (const g of [...el('data-body', drag.block), ...el('data-words', drag.block)]) g.setAttribute('transform', by);
       const mine = new Set([...it.L, ...it.R]);
@@ -550,8 +550,8 @@ export function wiringSheet(ctx) {
     places: () => { if (!model) build(); return freeze(model.plan); },
     pagePoint(e) {
       if (!landed) return null;
-      const p = toPage(e);
-      return [Math.min(Math.max(p.x - 14, 16), 250), Math.min(Math.max(p.y - 6, 24), 140)].map((v) => Math.round(v / 2) * 2);
+      const p = toPage(e), l = limits(model.plan, model.art);
+      return [Math.min(Math.max(p.x - 14, l.x0), l.x1 - 31), Math.min(Math.max(p.y - 6, l.y0), l.y1 - 14)].map((v) => Math.round(v / 2) * 2);
     },
   };
 }
