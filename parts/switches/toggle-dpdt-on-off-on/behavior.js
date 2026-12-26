@@ -1,6 +1,7 @@
-// A three-position toggle: each click moves the lever one notch, AUTO, off, MAN, then back.
-// The firmware stub reads its state: sim.parts.<id>.position ('auto', 'off' or 'man').
-const NOTCHES = ['auto', 'off', 'man'];
+// A three-position toggle: each click moves the lever one notch, A, off, B, then back.
+// The firmware stub reads its state: sim.parts.<id>.position: 'a' (COM on the
+// A lugs), 'off' or 'b'.
+const NOTCHES = ['a', 'off', 'b'];
 
 export function create({ comp, sim, label }) {
   let way = 1;
@@ -18,6 +19,6 @@ export function create({ comp, sim, label }) {
     },
     frame() { comp()?.setPosition?.(self.position); },
   };
-  self.controls = [{ key: 'position', label: label || 'Mode', type: 'select', options: [['man', 'MAN'], ['off', 'OFF'], ['auto', 'AUTO']], get: () => self.position, set: (v) => self.set(v) }];
+  self.controls = [{ key: 'position', label: label || 'Position', type: 'select', options: [['a', 'A'], ['off', 'OFF'], ['b', 'B']], get: () => self.position, set: (v) => self.set(v) }];
   return self;
 }

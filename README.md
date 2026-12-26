@@ -151,7 +151,7 @@ ink.cables().filter((c) => !c.ok)
 | Switches | KCD11 rocker switch, PBS-110 push button, 40 mm emergency stop, 22 mm key switch, 33 mm square push button, ON-OFF toggle switch, DPDT ON-OFF-ON toggle switch, KY-040 rotary encoder |
 | Prototyping | perfboard (any size) |
 | Components (on a perfboard) | pin header, solder pads, resistor, ceramic capacitor |
-| Components (loose) | breadboard 830 holes, relay module, 4-channel level shifter, 74HC595, 12 mm buzzer, TO-92 transistor (also on a perfboard) |
+| Components (loose) | relay module, 4-channel level shifter, 74HC595, 12 mm buzzer, TO-92 transistor (also on a perfboard) |
 | Reference | a mug, for scale |
 
 Missing a part? [CONTRIBUTING.md](CONTRIBUTING.md) walks through adding one.

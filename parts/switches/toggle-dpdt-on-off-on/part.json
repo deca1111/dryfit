@@ -7,28 +7,27 @@
     "toggle",
     "dpdt",
     "on-off-on",
-    "mode",
     "panel-mount"
   ],
-  "description": "Two-pole toggle switch with a centre off, for a 12 mm panel hole, six lugs. The marked positions are AUTO on the left and MAN on the right; as in any toggle the lugs in contact are on the side opposite the lever, so the MAN lugs are on the left. Pole 2 is the front row.",
+  "description": "Two-pole toggle switch with a centre off, for a 12 mm panel hole, six lugs. Each pole (P1, P2) joins COM to its A lug, on the left, or to its B lug, on the right; as in any toggle the lugs in contact are on the side opposite the lever. Pole 2 is the front row.",
   "behavior": true,
   "pins": {
     "P1 COM": {
       "role": "switch"
     },
-    "P1 MAN": {
+    "P1 A": {
       "role": "switch"
     },
-    "P1 AUTO": {
+    "P1 B": {
       "role": "switch"
     },
     "P2 COM": {
       "role": "switch"
     },
-    "P2 MAN": {
+    "P2 A": {
       "role": "switch"
     },
-    "P2 AUTO": {
+    "P2 B": {
       "role": "switch"
     }
   },

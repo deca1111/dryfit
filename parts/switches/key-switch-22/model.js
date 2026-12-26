@@ -1,10 +1,8 @@
-// Key switch, 22 mm, 1 NO, with its LED.
+// Key switch, 22 mm, 1 NO.
 // Measured on two photos of the assembled panel, scaled on its LCD window (taken as 71 mm): the
-// bezel, the contact block, the distance to the LED (31 mm). Estimated: the heights, the key.
+// bezel, the contact block. Estimated: the heights, the key.
 import { THREE, MAT, std, mesh, box, rbox, cyl, anchor } from '../../common.js';
 import { contactBlock, NC } from '../contact-block.js';
-
-const LENS = new THREE.MeshStandardMaterial({ color: 0xf2efdc, roughness: 0.2, transparent: true, opacity: 0.8 });
 
 export function build() {
   const g = new THREE.Group(), anchors = {};
@@ -22,14 +20,6 @@ export function build() {
   const ring = mesh(new THREE.TorusGeometry(8, 0.6, 8, 36), MAT.silver, 0, 62, 15);
   ring.rotation.set(0.5, 0.5, 0);
   lock.add(ring);
-  // the LED, at the height of the panel, on its own legs
-  const z = 31, flat = 1.27;
-  g.add(cyl(2.9, 1, LENS, 0, 38, z, 24), cyl(2.5, 5, LENS, 0, 41, z, 24));
-  g.add(mesh(new THREE.SphereGeometry(2.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), LENS, 0, 43.5, z));
-  for (const [p, x] of [['LED A', -flat], ['LED K', flat]]) {
-    g.add(box(0.5, 37.5, 0.5, MAT.tin, x, 18.75, z));
-    anchors[p] = { ...anchor(x, 2, z, 0, 0, 1), housing: false };
-  }
   const setOn = (v) => { lock.rotation.y = v ? -Math.PI / 2 : 0; };
   return { group: g, anchors, setOn };
 }

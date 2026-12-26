@@ -33,7 +33,6 @@
   "components/relay-module-1ch",
   "displays/led-4digit-tm1637",
   "power/boost-xl6019",
-  "components/breadboard-830",
   "power/inline-fuse-holder",
   "reference/mug"
 ]
