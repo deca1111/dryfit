@@ -663,7 +663,7 @@ body.sheet-open #library { left: var(--gap); }
 body.workspace.sheet-open .part-sheet { left: calc(var(--lib-w) + 2 * var(--gap)); }
 body.sheet-open.lib-open #sheet-bar { left: calc(50% + (var(--lib-w) + var(--gap)) / 2); max-width: calc(100vw - var(--lib-w) - 3 * var(--gap)); }
 body.sheet-open.lib-open #sheet-hint { width: 220px; }
-#sheet-view { position: fixed; inset: 0; z-index: 3; opacity: 0; pointer-events: none; touch-action: none; user-select: none; }
+#sheet-view { position: fixed; inset: 0; overflow: clip; z-index: 3; opacity: 0; pointer-events: none; touch-action: none; user-select: none; }
 #sheet-view.landed { opacity: 1; pointer-events: auto; transition: opacity 0.22s; }
 #sheet-paper { position: absolute; }
 #sheet-paper svg { display: block; width: 100%; height: 100%; }
@@ -671,6 +671,8 @@ body.sheet-open.lib-open #sheet-hint { width: 220px; }
 #sheet-paper .pinhit { fill: transparent; stroke: none; pointer-events: all; cursor: crosshair; outline: none; }
 #sheet-paper .pinhit:hover, #sheet-paper .pinhit:focus-visible { fill: none; stroke: var(--ws-hot); stroke-width: 0.5; }
 #sheet-paper .grab { fill: transparent; cursor: grab; }
+#sheet-view.zoomed { cursor: grab; }
+#sheet-view.panning, #sheet-view.panning * { cursor: grabbing !important; }
 #sheet-view.drawing-wire, #sheet-view.drawing-wire .grab, #sheet-view.drawing-wire .hit { cursor: crosshair; }
 #sheet-paper .near .w { stroke-width: 0.75; }
 #sheet-paper .hot .w { stroke: var(--ws-hot); stroke-width: 0.85; }
@@ -715,13 +717,16 @@ body.sheet-open #sheet-bar { visibility: visible; }
 #sheet-bar button { white-space: nowrap; padding: 6px 10px; font-size: 12.5px; font-weight: 500; gap: 6px; height: 32px; }
 #sheet-bar button .ico { width: 16px; height: 16px; }
 #sheet-bar .cap-icon { width: 32px; padding: 0; }
+#sheet-zoom { display: flex; gap: 3px; align-items: center; }
+#sheet-zoom[hidden] { display: none; }
+#sheet-bar [data-sheet="zoom-fit"] { width: 48px; padding: 0; justify-content: center; font-variant-numeric: tabular-nums; }
 #sheet-bar .sep { width: 1px; align-self: stretch; background: var(--line-2); margin: 4px 3px; }
 #sheet-bar .then { transform: rotate(-90deg); width: 14px !important; height: 14px !important; }
 #sheet-paper .openboard { cursor: pointer; outline: none; }
 #sheet-paper .openboard rect { fill: var(--ws-ink, #fff); fill-opacity: 0.14; stroke: none; }
 #sheet-paper .openboard text { fill: var(--ws-ink, #fff); font-family: var(--font); font-weight: 500; }
 #sheet-paper .openboard:hover rect, #sheet-paper .openboard:focus-visible rect { fill-opacity: 0.3; }
-#sheet-hint { margin: 0; padding: 0 8px; width: 430px; font-size: 12.5px; line-height: 1.3; }
+#sheet-hint { margin: 0; padding: 0 8px; width: 380px; font-size: 12.5px; line-height: 1.3; }
 @media (max-width: 1200px) { #sheet-hint { width: 300px; } #sheet-bar button:not(.cap-icon):has(.ico) span { display: none; } }
 #print-sheet { display: none; }
 @media print {

@@ -75,6 +75,9 @@ always visible, drawn again when the wiring changes. The Blueprint tab, `W` or a
 click on it brings the camera to rest straight above it; Esc goes back to
 where the camera was.
 
+- Zoom with the wheel (around the pointer), `+` / `-` or the bar, up to 6 times;
+  `0` is the whole page again. Closer, drag the bare page (or the middle button
+  anywhere) to move around, also between the two pins of a connection.
 - Add a part (`A`) opens the library beside the page: drag a part onto it, the
   block lands there and the part on the mat. A click on a block offers to remove
   the part.
