@@ -82,7 +82,8 @@ export function guidePlan({ project, env, cables = [], openings = [], inside = [
   const cell = Object.keys(project.parts).find((id) => Object.values(env.meta(project.parts[id].part)?.pins || {}).some((p) => p.role === 'battery+') && /cell|holder|batter/i.test(project.parts[id].part));
 
   const steps = [gather()];
-  if (board) steps.push(place(), under());
+  if (board) steps.push(place());
+  if (board && !board.pcb) steps.push(under()); // a made board comes with its tracks
   if (cords.length) steps.push(cabling());
   const t = test();
   if (t.tasks.length) steps.push(t);
@@ -106,13 +107,14 @@ export function guidePlan({ project, env, cables = [], openings = [], inside = [
       if (id !== env.boardId && env.meta(p.part)?.category !== 'reference') partRow(p.part, label(id), optionsOf(id));
     }
     if (board) {
-      const G = 'For the perfboard', rows = new Map();
+      const G = board.pcb ? 'For the circuit board' : 'For the perfboard', rows = new Map();
       for (const it of board.items) if (it.kind === 'module') partRow(it.part, it.label);
-      add(G, `board ${board.cols}×${board.rows}`, 'Perfboard, 2.54 mm', `${board.cols} × ${board.rows} holes, ${layout.mm ? `a ${layout.mm.join(' × ')} mm board` : `cut it to ${Math.round(board.w)} × ${Math.round(board.d)} mm`}`, { count: 1, pic: { board: true } });
+      if (board.pcb) add(G, `pcb ${board.w}×${board.d}`, 'Circuit board, made for this build', `${Math.round(board.w * 10) / 10} × ${Math.round(board.d * 10) / 10} mm. Its files come from a PCB tool, not from dryfit`, { count: 1, pic: { board: true } });
+      else add(G, `board ${board.cols}×${board.rows}`, 'Perfboard, 2.54 mm', `${board.cols} × ${board.rows} holes, ${layout.mm ? `a ${layout.mm.join(' × ')} mm board` : `cut it to ${Math.round(board.w)} × ${Math.round(board.d)} mm`}`, { count: 1, pic: { board: true } });
       const count = (id, title, note, more) => { if (rows.has(id)) rows.get(id).count++; else { add(G, id, title, note, { count: 1, ...more }); rows.set(id, tasks.at(-1)); } };
       for (const s of board.solder) {
-        if (s.type === 'socket') for (const r of s.rows) count(`socket ${r.length}`, `Female header, ${many(r.length, 'pin')}`, 'So the module can be taken out', { pic: { socket: r.length } });
-        else if (s.type === 'header') count(`header ${s.conn} ${s.rows[0].length}`, `Pin header, ${many(s.rows[0].length, 'pin')}`, s.conn === 'angle' ? 'Right-angled' : 'Straight', { pic: { header: s.rows[0].length } });
+        if (s.type === 'socket') for (const r of s.rows) count(`socket ${s.low ? 'low ' : ''}${r.length}`, `${s.low ? 'Low female header' : 'Female header'}, ${many(r.length, 'pin')}`, s.low ? '5 mm high, so the module can be taken out' : 'So the module can be taken out', { pic: { socket: r.length } });
+        else if (s.type === 'header') count(`header ${s.conn} ${s.rows[0].length}`, `${s.conn === 'jst' ? 'JST PH connector' : 'Pin header'}, ${many(s.rows[0].length, 'pin')}`, s.conn === 'jst' ? 'Side entry, pins 2 mm apart' : s.conn === 'angle' ? 'Right-angled' : 'Straight', { pic: { header: s.rows[0].length } });
         else if (COMPONENT[s.type]) count(`${s.type} ${s.value || s.item}`, `${COMPONENT[s.type]}${s.value ? `, ${s.value}` : ''}`, s.value ? (s.type === 'resistor' && s.bands ? bandText(s.bands) : '') : `No value in the project (${s.hint})`, { pic: { component: s.type, value: s.value } });
       }
       for (const t of rows.values()) t.id += `×${t.count}`;
@@ -127,18 +129,18 @@ export function guidePlan({ project, env, cables = [], openings = [], inside = [
       for (const c of leads) by.set(colorName(c.wires[0].color), (by.get(colorName(c.wires[0].color)) || 0) + (c.cut || Math.ceil(c.mm / 10 + 1)));
       add(W, `leads ${[...by].join(' ')}`, 'Wire to solder between the parts', `${list([...by].map(([k, v]) => `${v} cm of ${k}`))}, in ${many(leads.length, 'piece')}`, { pic: { wires: [...new Set(leads.map((c) => c.wires[0].color))], plugs: 0 } });
     }
-    const thin = board?.wires.filter((w) => w.kind === 'insulated') || [], flat = board?.wires.filter((w) => w.kind === 'bare') || [];
+    const jumpers = board && !board.pcb ? board.wires : [], thin = jumpers.filter((w) => w.kind === 'insulated'), flat = jumpers.filter((w) => w.kind === 'bare');
     const total = (a) => a.reduce((s, w) => s + w.cut, 0);
     if (thin.length) add(W, `thin ${total(thin)}`, 'Thin insulated wire, for under the board', `${cm(total(thin))} in all, in ${many(thin.length, 'piece')}`, { pic: { wires: [...new Set(thin.map((w) => w.color))].slice(0, 6), plugs: 0 } });
     if (flat.length) add(W, `flat ${total(flat)}`, 'Bare wire, for under the board', `${cm(total(flat))}: tinned wire, or the cut legs of the resistors`, { pic: { wires: ['#c9cdd1'], plugs: 0 } });
     const tools = [board || leads.length ? 'soldering iron, solder, cutters, wire stripper' : '', 'multimeter'].filter(Boolean).join(', ');
-    if (tasks.length) add('Tools', 'tools', plain(tools), board ? 'And a permanent marker, for the corner of the board' : '', {});
+    if (tasks.length) add('Tools', 'tools', plain(tools), board && !board.pcb ? 'And a permanent marker, for the corner of the board' : '', {});
     return { id: 'gather', title: 'Gather', lead: tasks.length ? 'Everything the build uses, laid out at its real size. Tick what you have in front of you.' : 'No part in this project yet. Add some on the desk (A), and the guide writes itself from them.', tasks };
   }
 
   // ---------------------------------------------------------------- 2. the component side
   function place() {
-    const tasks = [{ id: `p:corner ${board.cols}×${board.rows}`, title: 'Mark the corner of A1, on both faces', note: 'Holes are named from it: a letter for the column, a number for the row. Turned over, the board is mirrored, and the mark tells you where you are.', focus: { holes: [{ h: [0, 0], tone: 'mark' }] } }];
+    const tasks = board.pcb ? [] : [{ id: `p:corner ${board.cols}×${board.rows}`, title: 'Mark the corner of A1, on both faces', note: 'Holes are named from it: a letter for the column, a number for the row. Turned over, the board is mirrored, and the mark tells you where you are.', focus: { holes: [{ h: [0, 0], tone: 'mark' }] } }];
     for (const s of board.solder) {
       const holes = s.rows.flat().map((p) => p.hole), ids = holes.map(holeName).join(' ');
       const spans = list(s.rows.map((r) => (r.length > 1 ? `${holeName(r[0].hole)} to ${holeName(r.at(-1).hole)}` : holeName(r[0].hole))));
@@ -146,9 +148,9 @@ export function guidePlan({ project, env, cables = [], openings = [], inside = [
       const pins = `${first.pin} in ${holeName(first.hole)}, ${last.pin} in ${holeName(last.hole)}`;
       const focus = { items: [s.item], comp: s.k, lit: COMPONENT[s.type] ? holes : [first.hole, last.hole] };
       if (COMPONENT[s.type]) tasks.push({ id: `p:${s.type} ${s.value || ''} ${ids}`, title: `${COMPONENT[s.type]}${s.value ? ` ${s.value}` : ''}, ${spans}`, note: `${s.itemLabel}. ${s.type === 'resistor' ? 'Either way round. Bend its legs, push it flat, solder underneath, cut the legs.' : 'Either way round.'}`, focus });
-      else if (s.type === 'header') tasks.push({ id: `p:header ${s.conn} ${ids}`, title: `Pin header, ${spans}`, note: `${s.itemLabel}, ${many(s.rows[0].length, 'pin')}${s.conn === 'angle' ? ', right-angled, its pins out of the board' : ', the short side through the board'}. Solder one pin, straighten it, then the others.`, focus });
+      else if (s.type === 'header') tasks.push({ id: `p:header ${s.conn} ${ids}`, title: `${s.conn === 'jst' ? 'JST PH connector' : 'Pin header'}, ${spans}`, note: `${s.itemLabel}, ${many(s.rows[0].length, 'pin')}${s.conn === 'jst' ? ', flat on the board, its opening toward the edge. Check which side is + before you solder it' : s.conn === 'angle' ? ', right-angled, its pins out of the board' : ', the short side through the board'}. Solder one pin, straighten it, then the others.`, focus });
       else if (s.type === 'socket') tasks.push({ id: `p:socket ${ids}`, title: `Female headers, ${spans}`, note: `For the ${s.itemLabel}: ${pins}. Plug the module in while you solder them, they stay straight.`, focus });
-      else tasks.push({ id: `p:module ${s.part} ${ids}`, title: `${s.itemLabel}, ${spans}`, note: `Soldered on its own pins: ${pins}.${s.face ? ` ${plain(s.face)}.` : ''}`, focus });
+      else tasks.push({ id: `p:module ${s.part} ${ids}`, title: `${s.itemLabel}, ${spans}`, note: `${s.flush ? 'Flat against the board, no plastic between them' : 'Soldered on its own pins'}: ${pins}.${s.face ? ` ${plain(s.face)}.` : ''}`, focus });
     }
     return { id: 'place', title: 'Place', side: 'top', lead: 'The component side, from the flattest to the tallest: the board stays level when you turn it over to solder.', tasks };
   }
@@ -196,7 +198,7 @@ export function guidePlan({ project, env, cables = [], openings = [], inside = [
     const probes = (black, red, trace) => ({ trace, holes: [...(black.hole ? [{ h: black.hole, tone: 'black', name: true }] : []), ...red.filter((e) => e.hole).map((e) => ({ h: e.hole, tone: 'red', name: true }))] });
     const between = (black, red, ...ns) => ({ focus: probes(black, red, traceOf(...ns)), ...(black.hole || red.some((e) => e.hole) ? {} : { wires: red.map((e) => ({ a: black, b: e, color: '#d62c1a' })) }) });
 
-    const loose = board ? board.items.filter((i) => i.kind === 'module' && i.mount === 'socket') : [], fixed = board ? board.items.filter((i) => i.kind === 'module' && i.mount !== 'socket') : [];
+    const loose = board ? board.items.filter((i) => i.kind === 'module' && i.mount.startsWith('socket')) : [], fixed = board ? board.items.filter((i) => i.kind === 'module' && !i.mount.startsWith('socket')) : [];
     const ground = nodes.filter((n) => n.kind === 'ground').sort((a, b) => b.ends.length - a.ends.length)[0];
     const supplies = nodes.filter((n) => n.kind === 'power' && (!board || n.ends[0].hole));
     const SILENT = { tone: 'silent', text: 'no beep' }, BEEP = { tone: 'beep', text: 'beep' };
@@ -291,7 +293,7 @@ function readBoard(def, layout, env) {
     if (it.kind === 'module') {
       const fp = env.meta(it.part).footprint, rs = fp.rows.map((r) => asRow(r.pins));
       rowsOf.push(...rs);
-      solder.push({ ...base, type: mount === 'socket' ? 'socket' : 'module', rows: rs, face: fp.faces?.find(([v]) => v === (place.face || fp.faces[0][0]))?.[1] });
+      solder.push({ ...base, type: mount.startsWith('socket') ? 'socket' : 'module', low: mount === 'socket-low', flush: mount === 'flush', rows: rs, face: fp.faces?.find(([v]) => v === (place.face || fp.faces[0][0]))?.[1] });
     } else if (it.kind === 'header') {
       rowsOf.push(asRow(it.pins));
       if (conn !== 'solder') solder.push({ ...base, type: 'header', conn, rows: [asRow(it.pins)] });
@@ -311,7 +313,7 @@ function readBoard(def, layout, env) {
     return { id: `w:${[holeName(x.ha), holeName(x.hb)].sort().join('-')}`, ha: x.ha, hb: x.hb, kind, net: n?.name || 'Wire', mm,
       color: hex(def.netColors?.[n?.net]), cut: kind === 'bridge' ? 0 : Math.ceil((mm + (kind === 'bare' ? 4 : 10)) / 5) * 5 };
   });
-  return { cols, rows, w, d, mm: layout.mm || null, items, solder, wires, holes: H, rowsOf };
+  return { cols, rows, w, d, mm: layout.mm || null, pcb: !!layout.pcb, items, solder, wires, holes: H, rowsOf };
 }
 
 // What was done and is no longer in the plan: { wires: ['A1 to B2', …] } by step.

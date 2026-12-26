@@ -993,7 +993,8 @@ export function installAgent(ctx) {
   guide()                         the build guide: what to gather, place, solder, test, and what is ticked
                                   guide({open:'wires'|true|false}) · guide({done:[ids]}) · guide({undone:[ids]})
   cables({show})                  length of each cable, Dupont to buy, room in front of the plugs, path
-  board({cols, rows, mm, standoff:{len, side:'under'|'over'}, items:{esp:{at:[c,r], mount}, screen:{conn}, …}})
+  board({cols, rows, mm, pcb, standoff:{len, side:'under'|'over'}, items:{esp:{at:[c,r], mount}, screen:{conn}, …}})
+                                  pcb: true draws a made circuit board · mount 'socket'|'socket-low'|'solder'|'flush' · conn 'dupont'|'angle'|'solder'|'jst'
   item(id, {at:[c,r], rot, mount, conn, value, pins, label})   read or change something on the board (rot: quarter turns)
   add('r1', 'components/resistor', {at:[c,r], rot, value:'4.7k'})   put something in its holes (also modules, with at)
   mount(id, [c,r]) · unmount(id)  a loose module onto the board, and back; its connections stay

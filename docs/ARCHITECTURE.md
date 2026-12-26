@@ -258,8 +258,10 @@ groups, picked, moved and opened together; each member keeps its own pose.
 
 `board` is the perfboard layout (size in holes, optional real size, standoffs,
 where each item sits, how it is turned (`rot`, quarter turns) and mounted:
-`mount` socket / solder for a module, `conn` dupont / solder / angle for a
-header; `runs`, the wires drawn by hand underneath). `parts` holds each
+`mount` socket / socket-low / solder / flush for a module, `conn` dupont /
+solder / angle / jst for a header; `runs`, the wires drawn by hand underneath;
+`pcb: true` when it is a made circuit board: only the holes it needs, tracks
+instead of wires, and no wiring step in the build guide). `parts` holds each
 part's position and its options (keys a part's model declares in its
 `options`, such as the screen's `mount`). Old `inkstation-sim` configs are
 migrated on load (`js/project.js`).

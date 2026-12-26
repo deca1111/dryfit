@@ -1415,6 +1415,7 @@ function projectInfo(id) {
 }
 // how a wire is made, as the info panel says it
 const WIRE_KIND = {
+  jst: 'Wires crimped in a JST PH plug, on the connector of the board',
   ribbon: 'Screen ribbon: locking JST on the screen side, female Dupont on the board side.',
   dupont: 'Female-female Dupont wire: plugs onto a 2.54 mm male pin, no soldering.',
   solder: 'Flexible wire soldered at both ends: solid, it does not come loose.',
@@ -1443,6 +1444,7 @@ function genericInfo(id) {
 function wireRealisation(w) {
   const item = boardItemOf(w);
   const conn = (item && layout?.items[item]?.conn) || 'dupont';
+  if (conn === 'jst') return 'jst';
   if (w.kind === 'ribbon' && conn !== 'dupont') return conn === 'angle' ? 'ribbonAngle' : 'ribbonSolder';
   if (w.kind === 'dupont' && conn !== 'dupont') return conn === 'angle' ? 'dupontAngle' : 'solder';
   return w.kind;
@@ -2074,11 +2076,12 @@ const CONN_NAME = { dupont: 'Dupont plugs', angle: 'right-angle plugs' };
 const itemName = (id) => BOARD_DEF.items[id]?.label || BOARD_DEF.items[id]?.name || id;
 
 // the mounting options of the board items, generated from the project:
-// a module sits on female headers or is soldered, a header takes straight
-// Dupont plugs, a right-angle header or soldered wires
+// a module sits on female headers, is soldered on its pins or lies flat on the
+// board, a header takes straight Dupont plugs, a right-angle header, soldered
+// wires or a JST PH plug
 const ITEM_OPTIONS = {
-  module: ['mount', [['socket', 'on female headers'], ['solder', 'soldered on']]],
-  header: ['conn', [['dupont', 'straight Dupont'], ['angle', '90° header'], ['solder', 'soldered wires']]],
+  module: ['mount', [['socket', 'on female headers'], ['socket-low', 'on low female headers (5 mm)'], ['solder', 'soldered on'], ['flush', 'flat against the board']]],
+  header: ['conn', [['dupont', 'straight Dupont'], ['angle', '90° header'], ['solder', 'soldered wires'], ['jst', 'JST PH (battery)']]],
 };
 function renderBoardPanel() {
   if (!BOARD_ID) return;
@@ -2122,6 +2125,7 @@ function updateDesignUi() {
     const [opt, values] = ITEM_OPTIONS[BOARD_DEF.items[sel.dataset.item].kind];
     sel.value = l.items[sel.dataset.item]?.[opt] ?? values[0][0];
   }
+  $('brd-pcb').checked = !!l.pcb;
   $('brd-real').checked = !!l.mm;
   $('brd-mm').hidden = !l.mm;
   const typed = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
@@ -2173,6 +2177,7 @@ function changeLayout(fn) {
 }
 $('rng-cols').addEventListener('input', (e) => changeLayout((l) => (l.cols = Number(e.target.value))));
 $('rng-rows').addEventListener('input', (e) => changeLayout((l) => (l.rows = Number(e.target.value))));
+$('brd-pcb').addEventListener('change', (e) => changeLayout((l) => { if (e.target.checked) l.pcb = true; else delete l.pcb; }));
 $('brd-real').addEventListener('change', (e) => {
   const { w, d } = board.report;
   changeLayout((l) => { if (e.target.checked) l.mm = [Math.ceil(w), Math.ceil(d)]; else delete l.mm; });
