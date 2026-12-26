@@ -20,7 +20,7 @@ export function boardSvg(b, { side = 'top', focus = {}, done = new Set(), placed
   // names stay readable on a big board shown whole
   const fs = Math.max(1.5, Math.min(2.4, b.w / 48)), step = fs > P * 0.8 ? 2 : 1;
   const lit = [...(focus.holes || []).map((h) => h.h), ...(focus.lit || [])], litC = new Set(lit.map((h) => h[0])), litR = new Set(lit.map((h) => h[1]));
-  const out = [`<svg class="g-board ${side}" viewBox="${-m} ${-m} ${f(b.w + 2 * m)} ${f(b.d + 2 * m)}" ${bare ? `style="width:${f(b.w + 2 * m)}mm;height:${f(b.d + 2 * m)}mm"` : ''} role="img" aria-label="${esc(title || (under ? 'The perfboard, solder side' : 'The perfboard, component side'))}">`];
+  const out = [`<svg class="g-board ${side}" viewBox="${-m} ${-m} ${f(b.w + 2 * m)} ${f(b.d + 2 * m)}" ${bare ? `style="width:${f(b.w + 2 * m)}mm;height:${f(b.d + 2 * m)}mm"` : ''} role="img" aria-label="${esc(title || (under ? `The ${b.pcb ? 'circuit board' : 'perfboard'}, solder side` : `The ${b.pcb ? 'circuit board' : 'perfboard'}, component side`))}">`];
   out.push(`<rect class="pcb" x="0" y="0" width="${f(b.w)}" height="${f(b.d)}" rx="1"/>`);
   if (!bare) {
     const names = [];
@@ -30,9 +30,9 @@ export function boardSvg(b, { side = 'top', focus = {}, done = new Set(), placed
   }
   // the corner to mark: a triangle, so that it cannot be taken for a hole
   const cx = under ? b.w : 0, dir = under ? -1 : 1, t = Math.min(2.6, Math.max(1.6, x0 + 0.8));
-  out.push(`<path class="corner" d="M${f(cx)} 0h${dir * t}L${f(cx)} ${t}z"/>`);
-  const pads = [], drills = [];
-  for (let c = 0; c < b.cols; c++) for (let r = 0; r < b.rows; r++) { const at = `M${X(c)} ${Y(r)}h0`; pads.push(at); drills.push(at); }
+  if (!b.pcb) out.push(`<path class="corner" d="M${f(cx)} 0h${dir * t}L${f(cx)} ${t}z"/>`);
+  const pads = [], drills = [], used = b.pcb && new Set(Object.values(b.holes).map(String)); // a made board has only the holes it needs
+  for (let c = 0; c < b.cols; c++) for (let r = 0; r < b.rows; r++) { if (used && !used.has(`${c},${r}`)) continue; const at = `M${X(c)} ${Y(r)}h0`; pads.push(at); drills.push(at); }
   out.push(`<path class="pads" d="${pads.join('')}"/><path class="drills" d="${drills.join('')}"/>`);
   const items = b.items.filter((i) => i.kind !== 'pads'), mine = new Set(focus.items || []);
   const wires = [...b.wires].sort((p, q) => rank(p) - rank(q));
@@ -77,7 +77,7 @@ export function boardSvg(b, { side = 'top', focus = {}, done = new Set(), placed
     const rows = new Map(); // the pins of a module, by strip
     const across = i.pins.filter((p) => p.hole[1] === i.pins[0].hole[1]).length > 1;
     for (const p of i.pins) { const k = across ? p.hole[1] : p.hole[0]; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(p.hole); }
-    return `<g class="${cls}" data-item="${esc(i.id)}"><rect class="module" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="0.8"/>${[...rows.values()].map((h) => row(h, i.mount === 'socket' ? 'socket' : 'pin')).join('')}</g>`;
+    return `<g class="${cls}" data-item="${esc(i.id)}"><rect class="module" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="0.8"/>${[...rows.values()].map((h) => row(h, i.mount?.startsWith('socket') ? 'socket' : 'pin')).join('')}</g>`;
   }
   function component(c, now, there) {
     const [a, z] = c.ends.map((h) => [X(h[0]), Y(h[1])]), len = Math.hypot(z[0] - a[0], z[1] - a[1]);

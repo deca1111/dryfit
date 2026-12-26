@@ -30,7 +30,7 @@ const LEGACY_OPTIONS = { espMount: ['esp', 'mount'], screenConn: ['screen', 'con
 export function patchBoard(board, patch = {}) {
   const b = clone(board || { cols: 20, rows: 12, items: {} });
   b.items ||= {};
-  for (const k of ['cols', 'rows', 'mm']) if (patch[k] !== undefined) b[k] = clone(patch[k]);
+  for (const k of ['cols', 'rows', 'mm', 'pcb']) if (patch[k] !== undefined) b[k] = clone(patch[k]);
   if (patch.mm === null) delete b.mm;
   if (patch.runs !== undefined) { if (patch.runs?.length) b.runs = clone(patch.runs); else delete b.runs; }
   if (patch.standoff) b.standoff = { len: 6, side: 'under', ...(b.standoff || {}), ...patch.standoff };

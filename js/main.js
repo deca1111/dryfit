@@ -275,7 +275,7 @@ let tools = null; // check, section, measure… (js/tools.js)
 // `options`, e.g. the screen's mount) or when it is built (e.g. the sensor's
 // header): the part is then built again.
 function optionsOf(id) {
-  return { ...(project.parts[id]?.options || {}), ...(partOptions[id] || {}) };
+  return { ...((project.parts[id] || BOARD_DEF?.items?.[id])?.options || {}), ...(partOptions[id] || {}) };
 }
 function buildOptions(id, partId) {
   const declared = lib.meta(partId).options || {};
@@ -1415,6 +1415,7 @@ function projectInfo(id) {
 }
 // how a wire is made, as the info panel says it
 const WIRE_KIND = {
+  jst: 'Wires crimped in a JST PH plug, on the connector of the board',
   ribbon: 'Screen ribbon: locking JST on the screen side, female Dupont on the board side.',
   dupont: 'Female-female Dupont wire: plugs onto a 2.54 mm male pin, no soldering.',
   solder: 'Flexible wire soldered at both ends: solid, it does not come loose.',
@@ -1443,6 +1444,7 @@ function genericInfo(id) {
 function wireRealisation(w) {
   const item = boardItemOf(w);
   const conn = (item && layout?.items[item]?.conn) || 'dupont';
+  if (conn === 'jst') return 'jst';
   if (w.kind === 'ribbon' && conn !== 'dupont') return conn === 'angle' ? 'ribbonAngle' : 'ribbonSolder';
   if (w.kind === 'dupont' && conn !== 'dupont') return conn === 'angle' ? 'dupontAngle' : 'solder';
   return w.kind;
@@ -1552,16 +1554,18 @@ function renderBlock(id) {
   if (!it || !info || !at) return;
   const names = Array.isArray(it.pins) ? it.pins : Object.keys(it.pins || {});
   const value = it.kind === 'passives' && it.parts?.length === 1 ? it.value ?? it.parts[0].value ?? '' : null;
-  const own = it.kind === 'header' || it.kind === 'pads', opt = ITEM_OPTIONS[it.kind];
+  const own = it.kind === 'header' || it.kind === 'pads', opt = itemOption(it);
+  const choices = it.kind === 'module' ? Object.entries(lib.meta(it.part).options || {}) : [], eff = optionsOf(id);
   const faces = it.kind === 'module' && lib.meta(it.part).footprint.faces;
   const pins = Object.keys(info.pinOffsets).map((p) => [p, bench.goesTo(`${id}.${p}`)]).filter(([, g]) => g || own);
   const act = (a, icon, text, title, key = '') => `<button data-block-act="${a}" title="${title}"><svg class="ico"><use href="#i-${icon}"/></svg><span>${text}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`;
   $('info-body').innerHTML = `
     <header class="insp-head"><span class="sec-ico parts"><svg class="ico"><use href="#i-${it.kind === 'module' ? 'chip' : own ? 'cable' : 'board'}"/></svg></span>
-      <div><h2>${esc(itemName(id).replace(/^The (.)/, (_, c) => c.toUpperCase()))}</h2><p class="sub">${KIND_TEXT[it.kind]}</p></div></header>
+      <div><h2>${esc(itemName(id).replace(/^The (.)/, (_, c) => c.toUpperCase()))}</h2><p class="sub">${KIND_TEXT[it.kind === 'module' && !opt ? 'passives' : it.kind]}</p></div></header>
     ${value !== null ? `<label class="part-opt"><span>Value</span><input class="text" data-block-value value="${esc(value)}" spellcheck="false"></label>` : ''}
     ${opt ? `<label class="part-opt"><span>${it.kind === 'module' ? 'Mounted' : 'Cable end'}</span><select data-block-opt="${opt[0]}">${opt[1].map(([v, t]) => `<option value="${v}" ${v === (layout.items[id]?.[opt[0]] ?? opt[1][0][0]) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
     ${faces ? `<label class="part-opt"><span title="The header is soldered on either face: it changes the order of its pins on the board">Which way up</span><select data-block-opt="face">${faces.map(([v, t]) => `<option value="${v}" ${v === PB.faceOf(lib.meta(it.part).footprint, layout.items[id]) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
+    ${choices.map(([k, o]) => `<label class="part-opt"><span title="${esc(o.help || '')}">${esc(k[0].toUpperCase() + k.slice(1))}</span><select data-block-choice="${esc(k)}">${(o.values || []).map((v) => `<option value="${esc(v)}" ${v === (eff[k] ?? o.default) ? 'selected' : ''}>${esc(o.labels?.[v] || v)}</option>`).join('')}</select></label>`).join('')}
     ${own && !it.auto ? `<label class="part-opt"><span>Pins</span><input class="text" data-block-pins value="${esc(names.join(', '))}" title="Their names, separated by commas: add or remove some" spellcheck="false"></label>` : ''}
     ${own && it.auto ? '<p class="muted small">Made by dryfit for a part you connected: its pins follow the blueprint.</p>' : ''}
     <div class="part-opt"><span>First hole</span><span class="pair"><input type="number" data-block-at="0" value="${at[0] + 1}" aria-label="Column"><input type="number" data-block-at="1" value="${at[1] + 1}" aria-label="Row"></span></div>
@@ -1585,12 +1589,17 @@ async function takeOff(id) {
   select(null);
   flash(`${name} removed from the perfboard. Ctrl+Z brings it back.`, 'ok');
 }
-// value: '4.7k' · pins: ['VCC', 'GND'] · label
-async function editItem(id, { value, pins, label }) {
+// value: '4.7k' · pins: ['VCC', 'GND'] · label · options: those of a module's part
+async function editItem(id, { value, pins, label, options }) {
   if (!BOARD_DEF?.items?.[id]) throw new Error(`nothing called ${id} on the perfboard`);
   await editProject((pr) => {
     const it = pr.parts[BOARD_ID].items[id];
     if (label !== undefined) it.label = label;
+    if (options) {
+      const known = (it.kind === 'module' && lib.meta(it.part).options) || {}, bad = Object.keys(options).filter((k) => !known[k]);
+      if (bad.length) throw new Error(`${id} has no option ${bad.join(', ')} (options: ${Object.keys(known).join(', ') || 'none'})`);
+      it.options = { ...(it.options || {}), ...options };
+    }
     if (value !== undefined) {
       if (it.kind !== 'passives' || it.parts.length !== 1) throw new Error(`${id} has no value to set`);
       const o = it.parts[0].type === 'resistor' ? PB.ohms(value) : null;
@@ -1611,6 +1620,7 @@ $('info').addEventListener('change', (e) => {
   if (!id) return;
   if (t.dataset.blockValue !== undefined) editBlock({ value: t.value });
   if (t.dataset.blockPins !== undefined) editBlock({ pins: t.value.split(',').map((x) => x.trim()).filter(Boolean) });
+  if (t.dataset.blockChoice) { editBlock({ options: { [t.dataset.blockChoice]: t.value } }); return; }
   if (t.dataset.blockOpt) { changeLayout((l) => { l.items[id] = { ...l.items[id], [t.dataset.blockOpt]: t.value }; }); bench.draw(); }
   if (t.dataset.blockAt) {
     const k = Number(t.dataset.blockAt), v = Math.round(Number(t.value)) - 1;
@@ -2074,15 +2084,17 @@ const CONN_NAME = { dupont: 'Dupont plugs', angle: 'right-angle plugs' };
 const itemName = (id) => BOARD_DEF.items[id]?.label || BOARD_DEF.items[id]?.name || id;
 
 // the mounting options of the board items, generated from the project:
-// a module sits on female headers or is soldered, a header takes straight
-// Dupont plugs, a right-angle header or soldered wires
+// a module sits on female headers, is soldered on its pins or lies flat on the
+// board, a header takes straight Dupont plugs, a right-angle header, soldered
+// wires or a JST PH plug
+const itemOption = (it) => (it.kind === 'module' && lib.meta(it.part).footprint.legs ? null : ITEM_OPTIONS[it.kind]); // a component on its legs: nothing to choose
 const ITEM_OPTIONS = {
-  module: ['mount', [['socket', 'on female headers'], ['solder', 'soldered on']]],
-  header: ['conn', [['dupont', 'straight Dupont'], ['angle', '90° header'], ['solder', 'soldered wires']]],
+  module: ['mount', [['socket', 'on female headers'], ['socket-low', 'on low female headers (5 mm)'], ['solder', 'soldered on'], ['flush', 'flat against the board']]],
+  header: ['conn', [['dupont', 'straight Dupont'], ['angle', '90° header'], ['solder', 'soldered wires'], ['jst', 'JST PH (battery)']]],
 };
 function renderBoardPanel() {
   if (!BOARD_ID) return;
-  $('item-opts').innerHTML = Object.entries(BOARD_DEF.items).filter(([, it]) => ITEM_OPTIONS[it.kind]).map(([id, it]) => {
+  $('item-opts').innerHTML = Object.entries(BOARD_DEF.items).filter(([, it]) => itemOption(it)).map(([id, it]) => {
     const [opt, values] = ITEM_OPTIONS[it.kind];
     return `<div class="row"><span>${esc(itemName(id))}</span><select data-item="${esc(id)}" data-opt="${opt}">${
       values.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>`;
@@ -2122,6 +2134,7 @@ function updateDesignUi() {
     const [opt, values] = ITEM_OPTIONS[BOARD_DEF.items[sel.dataset.item].kind];
     sel.value = l.items[sel.dataset.item]?.[opt] ?? values[0][0];
   }
+  $('brd-pcb').checked = !!l.pcb;
   $('brd-real').checked = !!l.mm;
   $('brd-mm').hidden = !l.mm;
   const typed = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
@@ -2173,6 +2186,7 @@ function changeLayout(fn) {
 }
 $('rng-cols').addEventListener('input', (e) => changeLayout((l) => (l.cols = Number(e.target.value))));
 $('rng-rows').addEventListener('input', (e) => changeLayout((l) => (l.rows = Number(e.target.value))));
+$('brd-pcb').addEventListener('change', (e) => changeLayout((l) => { if (e.target.checked) l.pcb = true; else delete l.pcb; }));
 $('brd-real').addEventListener('change', (e) => {
   const { w, d } = board.report;
   changeLayout((l) => { if (e.target.checked) l.mm = [Math.ceil(w), Math.ceil(d)]; else delete l.mm; });
@@ -3243,7 +3257,17 @@ async function putOnBoard(id, at = null) {
   const stay = Object.fromEntries(Object.entries(BOARD_DEF.items).filter(([, it]) => !(it.auto && it.for === id)));
   const spot = at || freeHoles(layout, describeItems(stay), info.w, info.h, [layout.cols / 2, layout.rows / 2]);
   if (!spot) throw new Error('no free holes left on the perfboard: make it bigger, or move its blocks');
-  try { await editProject((pr) => { mountOnBoard(pr, wiringEnv(), id); target.items[id] = { at: spot }; }); } catch (err) { delete target.items[id]; throw err; }
+  // its options go with it: those of the variant too, a block has only the project's
+  const own = partOptions[id], declared = m.options || {};
+  const options = Object.fromEntries(Object.entries(optionsOf(id)).filter(([k]) => declared[k]));
+  delete partOptions[id];
+  try {
+    await editProject((pr) => {
+      mountOnBoard(pr, wiringEnv(), id);
+      if (Object.keys(options).length) pr.parts[BOARD_ID].items[id].options = options;
+      target.items[id] = { at: spot };
+    });
+  } catch (err) { delete target.items[id]; if (own) partOptions[id] = own; throw err; }
 }
 async function takeOffBoard(id) {
   if (!BOARD_DEF?.items?.[id]) throw new Error(`nothing called ${id} on the perfboard`);

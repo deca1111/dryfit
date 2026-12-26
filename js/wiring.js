@@ -439,9 +439,9 @@ export function mountPart(pr, env, id) {
     if (LINKS.has(it?.kind) && !namesOf(it).some((p) => left.has(`${item}.${p}`))) delete def.items[item];
   }
   if (def.items[id]) throw new Error(`the perfboard already has something called ${id}`);
-  const { label = m.name, labelY = 12, info } = part;
+  const { label = m.name, labelY = 12, info, options } = part;
   delete pr.parts[id];
-  def.items[id] = { kind: 'module', part: part.part, name: `The ${label}`, label, labelY, ...(info ? { info } : {}) };
+  def.items[id] = { kind: 'module', part: part.part, name: `The ${label}`, label, labelY, ...(info ? { info } : {}), ...(options ? { options } : {}) };
   for (const n of def.nets || []) n.pins = [...new Set(n.pins.map((p) => p.replace(/^=/, '')))]; // '=': not to be taken for the connector of the same name
   for (const [a, b] of direct) if (!together(pr, env, a, b)) connect(pr, env, a, b);
   relabel(before, pr, env);
@@ -453,7 +453,7 @@ export function unmountPart(pr, env, id, home) {
   if (pr.parts[id]) throw new Error(`the project already has a part called ${id}`);
   const before = clone(pr), nl = netlist(pr, env);
   delete def.items[id];
-  pr.parts[id] = { part: it.part, label: it.label || plain(it.name), ...(home ? { home } : {}), ...(it.info ? { info: it.info } : {}) };
+  pr.parts[id] = { part: it.part, label: it.label || plain(it.name), ...(home ? { home } : {}), ...(it.info ? { info: it.info } : {}), ...(it.options ? { options: it.options } : {}) };
   for (const w of pr.wires || []) for (const k of ['from', 'to']) if (w[k]?.[0] === env.boardId && split(w[k][1])[0] === id) w[k] = [id, split(w[k][1])[1]];
   const mine = (def.nets || []).flatMap((n) => n.pins.filter((p) => split(p)[0] === id).map((p) => [n, n.pins.indexOf(p), p]));
   for (const [n, i] of mine) n.pins[i] = '';

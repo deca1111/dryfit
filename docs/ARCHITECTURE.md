@@ -258,8 +258,10 @@ groups, picked, moved and opened together; each member keeps its own pose.
 
 `board` is the perfboard layout (size in holes, optional real size, standoffs,
 where each item sits, how it is turned (`rot`, quarter turns) and mounted:
-`mount` socket / solder for a module, `conn` dupont / solder / angle for a
-header; `runs`, the wires drawn by hand underneath). `parts` holds each
+`mount` socket / socket-low / solder / flush for a module, `conn` dupont /
+solder / angle / jst for a header; `runs`, the wires drawn by hand underneath;
+`pcb: true` when it is a made circuit board: only the holes it needs, tracks
+instead of wires, and no wiring step in the build guide). `parts` holds each
 part's position and its options (keys a part's model declares in its
 `options`, such as the screen's `mount`). Old `inkstation-sim` configs are
 migrated on load (`js/project.js`).
@@ -307,7 +309,10 @@ export function build(params, lib) {   // lib: the library, for parts made of ot
 A module that can sit on a perfboard declares a `footprint` in its
 `part.json` (pin rows on the 2.54 mm grid, size in holes, body position);
 see `boards/esp32-c3-supermini`. `faces` lists the ways up it can go on
-(`sensors/aht20-bmp280`: chips on top or underneath). `offGrid` says why a module
+(`sensors/aht20-bmp280`: chips on top or underneath). `legs: true` is a component
+soldered on its own legs, with no header under it (`displays/led-5mm`,
+`components/74hc595-dip16`), `note` says how in the build guide; `ownHeader: true` a module whose model has its header
+already (`components/level-shifter-4ch`). `offGrid` says why a module
 with pads off the grid cannot (the TP4056). `through` names what goes through the
 wall of an enclosure (a rocker, a USB port): Check then lists an opening to make.
 The perfboard itself is a parametric part:
