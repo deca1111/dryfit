@@ -1,0 +1,58 @@
+{
+  "id": "boards/esp32-cam",
+  "name": "ESP32-CAM (AI-Thinker)",
+  "category": "boards",
+  "tags": ["esp32", "esp32-s", "camera", "ov2640", "ov3660", "wifi", "bluetooth", "microsd", "microcontroller"],
+  "description": "40.5 × 27 mm ESP32 board with its camera (OV2640 or OV3660) folded over the microSD slot, a white flash LED and two rows of 8 pins, 22.86 mm apart. Sold with its pins soldered, on the side away from the camera. No USB: it is programmed through U0R / U0T, with IO0 to ground. IO4 also drives the flash; IO2, IO4, IO12 to IO15 are shared with the microSD card. VCC is an output (3.3 V as sold).",
+  "options": {
+    "header": {
+      "values": ["down", "none"],
+      "default": "down",
+      "labels": {
+        "down": "Pins soldered, away from the camera (as sold)",
+        "none": "No pins (bare holes)"
+      },
+      "help": "whether the two rows of pins are there"
+    },
+    "card": {
+      "values": ["none", "in"],
+      "default": "none",
+      "labels": { "none": "No microSD card", "in": "microSD card in: it sticks out about 3 mm" },
+      "help": "the card passes the edge of the board, at the end opposite the antenna"
+    }
+  },
+  "behavior": true,
+  "pins": {
+    "5V": { "role": "power" },
+    "GND": { "role": "ground" },
+    "IO12": { "role": "gpio" },
+    "IO13": { "role": "gpio" },
+    "IO15": { "role": "gpio" },
+    "IO14": { "role": "gpio" },
+    "IO2": { "role": "gpio" },
+    "IO4": { "role": "gpio" },
+    "3V3": { "role": "power" },
+    "IO16": { "role": "gpio" },
+    "IO0": { "role": "gpio" },
+    "GND_2": { "role": "ground" },
+    "VCC": { "role": "power" },
+    "U0R": { "role": "gpio" },
+    "U0T": { "role": "gpio" },
+    "GND_3": { "role": "ground" }
+  },
+  "footprint": {
+    "comment": "Where the pins fall on a 2.54 mm grid, in holes, seen from above with the camera on top and the antenna toward +X. seatMm: the underside of the plastic of its pins, which rests on the female headers; soldered, it is drawn about 1.7 mm too high. flushMm: the face of the ESP32-S module, which touches the board.",
+    "size": [16, 10],
+    "rows": [
+      { "at": [1, 0], "dir": "x", "pins": ["3V3", "IO16", "IO0", "GND_2", "VCC", "U0R", "U0T", "GND_3"] },
+      { "at": [1, 9], "dir": "x", "pins": ["5V", "GND", "IO12", "IO13", "IO15", "IO14", "IO2", "IO4"] }
+    ],
+    "body": { "at": [7, 4.5], "offsetMm": [0.41, 0], "seatMm": [6, 9.7], "flushMm": 5.2 }
+  },
+  "license": "MIT",
+  "references": [
+    "https://www.handsontec.com/dataspecs/module/ESP32-CAM.pdf",
+    "https://www.universal-solder.ca/downloads/ESP32-CAM.pdf",
+    "https://github.com/stefanct/kicad-footprints/blob/esp32-cam/RF_Module.pretty/Ai-Thinker_ESP32-CAM.kicad_mod"
+  ]
+}

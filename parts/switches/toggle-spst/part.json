@@ -1,0 +1,25 @@
+{
+  "id": "switches/toggle-spst",
+  "name": "Toggle switch, ON-OFF",
+  "category": "switches",
+  "tags": [
+    "switch",
+    "toggle",
+    "spst",
+    "on-off",
+    "panel-mount"
+  ],
+  "description": "Two-position toggle switch for a 12 mm panel hole, two screw terminals.",
+  "behavior": true,
+  "pins": {
+    "a": {
+      "role": "switch"
+    },
+    "b": {
+      "role": "switch"
+    }
+  },
+  "through": "its lever",
+  "license": "MIT",
+  "references": []
+}

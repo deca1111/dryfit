@@ -1,0 +1,32 @@
+{
+  "id": "components/buzzer-12",
+  "name": "Buzzer, 12 mm",
+  "category": "components",
+  "tags": [
+    "buzzer",
+    "beeper",
+    "active",
+    "sound"
+  ],
+  "description": "Round black buzzer, 12 mm across, on two pins 7.6 mm apart.",
+  "pins": {
+    "+": {
+      "role": "power"
+    },
+    "-": {
+      "role": "ground"
+    }
+  },
+  "footprint": {
+    "comment": "On its own pins, 3 holes apart; its case covers two rows on each side of them.",
+    "legs": true,
+    "size": [4, 5],
+    "rows": [
+      { "at": [0, 2], "dir": "x", "pins": ["+"] },
+      { "at": [3, 2], "dir": "x", "pins": ["-"] }
+    ],
+    "body": { "at": [1.5, 2], "seatMm": [5, 5] }
+  },
+  "license": "MIT",
+  "references": []
+}

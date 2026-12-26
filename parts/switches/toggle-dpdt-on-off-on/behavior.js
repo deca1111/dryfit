@@ -1,0 +1,24 @@
+// A three-position toggle: each click moves the lever one notch, A, off, B, then back.
+// The firmware stub reads its state: sim.parts.<id>.position: 'a' (COM on the
+// A lugs), 'off' or 'b'.
+const NOTCHES = ['a', 'off', 'b'];
+
+export function create({ comp, sim, label }) {
+  let way = 1;
+  const self = {
+    position: 'off',
+    set(p) {
+      if (!NOTCHES.includes(p)) return;
+      self.position = p;
+      sim.log(`${label}: ${p === 'off' ? 'off (centre)' : p.toUpperCase()}`);
+    },
+    click() {
+      const k = NOTCHES.indexOf(self.position);
+      if (!NOTCHES[k + way]) way = -way;
+      self.set(NOTCHES[k + way]);
+    },
+    frame() { comp()?.setPosition?.(self.position); },
+  };
+  self.controls = [{ key: 'position', label: label || 'Position', type: 'select', options: [['a', 'A'], ['off', 'OFF'], ['b', 'B']], get: () => self.position, set: (v) => self.set(v) }];
+  return self;
+}

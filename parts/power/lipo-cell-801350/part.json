@@ -1,0 +1,14 @@
+{
+  "id": "power/lipo-cell-801350",
+  "name": "LiPo cell 801350, 500 mAh",
+  "category": "power",
+  "tags": ["battery", "lipo", "li-po", "pouch", "801350", "cell", "3.7 V", "jst"],
+  "description": "Pouch cell, 52 × 13.3 × 8 mm with its protection board under the orange tape, 3.7 V nominal, 500 mAh. Two wires of about 55 mm leave from a corner, with a small white 2-pin plug. Usual limits for this size: 500 mA, charging and discharging (1C): set the charger to that or less. Check the polarity of the plug, it changes from one maker to another. Keep about 1 mm free around it: a pouch swells as it ages.",
+  "behavior": true,
+  "pins": {
+    "+": { "role": "battery+" },
+    "-": { "role": "battery-" }
+  },
+  "license": "MIT",
+  "references": ["https://openelab.io/products/openelab-801350-500mah-polymer-lithium-battery"]
+}

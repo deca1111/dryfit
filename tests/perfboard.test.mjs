@@ -10,10 +10,11 @@ const esp = { esp: { kind: 'module', part: 'boards/esp32-c3-supermini', name: 'T
 const at = (rot) => describeItems(esp, lib, { items: { esp: { at: [0, 0], rot } } }).esp;
 
 test('quarter turns, clockwise from above', () => {
-  assert.deepEqual([at(0).w, at(0).h, at(0).pinOffsets.GPIO5], [8, 7, [0, 0]]);
-  assert.deepEqual([at(1).w, at(1).h, at(1).pinOffsets.GPIO5], [7, 8, [6, 0]]);
-  assert.deepEqual(at(2).pinOffsets.GPIO5, [7, 6]);
-  assert.deepEqual(at(3).pinOffsets.GPIO5, [0, 7]);
+  assert.deepEqual([at(0).w, at(0).h, at(0).pinOffsets['5V']], [8, 7, [0, 0]]);
+  assert.deepEqual([at(1).w, at(1).h, at(1).pinOffsets['5V']], [7, 8, [6, 0]]);
+  assert.deepEqual(at(2).pinOffsets['5V'], [7, 6]);
+  assert.deepEqual(at(3).pinOffsets['5V'], [0, 7]);
+  assert.deepEqual(at(0).pinOffsets.GPIO5, [0, 6]); // component side up, USB toward -X
   assert.deepEqual(at(4).pinOffsets, at(0).pinOffsets);
   const h = describeItems({ h: { kind: 'header', pins: ['1', '2', '3'], dir: 'x' } }, lib, { items: { h: { at: [0, 0], rot: 1 } } }).h;
   assert.deepEqual([h.dir, h.w, h.h, h.pinOffsets[3]], ['z', 1, 3, [0, 2]]);

@@ -1,4 +1,6 @@
-// TP4056 USB-C single-cell charger with DW01 protection, USB toward -X.
+// TP4056 USB-C single-cell charger with DW01 protection, USB toward -X, component
+// side up: OUT+ is then at -z. Pads and LEDs placed from a photo of the real one
+// (within about 0.3 mm).
 import { MAT, box, rbox, anchor, led, solderBlob, textPlane } from '../../common.js';
 import * as THREE from 'three';
 
@@ -13,18 +15,18 @@ export function build() {
   }
   g.add(box(2.9, 1, 1.6, MAT.chip, 7.6, 1.7, -4.5)); // DW01
   g.add(box(3, 1, 3, MAT.chip, 7.6, 1.7, 3.8)); // 8205A dual MOSFET
-  for (const [x, z] of [[-4, -6], [-1.5, -6], [5, 6.5], [4, -1]]) g.add(box(1.6, 0.5, 0.8, MAT.chip, x, 1.45, z));
-  const ledRed = box(1.6, 0.6, 0.8, led(0xff2a1a), -6.2, 1.5, 5.6);
-  const ledBlue = box(1.6, 0.6, 0.8, led(0x3a7bff), -6.2, 1.5, -5.6);
+  for (const [x, z] of [[-4, 6], [-1.5, 6], [5, 6.5], [4, -1]]) g.add(box(1.6, 0.5, 0.8, MAT.chip, x, 1.45, z));
+  const ledRed = box(3.2, 0.6, 1.2, led(0xff2a1a), -5.6, 1.5, -7.3);
+  const ledBlue = box(3.2, 0.6, 1.2, led(0x3a7bff), -0.6, 1.5, -7.3);
   g.add(ledRed, ledBlue);
   const anchors = {};
-  for (const [pin, z] of [['OUT+', 6.6], ['B+', 2.3], ['B-', -2.3], ['OUT-', -6.6]]) {
-    g.add(box(2.4, 0.1, 2.4, MAT.tin, 12.6, 1.25, z));
-    g.add(solderBlob(12.6, 1.25, z));
+  for (const [pin, z] of [['OUT+', -7], ['B+', -3.6], ['B-', 3.6], ['OUT-', 7]]) {
+    g.add(box(2.2, 0.1, 2.2, MAT.tin, 11, 1.25, z));
+    g.add(solderBlob(11, 1.25, z));
     const t = textPlane([pin], 5, 2, { size: 1.1, color: '#f4f4f4' });
-    t.position.set(9.6, 1.22, z);
+    t.position.set(8, 1.22, z);
     g.add(t);
-    anchors[pin] = anchor(12.6, 1.9, z, 1, 0.9, 0);
+    anchors[pin] = anchor(11, 1.9, z, 1, 0.9, 0);
   }
   const t = textPlane(['TP4056'], 7, 2, { size: 1.2, color: '#e9f0ff' });
   t.position.set(1, 1.22, -5.5);

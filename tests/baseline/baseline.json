@@ -1,11 +1,11 @@
 {
- "capturedAt": "2026-12-20",
+ "capturedAt": "2026-12-25",
  "configs": {
   "premier-essai.json": {
    "electronics": [
-    112,
+    111.9,
     50.1,
-    114
+    113.6
    ],
    "board": {
     "cols": 18,
@@ -65,7 +65,7 @@
       180
      ],
      "size": [
-      49.3,
+      47.2,
       29.2,
       27.8
      ]
@@ -82,9 +82,9 @@
       0
      ],
      "size": [
-      92,
-      37.1,
-      25.9
+      91.8,
+      35.5,
+      25.2
      ]
     },
     "sensor": {
@@ -176,11 +176,11 @@
    "geo": {
     "board": {
      "meshes": 121,
-     "vol": 14993.3
+     "vol": 13789.1
     },
     "screen": {
-     "meshes": 23,
-     "vol": 8407.3
+     "meshes": 22,
+     "vol": 8005.7
     },
     "sensor": {
      "meshes": 12,
@@ -188,7 +188,7 @@
     },
     "tp": {
      "meshes": 33,
-     "vol": 847.4
+     "vol": 850.1
     },
     "battery": {
      "meshes": 13,
@@ -259,12 +259,12 @@
    "fits": {},
    "cables": [
     {
-     "name": "Écran · 8 fils",
+     "name": "E-paper screen · 8 wires",
      "ok": false,
-     "length": 10.7,
+     "length": 10.9,
      "buy": [
       15,
-      4.3
+      4.1
      ],
      "room": [
       [
@@ -279,7 +279,7 @@
      "problems": 2
     },
     {
-     "name": "Capteur · 4 fils",
+     "name": "AHT20 + BMP280 sensor · 4 wires",
      "ok": false,
      "length": 13,
      "buy": [
@@ -301,9 +301,9 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 9,
+     "length": 9.1,
      "buy": [
-      10,
+      11,
       1
      ],
      "room": [
@@ -321,7 +321,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 7,
+     "length": 6.9,
      "buy": [
       8,
       1
@@ -332,7 +332,7 @@
        3
       ],
       [
-       60,
+       4.5,
        3
       ]
      ],
@@ -341,14 +341,14 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": false,
-     "length": 7.5,
+     "length": 7.2,
      "buy": [
       9,
       1
      ],
      "room": [
       [
-       5.4,
+       60,
        3
       ],
       [
@@ -380,15 +380,15 @@
     },
     {
      "name": "TP4056 OUT− → board ground",
-     "ok": false,
-     "length": 5.6,
+     "ok": true,
+     "length": 4.8,
      "buy": [
-      7,
+      6,
       1
      ],
      "room": [
       [
-       60,
+       5.8,
        3
       ],
       [
@@ -396,7 +396,7 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "button → GPIO5",
@@ -444,7 +444,7 @@
    "electronics": [
     101,
     50.1,
-    41.7
+    41.4
    ],
    "board": {
     "cols": 18,
@@ -504,7 +504,7 @@
       180
      ],
      "size": [
-      49.3,
+      47.2,
       29.2,
       27.8
      ]
@@ -521,9 +521,9 @@
       0
      ],
      "size": [
-      92,
-      37.1,
-      25.9
+      91.8,
+      35.5,
+      25.2
      ]
     },
     "sensor": {
@@ -615,11 +615,11 @@
    "geo": {
     "board": {
      "meshes": 121,
-     "vol": 14993.3
+     "vol": 13789.1
     },
     "screen": {
-     "meshes": 23,
-     "vol": 8407.3
+     "meshes": 22,
+     "vol": 8005.7
     },
     "sensor": {
      "meshes": 12,
@@ -627,7 +627,7 @@
     },
     "tp": {
      "meshes": 33,
-     "vol": 847.4
+     "vol": 850.1
     },
     "battery": {
      "meshes": 13,
@@ -680,7 +680,7 @@
     {
      "pair": "board|screen",
      "depth": 2.2,
-     "contacts": 27
+     "contacts": 20
     }
    ],
    "collisionsWithShapes": [
@@ -697,7 +697,7 @@
     {
      "pair": "board|screen",
      "depth": 2.2,
-     "contacts": 27
+     "contacts": 20
     },
     {
      "pair": "board|shape1",
@@ -706,23 +706,23 @@
     },
     {
      "pair": "screen|shape1",
-     "depth": 2.2,
-     "contacts": 6
+     "depth": 1.5,
+     "contacts": 4
     }
    ],
    "fits": {},
    "cables": [
     {
-     "name": "Écran · 8 fils",
+     "name": "E-paper screen · 8 wires",
      "ok": false,
-     "length": 6.5,
+     "length": 6.9,
      "buy": [
       10,
-      3.5
+      3.1
      ],
      "room": [
       [
-       26.6,
+       60,
        3
       ],
       [
@@ -733,7 +733,7 @@
      "problems": 3
     },
     {
-     "name": "Capteur · 4 fils",
+     "name": "AHT20 + BMP280 sensor · 4 wires",
      "ok": false,
      "length": 14.8,
      "buy": [
@@ -755,9 +755,9 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 9,
+     "length": 9.1,
      "buy": [
-      10,
+      11,
       1
      ],
      "room": [
@@ -775,7 +775,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 7,
+     "length": 6.9,
      "buy": [
       8,
       1
@@ -786,7 +786,7 @@
        3
       ],
       [
-       60,
+       4.5,
        3
       ]
      ],
@@ -795,14 +795,14 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": false,
-     "length": 7.5,
+     "length": 7.2,
      "buy": [
       9,
       1
      ],
      "room": [
       [
-       5.4,
+       60,
        3
       ],
       [
@@ -834,15 +834,15 @@
     },
     {
      "name": "TP4056 OUT− → board ground",
-     "ok": false,
-     "length": 5.6,
+     "ok": true,
+     "length": 4.8,
      "buy": [
-      7,
+      6,
       1
      ],
      "room": [
       [
-       60,
+       5.8,
        3
       ],
       [
@@ -850,7 +850,7 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "button → GPIO5",
@@ -898,7 +898,7 @@
    "electronics": [
     101,
     50.1,
-    41.7
+    41.4
    ],
    "board": {
     "cols": 18,
@@ -958,7 +958,7 @@
       180
      ],
      "size": [
-      49.3,
+      47.2,
       29.2,
       27.8
      ]
@@ -975,9 +975,9 @@
       0
      ],
      "size": [
-      92,
-      37.1,
-      25.9
+      91.8,
+      35.5,
+      25.2
      ]
     },
     "sensor": {
@@ -1069,11 +1069,11 @@
    "geo": {
     "board": {
      "meshes": 121,
-     "vol": 14993.3
+     "vol": 13789.1
     },
     "screen": {
-     "meshes": 23,
-     "vol": 8407.3
+     "meshes": 22,
+     "vol": 8005.7
     },
     "sensor": {
      "meshes": 12,
@@ -1081,7 +1081,7 @@
     },
     "tp": {
      "meshes": 33,
-     "vol": 847.4
+     "vol": 850.1
     },
     "battery": {
      "meshes": 13,
@@ -1157,7 +1157,7 @@
     {
      "pair": "board|screen",
      "depth": 2.2,
-     "contacts": 27
+     "contacts": 20
     }
    ],
    "collisionsWithShapes": [
@@ -1179,7 +1179,7 @@
     {
      "pair": "board|screen",
      "depth": 2.2,
-     "contacts": 27
+     "contacts": 20
     },
     {
      "pair": "board|shape1",
@@ -1198,13 +1198,13 @@
     },
     {
      "pair": "screen|shape1",
-     "depth": 2.2,
-     "contacts": 6
+     "depth": 1.5,
+     "contacts": 4
     },
     {
      "pair": "screen|shape2",
-     "depth": 23.6,
-     "contacts": 46
+     "depth": 23.1,
+     "contacts": 44
     },
     {
      "pair": "sensor|shape2",
@@ -1230,16 +1230,16 @@
    "fits": {},
    "cables": [
     {
-     "name": "Écran · 8 fils",
+     "name": "E-paper screen · 8 wires",
      "ok": false,
-     "length": 6.5,
+     "length": 6.9,
      "buy": [
       10,
-      3.5
+      3.1
      ],
      "room": [
       [
-       26.6,
+       60,
        3
       ],
       [
@@ -1250,7 +1250,7 @@
      "problems": 3
     },
     {
-     "name": "Capteur · 4 fils",
+     "name": "AHT20 + BMP280 sensor · 4 wires",
      "ok": false,
      "length": 14.8,
      "buy": [
@@ -1272,9 +1272,9 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 9,
+     "length": 9.1,
      "buy": [
-      10,
+      11,
       1
      ],
      "room": [
@@ -1292,7 +1292,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 7,
+     "length": 6.9,
      "buy": [
       8,
       1
@@ -1303,7 +1303,7 @@
        3
       ],
       [
-       60,
+       4.5,
        3
       ]
      ],
@@ -1312,14 +1312,14 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": false,
-     "length": 7.5,
+     "length": 7.2,
      "buy": [
       9,
       1
      ],
      "room": [
       [
-       5.4,
+       60,
        3
       ],
       [
@@ -1351,15 +1351,15 @@
     },
     {
      "name": "TP4056 OUT− → board ground",
-     "ok": false,
-     "length": 5.6,
+     "ok": true,
+     "length": 4.8,
      "buy": [
-      7,
+      6,
       1
      ],
      "room": [
       [
-       60,
+       5.8,
        3
       ],
       [
@@ -1367,7 +1367,7 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "button → GPIO5",
@@ -1475,7 +1475,7 @@
       0
      ],
      "size": [
-      49.3,
+      47.2,
       16.1,
       29.4
      ]
@@ -1492,9 +1492,9 @@
       0
      ],
      "size": [
-      92,
-      37.1,
-      25.9
+      91.8,
+      35.5,
+      25.2
      ]
     },
     "sensor": {
@@ -1586,11 +1586,11 @@
    "geo": {
     "board": {
      "meshes": 121,
-     "vol": 14993.3
+     "vol": 13789.1
     },
     "screen": {
-     "meshes": 23,
-     "vol": 8407.3
+     "meshes": 22,
+     "vol": 8005.7
     },
     "sensor": {
      "meshes": 12,
@@ -1598,7 +1598,7 @@
     },
     "tp": {
      "meshes": 33,
-     "vol": 847.4
+     "vol": 850.1
     },
     "battery": {
      "meshes": 13,
@@ -1682,8 +1682,8 @@
     },
     {
      "pair": "screen|shape18",
-     "depth": 25.8,
-     "contacts": 69
+     "depth": 25.7,
+     "contacts": 66
     },
     {
      "pair": "sensor|shape18",
@@ -1735,12 +1735,12 @@
    },
    "cables": [
     {
-     "name": "Écran · 8 fils",
+     "name": "E-paper screen · 8 wires",
      "ok": false,
-     "length": 11.1,
+     "length": 12,
      "buy": [
       15,
-      3.9
+      3
      ],
      "room": [
       [
@@ -1755,12 +1755,12 @@
      "problems": 3
     },
     {
-     "name": "Capteur · 4 fils",
+     "name": "AHT20 + BMP280 sensor · 4 wires",
      "ok": false,
-     "length": 5.7,
+     "length": 4.2,
      "buy": [
       10,
-      4.3
+      5.8
      ],
      "room": [
       [
@@ -1788,7 +1788,7 @@
        3
       ],
       [
-       6,
+       11.2,
        3
       ]
      ],
@@ -1797,7 +1797,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 5.3,
+     "length": 5.1,
      "buy": [
       7,
       1
@@ -1808,7 +1808,7 @@
        3
       ],
       [
-       11.2,
+       8.8,
        3
       ]
      ],
@@ -1816,15 +1816,15 @@
     },
     {
      "name": "TP4056 OUT+ → switch",
-     "ok": false,
-     "length": 3.7,
+     "ok": true,
+     "length": 4.3,
      "buy": [
-      5,
+      6,
       1
      ],
      "room": [
       [
-       3.2,
+       27.1,
        3
       ],
       [
@@ -1832,12 +1832,12 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "switch → board (BAT+)",
      "ok": true,
-     "length": 6.3,
+     "length": 6.2,
      "buy": [
       8,
       1
@@ -1857,14 +1857,14 @@
     {
      "name": "TP4056 OUT− → board ground",
      "ok": true,
-     "length": 3.6,
+     "length": 4,
      "buy": [
       5,
       1
      ],
      "room": [
       [
-       26.3,
+       11.2,
        3
       ],
       [
@@ -1980,7 +1980,7 @@
       0
      ],
      "size": [
-      49.3,
+      47.2,
       16.1,
       29.4
      ]
@@ -1997,9 +1997,9 @@
       0
      ],
      "size": [
-      92,
-      37.1,
-      25.9
+      91.8,
+      35.5,
+      25.2
      ]
     },
     "sensor": {
@@ -2091,11 +2091,11 @@
    "geo": {
     "board": {
      "meshes": 121,
-     "vol": 14993.3
+     "vol": 13789.1
     },
     "screen": {
-     "meshes": 23,
-     "vol": 8407.3
+     "meshes": 22,
+     "vol": 8005.7
     },
     "sensor": {
      "meshes": 12,
@@ -2103,7 +2103,7 @@
     },
     "tp": {
      "meshes": 33,
-     "vol": 847.4
+     "vol": 850.1
     },
     "battery": {
      "meshes": 13,
@@ -2187,8 +2187,8 @@
     },
     {
      "pair": "screen|shape18",
-     "depth": 25.8,
-     "contacts": 69
+     "depth": 25.7,
+     "contacts": 66
     },
     {
      "pair": "sensor|shape18",
@@ -2240,12 +2240,12 @@
    },
    "cables": [
     {
-     "name": "Écran · 8 fils",
+     "name": "E-paper screen · 8 wires",
      "ok": false,
-     "length": 11.1,
+     "length": 12,
      "buy": [
       15,
-      3.9
+      3
      ],
      "room": [
       [
@@ -2260,12 +2260,12 @@
      "problems": 3
     },
     {
-     "name": "Capteur · 4 fils",
+     "name": "AHT20 + BMP280 sensor · 4 wires",
      "ok": false,
-     "length": 5.7,
+     "length": 4.2,
      "buy": [
       10,
-      4.3
+      5.8
      ],
      "room": [
       [
@@ -2293,7 +2293,7 @@
        3
       ],
       [
-       6,
+       11.2,
        3
       ]
      ],
@@ -2302,7 +2302,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 5.3,
+     "length": 5.1,
      "buy": [
       7,
       1
@@ -2313,7 +2313,7 @@
        3
       ],
       [
-       11.2,
+       8.8,
        3
       ]
      ],
@@ -2321,15 +2321,15 @@
     },
     {
      "name": "TP4056 OUT+ → switch",
-     "ok": false,
-     "length": 3.7,
+     "ok": true,
+     "length": 4.3,
      "buy": [
-      5,
+      6,
       1
      ],
      "room": [
       [
-       3.2,
+       27.1,
        3
       ],
       [
@@ -2337,12 +2337,12 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "switch → board (BAT+)",
      "ok": true,
-     "length": 6.3,
+     "length": 6.2,
      "buy": [
       8,
       1
@@ -2362,14 +2362,14 @@
     {
      "name": "TP4056 OUT− → board ground",
      "ok": true,
-     "length": 3.6,
+     "length": 4,
      "buy": [
       5,
       1
      ],
      "room": [
       [
-       26.3,
+       11.2,
        3
       ],
       [
@@ -2489,7 +2489,7 @@
       0
      ],
      "size": [
-      49.3,
+      47.2,
       16.1,
       29.4
      ]
@@ -2506,9 +2506,9 @@
       0
      ],
      "size": [
-      92,
-      32.5,
-      32.5
+      91.8,
+      31.4,
+      31.4
      ]
     },
     "sensor": {
@@ -2600,11 +2600,11 @@
    "geo": {
     "board": {
      "meshes": 121,
-     "vol": 14993.3
+     "vol": 13789.1
     },
     "screen": {
-     "meshes": 23,
-     "vol": 8407.3
+     "meshes": 22,
+     "vol": 8005.7
     },
     "sensor": {
      "meshes": 12,
@@ -2612,7 +2612,7 @@
     },
     "tp": {
      "meshes": 33,
-     "vol": 847.4
+     "vol": 850.1
     },
     "battery": {
      "meshes": 13,
@@ -2666,7 +2666,7 @@
     {
      "pair": "board|shape22",
      "depth": 18.6,
-     "contacts": 362
+     "contacts": 363
     },
     {
      "pair": "button|shape22",
@@ -2676,7 +2676,7 @@
     {
      "pair": "screen|shape22",
      "depth": 30,
-     "contacts": 69
+     "contacts": 66
     },
     {
      "pair": "sensor|shape22",
@@ -2697,8 +2697,8 @@
    "fits": {
     "shape22": {
      "board": {
-      "fits": false,
-      "outside": 2
+      "fits": true,
+      "outside": 0
      },
      "screen": {
       "fits": true,
@@ -2728,7 +2728,7 @@
    },
    "cables": [
     {
-     "name": "Écran · 8 fils",
+     "name": "E-paper screen · 8 wires",
      "ok": true,
      "length": 4,
      "buy": [
@@ -2741,14 +2741,14 @@
        3
       ],
       [
-       29,
+       35.4,
        20
       ]
      ],
      "problems": 0
     },
     {
-     "name": "Capteur · 4 fils",
+     "name": "AHT20 + BMP280 sensor · 4 wires",
      "ok": true,
      "length": 5.4,
      "buy": [
@@ -2770,7 +2770,7 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.3,
+     "length": 8.6,
      "buy": [
       10,
       1
@@ -2790,7 +2790,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 4.4,
+     "length": 4,
      "buy": [
       6,
       1
@@ -2810,9 +2810,9 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": true,
-     "length": 3.5,
+     "length": 4.6,
      "buy": [
-      5,
+      6,
       1
      ],
      "room": [
@@ -2850,9 +2850,9 @@
     {
      "name": "TP4056 OUT− → board ground",
      "ok": true,
-     "length": 6.5,
+     "length": 5.1,
      "buy": [
-      8,
+      7,
       1
      ],
      "room": [
@@ -2911,7 +2911,7 @@
   },
   "cube-compact-v3-claude.json": {
    "electronics": [
-    98.5,
+    98.4,
     53,
     47.2
    ],
@@ -2998,9 +2998,9 @@
       0
      ],
      "size": [
-      92,
-      37.1,
-      25.9
+      91.8,
+      35.5,
+      25.2
      ]
     },
     "sensor": {
@@ -3092,11 +3092,11 @@
    "geo": {
     "board": {
      "meshes": 121,
-     "vol": 19033.1
+     "vol": 17269.5
     },
     "screen": {
-     "meshes": 23,
-     "vol": 8407.3
+     "meshes": 22,
+     "vol": 8005.7
     },
     "sensor": {
      "meshes": 12,
@@ -3104,7 +3104,7 @@
     },
     "tp": {
      "meshes": 33,
-     "vol": 847.4
+     "vol": 850.1
     },
     "battery": {
      "meshes": 13,
@@ -3633,7 +3633,7 @@
     {
      "pair": "screen|shape303",
      "depth": 24.9,
-     "contacts": 57
+     "contacts": 54
     },
     {
      "pair": "sensor|shape303",
@@ -3795,12 +3795,12 @@
    },
    "cables": [
     {
-     "name": "Écran · 8 fils",
+     "name": "E-paper screen · 8 wires",
      "ok": true,
-     "length": 5.1,
+     "length": 4.7,
      "buy": [
       10,
-      4.9
+      5.3
      ],
      "room": [
       [
@@ -3815,7 +3815,7 @@
      "problems": 0
     },
     {
-     "name": "Capteur · 4 fils",
+     "name": "AHT20 + BMP280 sensor · 4 wires",
      "ok": true,
      "length": 4.9,
      "buy": [
@@ -3837,9 +3837,9 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8,
+     "length": 8.1,
      "buy": [
-      9,
+      10,
       1
      ],
      "room": [
@@ -3848,7 +3848,7 @@
        3
       ],
       [
-       33.8,
+       37,
        3
       ]
      ],
@@ -3857,7 +3857,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 6.3,
+     "length": 6.2,
      "buy": [
       8,
       1
@@ -3868,7 +3868,7 @@
        3
       ],
       [
-       35.6,
+       34,
        3
       ]
      ],
@@ -3877,18 +3877,18 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": true,
-     "length": 3.5,
+     "length": 4.2,
      "buy": [
-      5,
+      6,
       1
      ],
      "room": [
       [
-       35.5,
+       49.5,
        3
       ],
       [
-       8.9,
+       9,
        3
       ]
      ],
@@ -3917,18 +3917,18 @@
     {
      "name": "TP4056 OUT− → board ground",
      "ok": true,
-     "length": 5.6,
+     "length": 4.6,
      "buy": [
-      7,
+      6,
       1
      ],
      "room": [
       [
-       44.6,
+       35.9,
        3
       ],
       [
-       4.6,
+       4.8,
        3
       ]
      ],
@@ -3968,7 +3968,7 @@
        3
       ],
       [
-       4.6,
+       4.8,
        3
       ]
      ],
@@ -4057,9 +4057,9 @@
       0
      ],
      "size": [
-      92,
-      37.1,
-      25.9
+      91.8,
+      35.5,
+      25.2
      ]
     },
     "sensor": {
@@ -4151,11 +4151,11 @@
    "geo": {
     "board": {
      "meshes": 139,
-     "vol": 30111.9
+     "vol": 27704.6
     },
     "screen": {
-     "meshes": 23,
-     "vol": 8407.3
+     "meshes": 22,
+     "vol": 8005.7
     },
     "sensor": {
      "meshes": 12,
@@ -4163,7 +4163,7 @@
     },
     "tp": {
      "meshes": 33,
-     "vol": 847.4
+     "vol": 850.1
     },
     "battery": {
      "meshes": 13,
@@ -4215,13 +4215,13 @@
     },
     {
      "pair": "board|sensor",
-     "depth": 1.1,
-     "contacts": 3
+     "depth": 2.1,
+     "contacts": 5
     },
     {
      "pair": "board|tp",
      "depth": 0.9,
-     "contacts": 6
+     "contacts": 5
     }
    ],
    "collisionsWithShapes": [
@@ -4237,8 +4237,8 @@
     },
     {
      "pair": "board|sensor",
-     "depth": 1.1,
-     "contacts": 3
+     "depth": 2.1,
+     "contacts": 5
     },
     {
      "pair": "board|shape18",
@@ -4248,7 +4248,7 @@
     {
      "pair": "board|tp",
      "depth": 0.9,
-     "contacts": 6
+     "contacts": 5
     },
     {
      "pair": "button|shape18",
@@ -4257,8 +4257,8 @@
     },
     {
      "pair": "screen|shape18",
-     "depth": 25.8,
-     "contacts": 69
+     "depth": 25.7,
+     "contacts": 66
     },
     {
      "pair": "sensor|shape18",
@@ -4310,12 +4310,12 @@
    },
    "cables": [
     {
-     "name": "Écran · 8 fils",
+     "name": "E-paper screen · 8 wires",
      "ok": false,
-     "length": 11.2,
+     "length": 11.7,
      "buy": [
       15,
-      3.8
+      3.3
      ],
      "room": [
       [
@@ -4330,7 +4330,7 @@
      "problems": 3
     },
     {
-     "name": "Capteur · 4 fils",
+     "name": "AHT20 + BMP280 sensor · 4 wires",
      "ok": false,
      "length": 9.3,
      "buy": [
@@ -4372,7 +4372,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 5.4,
+     "length": 5.1,
      "buy": [
       7,
       1
@@ -4392,9 +4392,9 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": true,
-     "length": 3.8,
+     "length": 4.3,
      "buy": [
-      5,
+      6,
       1
      ],
      "room": [
@@ -4432,14 +4432,14 @@
     {
      "name": "TP4056 OUT− → board ground",
      "ok": false,
-     "length": 2.5,
+     "length": 3.3,
      "buy": [
-      4,
+      5,
       1
      ],
      "room": [
       [
-       11.2,
+       0.3,
        3
       ],
       [
@@ -4447,7 +4447,7 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 2
     },
     {
      "name": "button → GPIO5",
@@ -4555,7 +4555,7 @@
       0
      ],
      "size": [
-      49.3,
+      47.2,
       14.7,
       36.2
      ]
@@ -4572,9 +4572,9 @@
       0
      ],
      "size": [
-      92,
-      37.1,
-      25.9
+      91.8,
+      35.5,
+      25.2
      ]
     },
     "sensor": {
@@ -4666,11 +4666,11 @@
    "geo": {
     "board": {
      "meshes": 129,
-     "vol": 14998.8
+     "vol": 13794.7
     },
     "screen": {
-     "meshes": 23,
-     "vol": 8407.3
+     "meshes": 22,
+     "vol": 8005.7
     },
     "sensor": {
      "meshes": 12,
@@ -4678,7 +4678,7 @@
     },
     "tp": {
      "meshes": 33,
-     "vol": 847.4
+     "vol": 850.1
     },
     "battery": {
      "meshes": 13,
@@ -4762,8 +4762,8 @@
     },
     {
      "pair": "screen|shape18",
-     "depth": 25.8,
-     "contacts": 69
+     "depth": 25.7,
+     "contacts": 66
     },
     {
      "pair": "sensor|shape18",
@@ -4815,12 +4815,12 @@
    },
    "cables": [
     {
-     "name": "Écran · 8 fils",
+     "name": "E-paper screen · 8 wires",
      "ok": false,
-     "length": 10.3,
+     "length": 10.9,
      "buy": [
       15,
-      4.7
+      4.1
      ],
      "room": [
       [
@@ -4832,15 +4832,15 @@
        20
       ]
      ],
-     "problems": 2
+     "problems": 3
     },
     {
-     "name": "Capteur · 4 fils",
+     "name": "AHT20 + BMP280 sensor · 4 wires",
      "ok": false,
-     "length": 5.7,
+     "length": 4.2,
      "buy": [
       10,
-      4.3
+      5.8
      ],
      "room": [
       [
@@ -4868,7 +4868,7 @@
        3
       ],
       [
-       6,
+       11.2,
        3
       ]
      ],
@@ -4877,7 +4877,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 5.3,
+     "length": 5.1,
      "buy": [
       7,
       1
@@ -4888,7 +4888,7 @@
        3
       ],
       [
-       11.2,
+       8.8,
        3
       ]
      ],
@@ -4896,15 +4896,15 @@
     },
     {
      "name": "TP4056 OUT+ → switch",
-     "ok": false,
-     "length": 3.7,
+     "ok": true,
+     "length": 4.3,
      "buy": [
-      5,
+      6,
       1
      ],
      "room": [
       [
-       3.2,
+       27.1,
        3
       ],
       [
@@ -4912,12 +4912,12 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "switch → board (BAT+)",
      "ok": true,
-     "length": 6.3,
+     "length": 6.2,
      "buy": [
       8,
       1
@@ -4937,14 +4937,14 @@
     {
      "name": "TP4056 OUT− → board ground",
      "ok": true,
-     "length": 3.6,
+     "length": 4,
      "buy": [
       5,
       1
      ],
      "room": [
       [
-       26.3,
+       11.2,
        3
       ],
       [
@@ -5060,7 +5060,7 @@
       0
      ],
      "size": [
-      56.1,
+      54,
       20.3,
       29.4
      ]
@@ -5077,9 +5077,9 @@
       0
      ],
      "size": [
-      92,
-      37.1,
-      25.9
+      91.8,
+      35.5,
+      25.2
      ]
     },
     "sensor": {
@@ -5171,11 +5171,11 @@
    "geo": {
     "board": {
      "meshes": 141,
-     "vol": 15546.5
+     "vol": 14342.4
     },
     "screen": {
-     "meshes": 23,
-     "vol": 8407.3
+     "meshes": 22,
+     "vol": 8005.7
     },
     "sensor": {
      "meshes": 12,
@@ -5183,7 +5183,7 @@
     },
     "tp": {
      "meshes": 33,
-     "vol": 847.4
+     "vol": 850.1
     },
     "battery": {
      "meshes": 13,
@@ -5267,8 +5267,8 @@
     },
     {
      "pair": "screen|shape18",
-     "depth": 25.8,
-     "contacts": 69
+     "depth": 25.7,
+     "contacts": 66
     },
     {
      "pair": "sensor|shape18",
@@ -5320,11 +5320,11 @@
    },
    "cables": [
     {
-     "name": "Écran · 8 fils",
-     "ok": true,
-     "length": 11.5,
+     "name": "E-paper screen · 8 wires",
+     "ok": false,
+     "length": 10.9,
      "buy": [
-      13,
+      12,
       1
      ],
      "room": [
@@ -5337,15 +5337,15 @@
        3
       ]
      ],
-     "problems": 0
+     "problems": 1
     },
     {
-     "name": "Capteur · 4 fils",
+     "name": "AHT20 + BMP280 sensor · 4 wires",
      "ok": false,
-     "length": 7.9,
+     "length": 7.5,
      "buy": [
       10,
-      2.1
+      2.5
      ],
      "room": [
       [
@@ -5357,12 +5357,12 @@
        20
       ]
      ],
-     "problems": 2
+     "problems": 3
     },
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.7,
+     "length": 8.8,
      "buy": [
       10,
       1
@@ -5373,7 +5373,7 @@
        3
       ],
       [
-       6.6,
+       11.2,
        3
       ]
      ],
@@ -5382,7 +5382,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 5.3,
+     "length": 5.1,
      "buy": [
       7,
       1
@@ -5393,7 +5393,7 @@
        3
       ],
       [
-       11.2,
+       8.8,
        3
       ]
      ],
@@ -5402,14 +5402,14 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": true,
-     "length": 3.4,
+     "length": 4.3,
      "buy": [
-      5,
+      6,
       1
      ],
      "room": [
       [
-       11.2,
+       27.1,
        3
       ],
       [
@@ -5442,14 +5442,14 @@
     {
      "name": "TP4056 OUT− → board ground",
      "ok": true,
-     "length": 3.6,
+     "length": 4.3,
      "buy": [
-      5,
+      6,
       1
      ],
      "room": [
       [
-       26.3,
+       11.2,
        3
       ],
       [
