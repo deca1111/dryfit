@@ -1,6 +1,6 @@
 {
   "id": "displays/led-5mm",
-  "name": "LED, 5 mm, clear",
+  "name": "LED, 5 mm",
   "category": "displays",
   "tags": [
     "led",
@@ -8,7 +8,7 @@
     "5mm",
     "panel-mount"
   ],
-  "description": "Clear round 5 mm LED on its two legs, the longer one (A) on the left.",
+  "description": "Round 5 mm LED on its two legs, the longer one (A) on the left. Its lens is clear for a white one, tinted for the others.",
   "pins": {
     "A": {
       "role": "gpio"
@@ -22,7 +22,7 @@
     "color": {
       "values": ["white", "red", "green", "blue", "yellow"],
       "default": "white",
-      "help": "the colour of its light: its lens is clear"
+      "help": "the colour of its light and of its lens"
     }
   },
   "behavior": true,
