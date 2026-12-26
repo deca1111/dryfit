@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describeItems, pinHoles, wiresUnder, drawRun, cutRun, forgetRuns, cleanRuns, ohms, ohmsText, bandsOf, itemFrom } from '../parts/prototyping/perfboard/layout.js';
+import { describeItems, mountOf, pinHoles, wiresUnder, drawRun, cutRun, forgetRuns, cleanRuns, ohms, ohmsText, bandsOf, itemFrom } from '../parts/prototyping/perfboard/layout.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 const lib = { meta: (id) => json(`parts/${id}/part.json`) };
@@ -25,6 +25,25 @@ test('a module whose header goes on either face', () => {
   assert.deepEqual(pins({}), { SCL: [1, 0], GND: [2, 0], SDA: [3, 0], VDD: [4, 0] }); // chips on top
   assert.deepEqual(pins({ face: 'flat' }).SCL, [1, 4]);
   assert.deepEqual(pins({ rot: 2 }), { SCL: [4, 4], GND: [3, 4], SDA: [2, 4], VDD: [1, 4] });
+});
+
+test('a component on its own legs has no choice of mount', () => {
+  assert.equal(mountOf({}, undefined), 'socket');
+  assert.equal(mountOf({}, { mount: 'flush' }), 'flush');
+  assert.equal(mountOf({ legs: true }, { mount: 'socket' }), 'solder');
+});
+
+test('the footprints of the library: every pin exists, once, in its own hole', () => {
+  for (const id of json('parts/index.json')) {
+    const { footprint: fp, pins } = json(`parts/${id}/part.json`);
+    if (!fp) continue;
+    const { pinOffsets, w, h } = describeItems({ x: { kind: 'module', part: id, name: id } }, lib).x, names = fp.rows.flatMap((r) => r.pins);
+    assert.equal(new Set(names).size, names.length, id);
+    for (const p of names) assert.ok(pins[p], `${id}: ${p}`);
+    const holes = Object.values(pinOffsets);
+    assert.equal(new Set(holes.map(String)).size, holes.length, id);
+    for (const [i, j] of holes) assert.ok(i >= 0 && j >= 0 && i < w && j < h, id);
+  }
 });
 
 // four pads in a row, 0 3 6 9, and one apart

@@ -148,6 +148,15 @@ test('a loose module goes on the board: the connector of its cables leaves', () 
   assert.deepEqual(flat(), before);
 });
 
+test('the options of a module go on the board with it, and come back', () => {
+  const pr = weather(), e = env(pr);
+  pr.parts.sensor.options = { header: 'none' };
+  mountPart(pr, e, 'sensor');
+  assert.deepEqual(pr.parts.board.items.sensor.options, { header: 'none' });
+  unmountPart(pr, e, 'sensor');
+  assert.deepEqual(pr.parts.sensor.options, { header: 'none' });
+});
+
 test('the pins of a header can be renamed, added and taken away', () => {
   const pr = weather(), e = env(pr), was = pinsWith(pr, e, 'sensor.SCL');
   const names = pr.parts.board.items.sensor.pins;

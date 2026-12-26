@@ -12,13 +12,16 @@
 //   netColors  colour of each net kind, for the insulated jumpers
 //
 // ITEM KINDS (positions inside an item are in holes, from its top-left hole):
-//   module    a library part on its pin rows: { kind, part, name }
+//   module    a library part on its pin rows: { kind, part, name, options? }
 //             its footprint (pin rows, size, body position) comes from its part.json;
 //             layout options: mount 'socket' (female headers, 8.5 mm high, removable, default),
 //             'socket-low' (the same, 5 mm high: the pins of the module may need a trim),
 //             'solder' (on its own pins) or 'flush' (flat against the board, no plastic
 //             between them: the lowest and the stiffest); face, when the footprint has `faces` (its header can be
 //             soldered on either face): 'over' (the model turned over) or 'flat'
+//             a footprint with `legs` is a component soldered on its own legs (no choice of
+//             mount), one with `ownHeader` a module whose model has its header already;
+//             its model is built with onBoard: true
 //   header    a row of pins for an off-board cable: { kind, name, pins: [...], dir: 'x'|'z',
 //             silkscreen: { text, width, size } }
 //             layout option conn: 'dupont' (straight, default), 'angle' (right-angle), 'solder'
@@ -31,7 +34,7 @@
 //
 // Wire anchors are named '<itemId>.<pin>' (e.g. 'screen.BUSY', 'power.VIN').
 import { THREE, MAT, PITCH, std, mesh, box, cyl, anchor, solderBlob, textPlane } from '../../common.js';
-import { describeItems, pinHoles, turned, wiresUnder, bandsOf, netOfHole, wireKind } from './layout.js';
+import { describeItems, mountOf, pinHoles, turned, wiresUnder, bandsOf, netOfHole, wireKind } from './layout.js';
 export * from './layout.js';
 
 export const BOARD_T = 1.6;
@@ -145,7 +148,7 @@ export function femaleHeader(n, cx, y0, cz, axis = 'x', h = SOCKET_H.socket) {
 function moduleItem(id, it, at, l, G, T, lib) {
   const g = new THREE.Group();
   const fp = lib.meta(it.part).footprint;
-  const mount = l.items[id]?.mount || 'socket', socket = SOCKET_H[mount], flush = mount === 'flush';
+  const mount = mountOf(fp, l.items[id]), socket = SOCKET_H[mount], flush = mount === 'flush' || (mount === 'solder' && !!(fp.legs || fp.ownHeader));
   for (const row of fp.rows) {
     const n = row.pins.length, ends = [it.pinOffsets[row.pins[0]], it.pinOffsets[row.pins[n - 1]]];
     const cx = G.x(at[0] + (ends[0][0] + ends[1][0]) / 2), cz = G.z(at[1] + (ends[0][1] + ends[1][1]) / 2);
@@ -154,7 +157,7 @@ function moduleItem(id, it, at, l, G, T, lib) {
     const [w, d] = axis === 'z' ? [PITCH, n * PITCH] : [n * PITCH, PITCH];
     g.add(socket ? femaleHeader(n, cx, T, cz, axis, socket) : box(w, 2.5, d, MAT.plastic, cx, T + 1.25, cz));
   }
-  const built = lib.build(it.part);
+  const built = lib.build(it.part, { ...(it.options || {}), onBoard: true });
   let off = fp.body.offsetMm || [0, 0], bodyAt = fp.body.at;
   if (it.over) { off = [off[0], -off[1]]; bodyAt = [bodyAt[0], it.size[1] - 1 - bodyAt[1]]; }
   for (let k = 0; k < it.rot; k++) off = [-off[1], off[0]];

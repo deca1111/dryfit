@@ -18,7 +18,7 @@
 // The id of a task holds what it is made of (its holes, its pins): when the design
 // changes, a task that is no longer the same is no longer ticked.
 import { netlist, keyOf } from './wiring.js';
-import { pinHoles, wiresUnder, wireKind, netOfHole, turned, bandsOf } from '../parts/prototyping/perfboard/layout.js';
+import { mountOf, pinHoles, wiresUnder, wireKind, netOfHole, turned, bandsOf } from '../parts/prototyping/perfboard/layout.js';
 
 const PITCH = 2.54;
 const plain = (name = '') => name.replace(/^the /i, '').replace(/^./, (c) => c.toUpperCase());
@@ -108,7 +108,7 @@ export function guidePlan({ project, env, cables = [], openings = [], inside = [
     }
     if (board) {
       const G = board.pcb ? 'For the circuit board' : 'For the perfboard', rows = new Map();
-      for (const it of board.items) if (it.kind === 'module') partRow(it.part, it.label);
+      for (const it of board.items) if (it.kind === 'module') partRow(it.part, it.label, it.options);
       if (board.pcb) add(G, `pcb ${board.w}×${board.d}`, 'Circuit board, made for this build', `${Math.round(board.w * 10) / 10} × ${Math.round(board.d * 10) / 10} mm. Its files come from a PCB tool, not from dryfit`, { count: 1, pic: { board: true } });
       else add(G, `board ${board.cols}×${board.rows}`, 'Perfboard, 2.54 mm', `${board.cols} × ${board.rows} holes, ${layout.mm ? `a ${layout.mm.join(' × ')} mm board` : `cut it to ${Math.round(board.w)} × ${Math.round(board.d)} mm`}`, { count: 1, pic: { board: true } });
       const count = (id, title, note, more) => { if (rows.has(id)) rows.get(id).count++; else { add(G, id, title, note, { count: 1, ...more }); rows.set(id, tasks.at(-1)); } };
@@ -150,7 +150,7 @@ export function guidePlan({ project, env, cables = [], openings = [], inside = [
       if (COMPONENT[s.type]) tasks.push({ id: `p:${s.type} ${s.value || ''} ${ids}`, title: `${COMPONENT[s.type]}${s.value ? ` ${s.value}` : ''}, ${spans}`, note: `${s.itemLabel}. ${s.type === 'resistor' ? 'Either way round. Bend its legs, push it flat, solder underneath, cut the legs.' : 'Either way round.'}`, focus });
       else if (s.type === 'header') tasks.push({ id: `p:header ${s.conn} ${ids}`, title: `${s.conn === 'jst' ? 'JST PH connector' : 'Pin header'}, ${spans}`, note: `${s.itemLabel}, ${many(s.rows[0].length, 'pin')}${s.conn === 'jst' ? ', flat on the board, its opening toward the edge. Check which side is + before you solder it' : s.conn === 'angle' ? ', right-angled, its pins out of the board' : ', the short side through the board'}. Solder one pin, straighten it, then the others.`, focus });
       else if (s.type === 'socket') tasks.push({ id: `p:socket ${ids}`, title: `Female headers, ${spans}`, note: `For the ${s.itemLabel}: ${pins}. Plug the module in while you solder them, they stay straight.`, focus });
-      else tasks.push({ id: `p:module ${s.part} ${ids}`, title: `${s.itemLabel}, ${spans}`, note: `${s.flush ? 'Flat against the board, no plastic between them' : 'Soldered on its own pins'}: ${pins}.${s.face ? ` ${plain(s.face)}.` : ''}`, focus });
+      else tasks.push({ id: `p:module ${s.part} ${ids}`, title: `${s.itemLabel}, ${spans}`, note: `${s.flush ? 'Flat against the board, no plastic between them' : s.note || 'Soldered on its own pins'}: ${pins}.${s.face ? ` ${plain(s.face)}.` : ''}`, focus });
     }
     return { id: 'place', title: 'Place', side: 'top', lead: 'The component side, from the flattest to the tallest: the board stays level when you turn it over to solder.', tasks };
   }
@@ -285,15 +285,15 @@ function readBoard(def, layout, env) {
     if (!at) continue;
     const text = it.label || plain(it.name) || id;
     const pins = Object.keys(it.pinOffsets).map((name) => ({ name, hole: H[`${id}.${name}`] }));
-    const mount = it.kind === 'module' ? place.mount || 'socket' : null, conn = it.kind === 'header' ? place.conn || 'dupont' : null;
-    const item = { id, kind: it.kind, part: it.part, label: text, at, w: it.w, h: it.h, pins, mount, conn, comps: [] };
+    const mount = it.kind === 'module' ? mountOf(env.meta(it.part).footprint, place) : null, conn = it.kind === 'header' ? place.conn || 'dupont' : null;
+    const item = { id, kind: it.kind, part: it.part, options: it.options, label: text, at, w: it.w, h: it.h, pins, mount, conn, comps: [] };
     items.push(item);
     const asRow = (names) => names.map((pin) => ({ pin, hole: H[`${id}.${pin}`], key: `${id}.${pin}`, item: text }));
     const base = { item: id, itemLabel: text, part: it.part };
     if (it.kind === 'module') {
       const fp = env.meta(it.part).footprint, rs = fp.rows.map((r) => asRow(r.pins));
       rowsOf.push(...rs);
-      solder.push({ ...base, type: mount.startsWith('socket') ? 'socket' : 'module', low: mount === 'socket-low', flush: mount === 'flush', rows: rs, face: fp.faces?.find(([v]) => v === (place.face || fp.faces[0][0]))?.[1] });
+      solder.push({ ...base, type: mount.startsWith('socket') ? 'socket' : 'module', low: mount === 'socket-low', flush: mount === 'flush', note: fp.note, rows: rs, face: fp.faces?.find(([v]) => v === (place.face || fp.faces[0][0]))?.[1] });
     } else if (it.kind === 'header') {
       rowsOf.push(asRow(it.pins));
       if (conn !== 'solder') solder.push({ ...base, type: 'header', conn, rows: [asRow(it.pins)] });
