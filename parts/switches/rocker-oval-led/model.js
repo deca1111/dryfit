@@ -1,11 +1,13 @@
 // Oval rocker switch with LED, standing on its centre blade.
 // From the outline drawing of the ASW-20D (in part.json), whose shape, screw and three blades
-// match two photos of a real one; the photos agree within 1 mm. From the photos: the LED, the
-// sleeve of the centre blade. Estimated: the curve of the corners, the travel of the rocker.
-import { THREE, MAT, std, mesh, box, cyl, anchor, led } from '../../common.js';
+// match photos of a real one; they agree within 1 mm. From the photos: the LED, the sleeve of
+// the centre blade, the label underneath, which names the blades in their order. Estimated:
+// the curve of the corners, the travel of the rocker, which end the label is at.
+import { THREE, MAT, std, mesh, box, cyl, anchor, led, textPlane } from '../../common.js';
 
 const COLORS = { red: 0xff2a1a, green: 0x22ff55, blue: 0x2a6bff, amber: 0xffa000, white: 0xffffff };
 const ROCKER = std(0x101012, { roughness: 0.4 });
+const COPPER = std(0xb8734a, { metalness: 0.9, roughness: 0.35 });
 const PIVOT = 37, NECK = 28; // heights: the axis of the rocker, the underside of the body
 
 // an oval slab, standing on y
@@ -23,8 +25,8 @@ function oval(l, w, r, h, mat, y) {
 export function build({ color = 'red' } = {}) {
   const g = new THREE.Group(), anchors = {};
   // the blades: the two short ones end 19 mm under the body, the centre one 28
-  for (const [pin, x, y] of [['LED-', -3.6, 9], ['OUT', 0, 0], ['IN', 3.6, 9]]) {
-    g.add(box(0.8, 19 - y, 6.3, MAT.brass, x, (19 + y) / 2, 0));
+  for (const [pin, x, y] of [['EARTH', -3.6, 9], ['LOAD', 0, 0], ['SUPPLY', 3.6, 9]]) {
+    g.add(box(0.8, 19 - y, 6.3, COPPER, x, (19 + y) / 2, 0));
     const hole = cyl(1.5, 0.84, MAT.hole, x, y + 4, 0, 20);
     hole.rotation.z = Math.PI / 2;
     g.add(hole);
@@ -37,6 +39,12 @@ export function build({ color = 'red' } = {}) {
   const screw = cyl(1.7, 0.1, MAT.hole, 0, 34.5, 9.75, 20);
   screw.rotation.x = Math.PI / 2;
   g.add(screw);
+
+  g.add(box(5.8, 0.1, 10.5, MAT.white, -11, NECK - 0.05, 0)); // its label, under the body
+  const names = textPlane(['EARTH', 'LOAD', 'SUPPLY'], 10, 6, { size: 1.4, color: '#222222' });
+  names.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+  names.position.set(-11, NECK - 0.12, 0);
+  g.add(names);
 
   const rocker = new THREE.Group();
   rocker.position.y = PIVOT;
