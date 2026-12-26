@@ -1,6 +1,6 @@
 // Oval rocker switch with LED, standing on its centre blade.
-// From the outline drawing of the ASW-20D (in part.json), whose shape, screw and three blades
-// match photos of a real one; they agree within 1 mm. From the photos: the LED, the sleeve of
+// From the outline drawing of the ASW-20D (in part.json), the model of the real one by its shop
+// page; photos of it agree within 1 mm. From the photos: the LED, the sleeve of
 // the centre blade, the label underneath, which names the blades in their order. Estimated:
 // the curve of the corners, the travel of the rocker, which end the label is at.
 import { THREE, MAT, std, mesh, box, cyl, anchor, led, textPlane } from '../../common.js';
@@ -22,7 +22,7 @@ function oval(l, w, r, h, mat, y) {
   return mesh(geo, mat, 0, y, 0);
 }
 
-export function build({ color = 'red' } = {}) {
+export function build({ color = 'blue' } = {}) {
   const g = new THREE.Group(), anchors = {};
   // the blades: the two short ones end 19 mm under the body, the centre one 28
   for (const [pin, x, y] of [['EARTH', -3.6, 9], ['LOAD', 0, 0], ['SUPPLY', 3.6, 9]]) {
@@ -48,7 +48,7 @@ export function build({ color = 'red' } = {}) {
 
   const rocker = new THREE.Group();
   rocker.position.y = PIVOT;
-  const light = led(COLORS[color] || COLORS.red);
+  const light = led(COLORS[color] || COLORS.blue);
   light.color.set(0xb9bcc0); // a clear lens when off
   const lens = mesh(new THREE.SphereGeometry(1.4, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), light, -8.7, 5.9, 0);
   lens.scale.y = 0.5;
