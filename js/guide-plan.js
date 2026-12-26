@@ -237,13 +237,13 @@ export function guidePlan({ project, env, cables = [], openings = [], inside = [
     if (ground) {
       const last = [];
       const measure = (n, text, note, name = n.name) => tasks.push({ id: `t:volts ${n.name} ${n.ends[0].text}`, group: ON, expect: { tone: 'volts', text }, title: name, note: `Black probe on ${ground.ends[0].text}, red on ${n.ends[0].text}. ${note}`.trim(), ...between(ground.ends[0], [n.ends[0]], ground, n) });
-      const lion = cell && /18650|li-?ion/i.test(project.parts[cell].part);
+      const lion = cell && /18650|li-?ion|li-?po/i.test(project.parts[cell].part), pouch = cell && /li-?po/i.test(project.parts[cell].part); // a pouch has a plug, no holder
       const live = nodes.filter((n) => fed.has(n.id) && !volts(n));
       // where the board gets it; before a switch, where it can be measured with the board still off
       const atBoard = live.filter((n) => !board || n.ends[0].hole), before = live.filter((n) => viaSwitch.size && !viaSwitch.has(n.id) && n.pins.some((k) => nl.pins.get(k).role === 'power-out') && !n.ends[0].hole);
       if (cell && (atBoard.length || before.length)) {
         const range = lion ? '3.0 to 4.2 V' : 'the voltage of the battery', charger = Object.values(project.parts).some((p) => /tp4056/i.test(p.part));
-        tasks.push({ id: `t:cell ${cell}`, group: ON, title: `Put the cell in, the right way round${viaSwitch.size ? ', switch off' : ''}`, note: 'Its + on the + of the holder. Check it twice: this is the one mistake that burns parts.', wires: cords.flatMap((c) => c.wires).filter((w) => [w.a, w.b].some((e) => e.part === cell)) });
+        tasks.push({ id: `t:cell ${cell}`, group: ON, title: `${pouch ? 'Connect the battery' : 'Put the cell in'}, the right way round${viaSwitch.size ? ', switch off' : ''}`, note: `${pouch ? 'Its red wire on the +, whatever the shape of the plug: makers do not all wire it the same way.' : 'Its + on the + of the holder.'} Check it twice: this is the one mistake that burns parts.`, wires: cords.flatMap((c) => c.wires).filter((w) => [w.a, w.b].some((e) => e.part === cell)) });
         const sign = 'A minus sign means it is reversed: take the cell out at once.', asleep = charger ? ' Nothing at all? Plug the charger in once, its protection wakes up.' : '';
         for (const n of before) measure(n, range, `The switch is still off, the board has no power. ${sign}${asleep}`, n.ends[0].text);
         for (const n of atBoard) measure(n, range, `${viaSwitch.has(n.id) ? 'Switch on. ' : ''}${before.length ? '' : sign + asleep}`);

@@ -144,10 +144,10 @@ ink.cables().filter((c) => !c.ok)
 
 | Category | Parts |
 |---|---|
-| Boards | ESP32-C3 Super Mini |
+| Boards | ESP32-C3 Super Mini, ESP32-CAM (AI-Thinker) |
 | Displays | WeAct 2.9" e-paper module (black / white / red) |
-| Sensors | AHT20 + BMP280 module |
-| Power | TP4056 USB-C charger, 18650 holder, 18650 cell |
+| Sensors | AHT20 + BMP280 module, MPU-6050 module (GY-521) |
+| Power | TP4056 USB-C charger, 5 V boost converter, 18650 holder, 18650 cell, LiPo cell 801350 |
 | Switches | KCD11 rocker switch, PBS-110 push button |
 | Prototyping | perfboard (any size) |
 | Components (on a perfboard) | pin header, solder pads, resistor, ceramic capacitor |

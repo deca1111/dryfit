@@ -1,0 +1,42 @@
+{
+  "id": "sensors/mpu6050-gy521",
+  "name": "MPU-6050 module (GY-521)",
+  "category": "sensors",
+  "tags": ["accelerometer", "gyroscope", "imu", "motion", "6-axis", "i2c", "mpu6050", "gy-521"],
+  "description": "20.5 × 15.5 mm blue I²C module with a 3-axis accelerometer and a 3-axis gyroscope, 8 plated holes along one long edge, two Ø 3.2 mounting holes 15.8 mm apart along the other. Sold bare: the 8-pin header comes loose and you solder it on either face (option header). The boards vary by a few tenths of a millimetre from one maker to another: measure yours before a tight fit.",
+  "options": {
+    "header": {
+      "values": ["none", "down", "up"],
+      "default": "none",
+      "labels": {
+        "none": "No header (bare module)",
+        "down": "Header on the plain face, pins down",
+        "up": "Header on the chip face, pins up"
+      },
+      "help": "the 8-pin header you solder yourself, and on which face"
+    }
+  },
+  "behavior": true,
+  "pins": {
+    "VCC": { "role": "power" },
+    "GND": { "role": "ground" },
+    "SCL": { "role": "i2c-scl" },
+    "SDA": { "role": "i2c-sda" },
+    "XDA": { "role": "gpio" },
+    "XCL": { "role": "gpio" },
+    "AD0": { "role": "gpio" },
+    "INT": { "role": "gpio" }
+  },
+  "footprint": {
+    "comment": "Where the pins fall on a 2.54 mm grid, in holes, seen from above with the chips on top; faces: which face looks up, 'over' being the model turned over; body.seatMm: the height of the two faces of the PCB in the model.",
+    "size": [8, 6],
+    "rows": [{ "at": [0, 5], "dir": "x", "pins": ["VCC", "GND", "SCL", "SDA", "XDA", "XCL", "AD0", "INT"] }],
+    "faces": [["flat", "chips on top"], ["over", "chips underneath"]],
+    "body": { "at": [3.5, 3], "offsetMm": [0, -1.32], "seatMm": [0, 1.6] }
+  },
+  "license": "MIT",
+  "references": [
+    "https://openelab.io/products/wheeltec-gy-521-mpu-6050",
+    "https://invensense.tdk.com/?p=559"
+  ]
+}

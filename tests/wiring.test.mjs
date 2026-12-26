@@ -90,6 +90,15 @@ test('without a perfboard, a connection is one wire', () => {
   assert.deepEqual(pinsWith(pr, e, 'tp.OUT+').sort(), ['esp.5V', 'tp.OUT+']);
 });
 
+test('one ground pin of a module that has several is enough', () => {
+  const pr = noBoard(), e = { boardId: null, meta };
+  pr.parts = { cam: { part: 'boards/esp32-cam' }, sensor: { part: 'sensors/aht20-bmp280' } };
+  connect(pr, e, 'sensor.VDD', 'cam.3V3');
+  assert.match(checks(netlist(pr, e)).map((c) => c.text).join(), /GND, GND_2, GND_3 not connected/);
+  connect(pr, e, 'sensor.GND', 'cam.GND_2');
+  assert.deepEqual(checks(netlist(pr, e)).map((c) => c.ok), [true]);
+});
+
 test('what makes no sense is refused', () => {
   const pr = weather(), e = env(pr);
   assert.throws(() => connect(pr, e, '@esp.3V3', '@esp.GND'), /short/);
