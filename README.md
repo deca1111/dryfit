@@ -147,8 +147,8 @@ ink.cables().filter((c) => !c.ok)
 | Boards | ESP32-C3 Super Mini, ESP32-CAM (AI-Thinker), ESP32 DevKit 38 pins on a screw terminal breakout |
 | Displays | WeAct 2.9" e-paper module (black / white / red), LCD 16×2 with I2C backpack, 4-digit LED display 0.56", square indicator light 13 mm, 5 mm LED |
 | Sensors | AHT20 + BMP280 module, MPU-6050 module (GY-521) |
-| Power | TP4056 USB-C charger, 5 V boost converter, 18650 holder, 18650 cell, LiPo cell 801350, XL6019 adjustable boost converter, inline fuse holder |
-| Switches | KCD11 rocker switch, PBS-110 push button, 40 mm emergency stop, 22 mm key switch, 33 mm square push button, ON-OFF toggle switch, DPDT ON-OFF-ON toggle switch, KY-040 rotary encoder |
+| Power | TP4056 USB-C charger, 5 V boost converter, 18650 holder, 18650 cell, LiPo cell 801350, XL6019 adjustable boost converter, mini 5 V buck converter, inline fuse holder |
+| Switches | KCD11 rocker switch, oval rocker switch with LED, PBS-110 push button, 40 mm emergency stop, 22 mm key switch, 33 mm square push button, ON-OFF toggle switch, DPDT ON-OFF-ON toggle switch, KY-040 rotary encoder |
 | Prototyping | perfboard (any size) |
 | Components (on a perfboard) | pin header, solder pads, resistor, ceramic capacitor |
 | Components (loose) | relay module, 4-channel level shifter, 74HC595, 12 mm buzzer, TO-92 transistor (also on a perfboard) |

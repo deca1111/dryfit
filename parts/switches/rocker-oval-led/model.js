@@ -1,0 +1,55 @@
+// Oval rocker switch with LED, standing on its centre blade.
+// From the outline drawing of the ASW-20D (in part.json), whose shape, screw and three blades
+// match two photos of a real one; the photos agree within 1 mm. From the photos: the LED, the
+// sleeve of the centre blade. Estimated: the curve of the corners, the travel of the rocker.
+import { THREE, MAT, std, mesh, box, cyl, anchor, led } from '../../common.js';
+
+const COLORS = { red: 0xff2a1a, green: 0x22ff55, blue: 0x2a6bff, amber: 0xffa000, white: 0xffffff };
+const ROCKER = std(0x101012, { roughness: 0.4 });
+const PIVOT = 37, NECK = 28; // heights: the axis of the rocker, the underside of the body
+
+// an oval slab, standing on y
+function oval(l, w, r, h, mat, y) {
+  const s = new THREE.Shape(), a = l / 2 - r, b = w / 2 - r;
+  s.absarc(a, b, r, 0, Math.PI / 2);
+  s.absarc(-a, b, r, Math.PI / 2, Math.PI);
+  s.absarc(-a, -b, r, Math.PI, Math.PI * 1.5);
+  s.absarc(a, -b, r, Math.PI * 1.5, Math.PI * 2);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 16 });
+  geo.rotateX(-Math.PI / 2);
+  return mesh(geo, mat, 0, y, 0);
+}
+
+export function build({ color = 'red' } = {}) {
+  const g = new THREE.Group(), anchors = {};
+  // the blades: the two short ones end 19 mm under the body, the centre one 28
+  for (const [pin, x, y] of [['LED-', -3.6, 9], ['OUT', 0, 0], ['IN', 3.6, 9]]) {
+    g.add(box(0.8, 19 - y, 6.3, MAT.brass, x, (19 + y) / 2, 0));
+    const hole = cyl(1.5, 0.84, MAT.hole, x, y + 4, 0, 20);
+    hole.rotation.z = Math.PI / 2;
+    g.add(hole);
+    anchors[pin] = { ...anchor(x, y + 1.5, 0, Math.sign(x), x ? 0 : -1, 0), housing: false };
+  }
+  g.add(box(3, 7, 7, MAT.plastic, 0, 15.5, 0)); // sleeve of the centre blade
+  g.add(cyl(6, 9, MAT.plastic, 0, NECK - 4.5, 0, 32)); // M12 × 0.75 neck
+  g.add(mesh(new THREE.CylinderGeometry(8.1, 8.1, 4.5, 40), MAT.holder, 0, NECK - 2.25, 0)); // nut
+  g.add(oval(31, 19.5, 8.5, 10, MAT.plastic, NECK), oval(27.6, 16.6, 7.4, 0.05, MAT.hole, NECK + 10));
+  const screw = cyl(1.7, 0.1, MAT.hole, 0, 34.5, 9.75, 20);
+  screw.rotation.x = Math.PI / 2;
+  g.add(screw);
+
+  const rocker = new THREE.Group();
+  rocker.position.y = PIVOT;
+  const light = led(COLORS[color] || COLORS.red);
+  light.color.set(0xb9bcc0); // a clear lens when off
+  const lens = mesh(new THREE.SphereGeometry(1.4, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), light, -8.7, 5.9, 0);
+  lens.scale.y = 0.5;
+  rocker.add(oval(26.2, 15.2, 6.8, 5.9, ROCKER, 0), lens);
+  g.add(rocker);
+  const setOn = (v, lit = false) => { // on: the end with the LED goes down
+    rocker.rotation.z = v ? 0.1 : -0.1;
+    light.emissiveIntensity = lit ? 2.5 : 0;
+  };
+  setOn(false);
+  return { group: g, anchors, setOn };
+}

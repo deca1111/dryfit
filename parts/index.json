@@ -34,5 +34,7 @@
   "displays/led-4digit-tm1637",
   "power/boost-xl6019",
   "power/inline-fuse-holder",
+  "power/buck-5v",
+  "switches/rocker-oval-led",
   "reference/mug"
 ]

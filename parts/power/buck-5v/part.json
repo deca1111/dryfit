@@ -1,0 +1,16 @@
+{
+  "id": "power/buck-5v",
+  "name": "5 V buck converter, mini",
+  "category": "power",
+  "tags": ["buck", "step-down", "dc-dc", "converter", "5v", "2s"],
+  "description": "Small black step-down module, about 16.8 × 11.6 mm: a 4.7 µH coil (4R7), an SO-8 converter, and in each corner a pad with a hole and a half hole on the edge. IN+, IN-, OUT+ and OUT- are printed underneath with an arrow; on top, only + and - in a circle, on the output side. It only steps down: its input must stay above 5 V. The output voltage and the limits of the input are not written on it: measure the output before connecting anything.",
+  "pins": {
+    "IN+": { "role": "power" },
+    "IN-": { "role": "ground" },
+    "OUT+": { "role": "power-out" },
+    "OUT-": { "role": "ground" }
+  },
+  "offGrid": "Its pads do not fall on the 2.54 mm grid: it stays off the perfboard, joined to it by wires.",
+  "license": "MIT",
+  "references": []
+}
