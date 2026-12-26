@@ -22,7 +22,8 @@
     }
   },
   "footprint": {
-    "comment": "Its three legs spread to 2.54 mm; mount it \"flush\": the case stays 3 mm above the board.",
+    "comment": "On its own legs, spread to 2.54 mm: the case stays 3 mm above the board.",
+    "legs": true,
     "size": [
       3,
       1
@@ -51,10 +52,9 @@
         0
       ],
       "seatMm": [
-        0,
-        0
-      ],
-      "flushMm": 3
+        3,
+        3
+      ]
     }
   },
   "license": "MIT",

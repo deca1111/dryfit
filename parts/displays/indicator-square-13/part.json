@@ -29,6 +29,7 @@
     }
   },
   "through": "its lens",
+  "behavior": true,
   "license": "MIT",
   "references": []
 }

@@ -49,6 +49,16 @@
       "role": "gpio"
     }
   },
+  "footprint": {
+    "comment": "Its two rows are 10.16 mm apart, 4 holes. seatMm starts at the plastic of its own pins, which the model has already.",
+    "ownHeader": true,
+    "size": [6, 5],
+    "rows": [
+      { "at": [0, 0], "dir": "x", "pins": ["HV1", "HV2", "HV", "GND_2", "HV3", "HV4"] },
+      { "at": [0, 4], "dir": "x", "pins": ["LV1", "LV2", "LV", "GND", "LV3", "LV4"] }
+    ],
+    "body": { "at": [2.5, 2], "seatMm": [6, 10.1] }
+  },
   "license": "MIT",
   "references": [
     "https://www.sparkfun.com/products/12009",

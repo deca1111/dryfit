@@ -18,6 +18,22 @@
     }
   },
   "through": "its lens",
+  "options": {
+    "color": {
+      "values": ["white", "red", "green", "blue", "yellow"],
+      "default": "white",
+      "help": "the colour of its light: its lens is clear"
+    }
+  },
+  "behavior": true,
+  "footprint": {
+    "comment": "On its own legs, its base 1 mm above the board. A row is kept free on each side: its lens is 5.8 mm wide.",
+    "legs": true,
+    "note": "On its own legs, the long one is A",
+    "size": [2, 3],
+    "rows": [{ "at": [0, 1], "dir": "x", "pins": ["A", "K"] }],
+    "body": { "at": [0.5, 1], "seatMm": [7, 7] }
+  },
   "license": "MIT",
   "references": []
 }

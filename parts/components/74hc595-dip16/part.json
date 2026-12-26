@@ -60,6 +60,17 @@
       "role": "gpio"
     }
   },
+  "footprint": {
+    "comment": "Its two rows are 7.62 mm apart, 3 holes: pins 16 to 9 behind, 1 to 8 in front.",
+    "legs": true,
+    "note": "On its own legs, the notch on the side of pins 1 and 16",
+    "size": [8, 4],
+    "rows": [
+      { "at": [0, 0], "dir": "x", "pins": ["16 VCC", "15 QA", "14 DS", "13 OE", "12 STCP", "11 SHCP", "10 MR", "9 QH2"] },
+      { "at": [0, 3], "dir": "x", "pins": ["1 QB", "2 QC", "3 QD", "4 QE", "5 QF", "6 QG", "7 QH", "8 GND"] }
+    ],
+    "body": { "at": [3.5, 1.5], "seatMm": [3, 3] }
+  },
   "license": "MIT",
   "references": [
     "https://www.ti.com/lit/gpn/sn74hc595"

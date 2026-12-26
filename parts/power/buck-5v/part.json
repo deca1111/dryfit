@@ -10,7 +10,19 @@
     "OUT+": { "role": "power-out" },
     "OUT-": { "role": "ground" }
   },
-  "offGrid": "Its pads do not fall on the 2.54 mm grid: it stays off the perfboard, joined to it by wires.",
+  "footprint": {
+    "comment": "Its holes are 14 × 8.1 mm apart, not on the grid: it stands 2 mm above the board on four stiff wires, bent by about 0.7 mm to reach holes 6 × 3 apart (15.24 × 7.62 mm).",
+    "legs": true,
+    "note": "On four stiff wires through its holes, 2 mm above the board",
+    "size": [7, 4],
+    "rows": [
+      { "at": [0, 0], "dir": "x", "pins": ["IN-"] },
+      { "at": [6, 0], "dir": "x", "pins": ["OUT-"] },
+      { "at": [0, 3], "dir": "x", "pins": ["IN+"] },
+      { "at": [6, 3], "dir": "x", "pins": ["OUT+"] }
+    ],
+    "body": { "at": [3, 1.5], "seatMm": [-2, 1.6] }
+  },
   "license": "MIT",
   "references": []
 }

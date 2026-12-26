@@ -4,13 +4,14 @@
 // the thickness of the board and the heights, usual for these packages; the coil (3) is the
 // tallest.
 // Origin: centre of the PCB, on its underside.
-import { THREE, MAT, std, box, rbox, cyl, anchor, textPlane } from '../../common.js';
+import { THREE, MAT, PITCH, std, mesh, box, rbox, cyl, anchor, textPlane } from '../../common.js';
 
 const L = 16.8, W = 11.6, T = 1.6;
 const COIL = std(0x8b847d, { roughness: 0.7 }), CAP = std(0xb07a45, { roughness: 0.5 });
 const PADS = { 'IN+': [-7, 4.1], 'IN-': [-7, -4], 'OUT+': [7, 4.1], 'OUT-': [7, -4.1] }; // the holes
 
-export function build() {
+// onBoard: on a perfboard, on four wires bent to reach its holes
+export function build({ onBoard = false } = {}) {
   const g = new THREE.Group(), anchors = {};
   const on = (w, h, d, mat, x, z) => g.add(box(w, h, d, mat, x, T + h / 2, z));
   // a chip component, its two ends in metal; long: 'x' or 'z'
@@ -54,6 +55,11 @@ export function build() {
     const s = Math.sign(x);
     g.add(box(2.3, T + 0.04, 1.9, MAT.tin, s * 7.26, T / 2, z)); // on both faces
     g.add(cyl(0.6, T + 0.08, MAT.hole, x, T / 2, z, 20), cyl(0.5, T + 0.08, MAT.hole, s * 8.2, T / 2, z, 16)); // the hole, the half hole
+    if (onBoard) {
+      const hx = s * 3 * PITCH, hz = Math.sign(z) * 1.5 * PITCH;
+      const wire = new THREE.CatmullRomCurve3([[x, T + 0.6, z], [x, -0.3, z], [hx, -1.7, hz], [hx, -5, hz]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.1);
+      g.add(mesh(new THREE.TubeGeometry(wire, 16, 0.3, 8), MAT.tin));
+    }
     anchors[pin] = { ...anchor(x, T, z, s, 0.9, 0), housing: false };
   }
   return { group: g, anchors };
