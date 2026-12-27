@@ -115,7 +115,10 @@ simulated hardware (in the spirit of Wokwi).
   scripts; open / new / save as; recent). Read-only fallback when the page is
   served by a plain static server.
 - `js/project.js`: project / variant formats, `patchBoard` (new + legacy
-  board keys), migration of old `inkstation-sim` configs (`migrateConfig`).
+  board keys), migration of old `inkstation-sim` configs (`migrateConfig`), the
+  circuit a variant carries (`circuitOf`, `withCircuit`, `sameCircuit`): `getConfig` is
+  the scene alone (undo, live sync), `variantConfig` / `applyVariant` the scene and its
+  parts and wires. `node --test tests/project.test.mjs`.
 - The blueprint ("sheet" in the code): `js/wiring.js` (pure logic: the pin-to-pin connections read
   out of wires + board items + nets, and written back; pins as `screen.BUSY`,
   `@esp.GPIO10` on the board), `js/sheet-draw.js` (layout, line routing, the A4

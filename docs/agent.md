@@ -47,7 +47,7 @@ my-project/
 ├─ dryfit.json      parts (library id, label, home position, options, info),
 │                   the perfboard and its nets if there is one, the wires, the
 │                   stand-ins (library) and what it is for (description)
-├─ variants/        saved layouts (positions, board layout, options, volumes)
+├─ variants/        saved versions (parts, connections, positions, board layout, options, volumes)
 ├─ enclosures/      parametric enclosure scripts, run with ink.run()
 └─ firmware/stub.js optional: plays the firmware in the simulation
 ```
@@ -55,7 +55,8 @@ my-project/
 `ink.add`, `ink.removePart`, `ink.connect`, `ink.disconnect`, `ink.net`,
 `ink.mount`, `ink.unmount`, `ink.wire`, `ink.cable` and `ink.unwire` edit
 `dryfit.json` through the server: `await` them. Positions you change with `ink.set` / `ink.move` are the
-scene's; `ink.save('Name')` writes them as a variant. Commit the project in
+scene's; `ink.save('Name')` writes them as a variant, with the parts and the
+connections: `ink.load(variant)` puts those back in `dryfit.json` too. Commit the project in
 its own repo, not in dryfit.
 
 ## Units and axes

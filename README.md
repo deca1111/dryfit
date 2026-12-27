@@ -105,7 +105,8 @@ and **Build** (making it for real; its light is green once Check finds nothing).
   building.
 - **View** and **Show**, at the bottom: where you look from, and what is drawn
   (names, cables, objects, the wiring under the board).
-- **Variants**: save layouts from the top bar and switch between them; the
+- **Variants**: save versions of the build from the top bar and switch between
+  them, each with its own parts, connections and layout; the
   button beside Save goes back to the saved version;
   Ctrl+Z undoes anything, added and removed parts and connections included.
 - Press **?** for the controls.
@@ -115,7 +116,7 @@ A project is a folder:
 ```
 my-build/
 ├─ dryfit.json      the parts, the perfboard and its nets, the wires
-├─ variants/        saved layouts
+├─ variants/        saved versions: parts, connections and layout
 ├─ enclosures/      parametric enclosure scripts
 └─ firmware/stub.js optional: plays the firmware in the simulation
 ```
