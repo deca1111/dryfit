@@ -195,6 +195,7 @@ let picked = []; // everything that is picked: ids of parts, volumes and groups
 let groups = []; // js/groups.js, saved with the variant
 let openId = null; // the group (or the perfboard) that is open: alone on screen
 let openIds = null; // the parts and volumes shown then
+const onBench = () => !!openId && openId === BOARD_ID; // both are null in a project without a perfboard
 const folded = new Set(); // the groups whose members are hidden in the list
 let volumesOpen = null; // the loose volumes in the list: shown or folded; null: folded when there are many
 const pivot = new THREE.Object3D(); // what the 3D handle holds when several things are picked
@@ -784,7 +785,7 @@ canvas.addEventListener('pointerdown', (e) => {
     drag = { block: blockId, grab: [hi - bi, hj - bj], hit, x: e.clientX, y: e.clientY, moved: false };
     return;
   }
-  if (openId === BOARD_ID) { drag = { hit, x: e.clientX, y: e.clientY, still: true }; return; } // on the bench the board itself stays put
+  if (onBench()) { drag = { hit, x: e.clientX, y: e.clientY, still: true }; return; } // on the bench the board itself stays put
   // everything that is picked moves together, and so does a group
   const roots = many ? pickedRoots() : pickedRoots([unit]);
   const home = roots.map((c) => c.group.position.clone());
@@ -856,10 +857,10 @@ canvas.addEventListener('pointerup', (e) => {
     return;
   }
   if (d.wire !== undefined) { selectWire(d.wire); return; }
-  if (d.block && d.moved) { saveBoard(); if (openId === BOARD_ID) selectBlock(d.block); return; }
+  if (d.block && d.moved) { saveBoard(); if (onBench()) selectBlock(d.block); return; }
   if (d.moved) { saveMoved(d.roots); return; }
   if (d.hit.object.userData.underside) { selectUnderside(d.hit.object); return; }
-  if (openId === BOARD_ID) { const b = d.block || d.hit.object.userData.blockId; if (b) selectBlock(b); else select(BOARD_ID); return; }
+  if (onBench()) { const b = d.block || d.hit.object.userData.blockId; if (b) selectBlock(b); else select(BOARD_ID); return; }
   const id = d.hit.compId;
   clickThing(id, d.add);
   if (mode === 'design' || !SIM) return;
@@ -867,7 +868,7 @@ canvas.addEventListener('pointerup', (e) => {
 });
 
 canvas.addEventListener('dblclick', (e) => {
-  if (mode !== 'design' || sheet?.open || guide?.open || tools?.measuring || openId === BOARD_ID) return;
+  if (mode !== 'design' || sheet?.open || guide?.open || tools?.measuring || onBench()) return;
   const hit = pick(e);
   if (hit?.compId) openFrom(hit.compId);
 });
@@ -1012,7 +1013,7 @@ function showProperties(what) {
   if (what === 'overview' && ready) updateSteps();
   $('overview').hidden = what !== 'overview';
   $('board-card').hidden = !(what === 'part' && selected === BOARD_ID && BOARD_ID);
-  $('item-opts').hidden = $('item-opts-title').hidden = openId === BOARD_ID || !$('item-opts').children.length; // on the bench, each block has its card
+  $('item-opts').hidden = $('item-opts-title').hidden = onBench() || !$('item-opts').children.length; // on the bench, each block has its card
   if (what !== 'part') inspector = null;
   if (what === 'overview') $('info-body').innerHTML = '';
   $('info-scroll').scrollTop = 0;
@@ -1371,7 +1372,7 @@ function renderInspector(id) {
   const meta = (comps[id].part && lib.meta(comps[id].part)) || {};
   const icon = CATEGORY_ICON[meta.category] || (id === BOARD_ID ? 'board' : 'chip');
   const actions = [];
-  if (comps[id].dragRoot === id && openId !== BOARD_ID) actions.push(`<button data-act="rotate" title="${mode === 'design' ? 'Turn it a quarter turn' : 'Turn it a quarter turn (R)'}"><svg class="ico"><use href="#i-turn"/></svg><span>Turn 90°</span></button>`);
+  if (comps[id].dragRoot === id && !onBench()) actions.push(`<button data-act="rotate" title="${mode === 'design' ? 'Turn it a quarter turn' : 'Turn it a quarter turn (R)'}"><svg class="ico"><use href="#i-turn"/></svg><span>Turn 90°</span></button>`);
   if (project.parts[id] && id !== BOARD_ID && store.server && mode === 'design') actions.push('<button data-act="duplicate" title="A copy beside it, without its connections (Ctrl+D)"><svg class="ico"><use href="#i-copy"/></svg><span>Duplicate</span></button>');
   if (id === BOARD_ID && mode === 'design' && openId !== BOARD_ID) actions.push('<button data-act="open" title="Alone on screen, to place its blocks and draw its wires (B, or a double-click)"><svg class="ico"><use href="#i-alone"/></svg><span>Open</span></button>');
   if (id !== BOARD_ID && comps[id].dragRoot === BOARD_ID && mode === 'design') { // mounted on the board: that is where it is worked on
@@ -1675,7 +1676,7 @@ $('info').addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-pick]')) { e.preventDefault(); e.stopPropagation(); select(e.target.dataset.pick); }
 });
 function rotateSelected() {
-  if (!picked.length || openId === BOARD_ID) return;
+  if (!picked.length || onBench()) return;
   if (!selected) { turnAround(pickedRoots(), new THREE.Vector3(0, 1, 0), Math.PI / 2); return; }
   const root = comps[comps[selected].dragRoot];
   root.group.rotation.y += Math.PI / 2;
