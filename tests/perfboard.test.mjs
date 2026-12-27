@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describeItems, mountOf, pinHoles, wiresUnder, drawRun, cutRun, forgetRuns, cleanRuns, ohms, ohmsText, bandsOf, itemFrom } from '../parts/prototyping/perfboard/layout.js';
+import { describeItems, mountOf, seatOf, pinHoles, wiresUnder, drawRun, cutRun, forgetRuns, cleanRuns, ohms, ohmsText, bandsOf, itemFrom } from '../parts/prototyping/perfboard/layout.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 const lib = { meta: (id) => json(`parts/${id}/part.json`) };
@@ -31,6 +31,19 @@ test('a component on its own legs has no choice of mount', () => {
   assert.equal(mountOf({}, undefined), 'socket');
   assert.equal(mountOf({}, { mount: 'flush' }), 'flush');
   assert.equal(mountOf({ legs: true }, { mount: 'socket' }), 'solder');
+});
+
+test('the PCB of a module stays at the same height whatever its options', () => {
+  const fp = json('parts/sensors/aht20-bmp280/part.json').footprint; // its PCB is at 1 to 2.2 in the model
+  const face = (built, over, y = seatOf(fp, built, { over })) => (over ? y - (built.seatMm || [1, 2.2])[1] : y + (built.seatMm || [1, 2.2])[0]);
+  const down = { seatMm: [8.5, 9.7] }; // the model stands on its pins
+  for (const over of [false, true]) {
+    assert.equal(face({}, over), 0);
+    assert.equal(face(down, over), 0);
+  }
+  assert.equal(seatOf({ body: { seatMm: [6, 9.7], flushMm: 5.2 } }, {}, { flush: true }), -5.2);
+  assert.equal(seatOf({ body: { seatMm: [6, 9.7], flushMm: 5.2 } }, { seatMm: [3.3, 4.5], flushMm: 0 }, { flush: true }), 0);
+  assert.equal(seatOf({ body: {} }, {}), 0);
 });
 
 test('the footprints of the library: every pin exists, once, in its own hole', () => {

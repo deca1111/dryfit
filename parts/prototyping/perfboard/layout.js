@@ -19,6 +19,17 @@ export const faceOf = (fp, place) => place?.face ?? fp.faces?.[0][0] ?? 'flat';
 // chip) goes straight in the holes, whatever the layout says.
 export const mountOf = (fp, place) => (fp.legs ? 'solder' : place?.mount || 'socket');
 
+// How far to raise the model of a module so that it rests on what holds it.
+// seatMm: the height, in the model, of the lower and upper faces of its PCB;
+// flushMm: of what touches the board when it lies flat on it. They come from the
+// footprint, or from the model itself when an option moves its PCB (a header it
+// stands on).
+export function seatOf(fp, built, { over = false, flush = false } = {}) {
+  const [seat, high] = built.seatMm || fp.body.seatMm || [0, 0];
+  if (over) return high;
+  return -(flush ? built.flushMm ?? fp.body.flushMm ?? seat : seat) + 0; // + 0: no -0
+}
+
 // Size in holes and every named pin → hole offset, for each item, turned as the
 // layout says.
 export function describeItems(items, lib, layout = null) {

@@ -322,7 +322,9 @@ see `boards/esp32-c3-supermini`. `faces` lists the ways up it can go on
 (`sensors/aht20-bmp280`: chips on top or underneath). `legs: true` is a component
 soldered on its own legs, with no header under it (`displays/led-5mm`,
 `components/74hc595-dip16`), `note` says how in the build guide; `ownHeader: true` a module whose model has its header
-already (`components/level-shifter-4ch`). `offGrid` says why a module
+already (`components/level-shifter-4ch`). `body.seatMm` is the height of the two faces of its
+PCB in the model; when an option moves the PCB (a header it stands on), `build`
+returns the real `seatMm` (`sensors/aht20-bmp280`). `offGrid` says why a module
 with pads off the grid cannot (the TP4056). `through` names what goes through the
 wall of an enclosure (a rocker, a USB port): Check then lists an opening to make.
 The perfboard itself is a parametric part:

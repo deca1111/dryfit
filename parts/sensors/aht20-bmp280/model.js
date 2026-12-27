@@ -48,5 +48,5 @@ export function build({ header = 'none' } = {}) {
   const t2 = textPlane(['AHT20+BMP280'], 9, 2, { size: 0.95, color: '#f2eafc' });
   t2.position.set(0, top + 0.02, -3);
   g.add(t2);
-  return { group: g, anchors };
+  return { group: g, anchors, seatMm: [pcb, top] };
 }

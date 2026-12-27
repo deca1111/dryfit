@@ -34,7 +34,7 @@
 //
 // Wire anchors are named '<itemId>.<pin>' (e.g. 'screen.BUSY', 'power.VIN').
 import { THREE, MAT, PITCH, std, mesh, box, cyl, anchor, solderBlob, textPlane } from '../../common.js';
-import { describeItems, mountOf, pinHoles, turned, wiresUnder, bandsOf, netOfHole, wireKind } from './layout.js';
+import { describeItems, mountOf, seatOf, pinHoles, turned, wiresUnder, bandsOf, netOfHole, wireKind } from './layout.js';
 export * from './layout.js';
 
 export const BOARD_T = 1.6;
@@ -162,10 +162,7 @@ function moduleItem(id, it, at, l, G, T, lib) {
   if (it.over) { off = [off[0], -off[1]]; bodyAt = [bodyAt[0], it.size[1] - 1 - bodyAt[1]]; }
   for (let k = 0; k < it.rot; k++) off = [-off[1], off[0]];
   const body = turned(bodyAt, ...it.size, it.rot);
-  // seatMm: the height, in the model, of the lower and upper faces of its PCB
-  // flushMm: the height, in the model, of what touches the board when it lies flat on it
-  const [seat, high] = fp.body.seatMm || [0, 0], low = flush ? fp.body.flushMm ?? seat : seat;
-  built.group.position.set(G.x(at[0] + body[0]) + off[0], T + (socket || (flush ? 0 : 2.5)) + (it.over ? high : -low), G.z(at[1] + body[1]) + off[1]);
+  built.group.position.set(G.x(at[0] + body[0]) + off[0], T + (socket || (flush ? 0 : 2.5)) + seatOf(fp, built, { over: it.over, flush }), G.z(at[1] + body[1]) + off[1]);
   built.group.rotation.order = 'YXZ';
   if (it.over) built.group.rotation.x = Math.PI;
   if (it.rot) built.group.rotation.y = -it.rot * Math.PI / 2;
