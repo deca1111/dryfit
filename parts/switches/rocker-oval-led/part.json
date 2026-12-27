@@ -1,0 +1,22 @@
+{
+  "id": "switches/rocker-oval-led",
+  "name": "Oval rocker switch with LED, 12 mm hole",
+  "category": "switches",
+  "tags": ["switch", "rocker", "spst", "on-off", "led", "12v", "automotive", "panel-mount", "asw-20d"],
+  "description": "Automotive on-off rocker (ASW-20D, 20 A at 12 V DC): a 31 × 19.5 mm oval body that stays outside, held by a round nut on a 12 mm threaded neck, three 6.3 mm blades. The blades are named on its label: SUPPLY comes from the battery, LOAD (the long one, in the centre) goes to the circuit, EARTH to ground for the LED, which lights when the switch is on. EARTH is the blade on the side of the label. The LED is made for 12 V: dimmer below.",
+  "behavior": true,
+  "options": {
+    "color": { "values": ["red", "green", "blue", "amber", "white"], "default": "blue", "help": "the colour of its LED" }
+  },
+  "pins": {
+    "SUPPLY": { "role": "switch" },
+    "LOAD": { "role": "switch" },
+    "EARTH": { "role": "ground" }
+  },
+  "through": "its threaded neck",
+  "license": "MIT",
+  "references": [
+    "https://static.chipdip.ru/lib/269/DOC006269993.pdf",
+    "https://addison-electronique.com/fr/interrupteur-a-bascule-illumine-spst-on-off-12v-20a-3-pins-bleu.html"
+  ]
+}

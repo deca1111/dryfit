@@ -1,0 +1,35 @@
+{
+  "id": "displays/indicator-square-13",
+  "name": "Square indicator light, 13 mm",
+  "category": "displays",
+  "tags": [
+    "indicator",
+    "lamp",
+    "light",
+    "12v",
+    "panel-mount"
+  ],
+  "description": "Pilot light with a 13 mm square lens, red or green, held by a round nut under the panel; two solder tabs.",
+  "options": {
+    "color": {
+      "values": [
+        "red",
+        "green"
+      ],
+      "default": "red",
+      "help": "the colour of its lens"
+    }
+  },
+  "pins": {
+    "+": {
+      "role": "power"
+    },
+    "-": {
+      "role": "ground"
+    }
+  },
+  "through": "its lens",
+  "behavior": true,
+  "license": "MIT",
+  "references": []
+}

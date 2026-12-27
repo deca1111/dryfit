@@ -1,0 +1,28 @@
+{
+  "id": "power/buck-5v",
+  "name": "5 V buck converter, mini",
+  "category": "power",
+  "tags": ["buck", "step-down", "dc-dc", "converter", "5v", "2s"],
+  "description": "Small black step-down module, about 16.8 × 11.6 mm: a 4.7 µH coil (4R7), an SO-8 converter, and in each corner a pad with a hole and a half hole on the edge. IN+, IN-, OUT+ and OUT- are printed underneath with an arrow; on top, only + and - in a circle, on the output side. It only steps down: its input must stay above 5 V. The output voltage and the limits of the input are not written on it: measure the output before connecting anything.",
+  "pins": {
+    "IN+": { "role": "power" },
+    "IN-": { "role": "ground" },
+    "OUT+": { "role": "power-out" },
+    "OUT-": { "role": "ground" }
+  },
+  "footprint": {
+    "comment": "Its holes are 14 × 8.1 mm apart, not on the grid: it stands 2 mm above the board on four stiff wires, bent by about 0.7 mm to reach holes 6 × 3 apart (15.24 × 7.62 mm).",
+    "legs": true,
+    "note": "On four stiff wires through its holes, 2 mm above the board",
+    "size": [7, 4],
+    "rows": [
+      { "at": [0, 0], "dir": "x", "pins": ["IN-"] },
+      { "at": [6, 0], "dir": "x", "pins": ["OUT-"] },
+      { "at": [0, 3], "dir": "x", "pins": ["IN+"] },
+      { "at": [6, 3], "dir": "x", "pins": ["OUT+"] }
+    ],
+    "body": { "at": [3, 1.5], "seatMm": [-2, 1.6] }
+  },
+  "license": "MIT",
+  "references": []
+}

@@ -24,14 +24,14 @@
     "GPIO21": { "role": "gpio" }
   },
   "footprint": {
-    "comment": "Where the pins fall on a 2.54 mm grid, in holes, seen from above with USB toward -X; body: where the model origin sits, in holes plus an offset in mm.",
+    "comment": "Where the pins fall on a 2.54 mm grid, in holes, seen from above (component side) with USB toward -X: the first pins, 5V and GPIO5, are 1.5 mm from the edge on the USB side; body: where the model origin sits, in holes plus an offset in mm.",
     "size": [8, 7],
     "rows": [
-      { "at": [0, 0], "dir": "x", "pins": ["GPIO5", "GPIO6", "GPIO7", "GPIO8", "GPIO9", "GPIO10", "GPIO20", "GPIO21"] },
-      { "at": [0, 6], "dir": "x", "pins": ["5V", "GND", "3V3", "GPIO4", "GPIO3", "GPIO2", "GPIO1", "GPIO0"] }
+      { "at": [0, 0], "dir": "x", "pins": ["5V", "GND", "3V3", "GPIO4", "GPIO3", "GPIO2", "GPIO1", "GPIO0"] },
+      { "at": [0, 6], "dir": "x", "pins": ["GPIO5", "GPIO6", "GPIO7", "GPIO8", "GPIO9", "GPIO10", "GPIO20", "GPIO21"] }
     ],
-    "body": { "at": [3.5, 3], "offsetMm": [-1.2, 0] }
+    "body": { "at": [3.5, 3], "offsetMm": [0.87, 0] }
   },
   "license": "MIT",
-  "references": []
+  "references": ["https://github.com/gtsuid/ESP32-C3-SuperMini-KiCad"]
 }

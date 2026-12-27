@@ -1,0 +1,25 @@
+{
+  "id": "switches/key-switch-22",
+  "name": "Key switch, 22 mm, 1 NO",
+  "category": "switches",
+  "tags": [
+    "switch",
+    "key",
+    "arming",
+    "panel-mount",
+    "22mm"
+  ],
+  "description": "Two-position key switch for a 22 mm panel hole, with a normally open contact block (green plunger). The second block, red-brown, is not wired.",
+  "behavior": true,
+  "pins": {
+    "1": {
+      "role": "switch"
+    },
+    "2": {
+      "role": "switch"
+    }
+  },
+  "through": "its lock",
+  "license": "MIT",
+  "references": []
+}

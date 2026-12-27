@@ -1,0 +1,26 @@
+{
+  "id": "power/boost-5v",
+  "name": "5 V boost converter",
+  "category": "power",
+  "tags": ["boost", "step-up", "dc-dc", "converter", "5v", "3.3v", "3.7v"],
+  "description": "22 × 14 mm green step-up module, 3.3 V to 5 V: a 7 × 7 mm 2.2 µH coil, a pad with a Ø 1.7 hole in each corner (IN+, IN-, OUT+, OUT-) and one Ø 2 mounting hole. The output is set by its resistors and similar boards are sold for other voltages: measure it before connecting anything. The underside has a large bare metal area: keep it off anything that conducts.",
+  "pins": {
+    "IN+": { "role": "power" },
+    "IN-": { "role": "ground" },
+    "OUT+": { "role": "power" },
+    "OUT-": { "role": "ground" }
+  },
+  "footprint": {
+    "comment": "Where the pads fall on a 2.54 mm grid, in holes, components on top, input at the left: each within about 0.4 mm, which its Ø 1.7 holes allow with thin pins. On a made board, draw the pads where they really are.",
+    "size": [10, 6],
+    "rows": [
+      { "at": [1, 1], "dir": "x", "pins": ["IN+"] },
+      { "at": [1, 5], "dir": "x", "pins": ["IN-"] },
+      { "at": [8, 1], "dir": "x", "pins": ["OUT+"] },
+      { "at": [8, 5], "dir": "x", "pins": ["OUT-"] }
+    ],
+    "body": { "at": [4.5, 3], "offsetMm": [0.1, -0.12], "seatMm": [0, 1.6] }
+  },
+  "license": "MIT",
+  "references": []
+}

@@ -482,11 +482,14 @@ function relabel(before, pr, env) {
 export function checks(nl) {
   const out = [];
   const on = (p) => (nl.nodeOf.get(p.key)?.pins.length || 0) > 1;
+  const bare = (p) => p.pin.replace(/_\d+$/, '');
   const alone = nl.blocks.filter((b) => b.pins.some((p) => p.role !== 'usb-c') && !b.pins.some(on));
   if (alone.length) out.push({ ok: false, text: `Not connected: ${alone.map((b) => b.label).join(', ')}` });
   for (const b of nl.blocks) {
     if (alone.includes(b)) continue;
-    const need = b.pins.filter((p) => !on(p) && (p.role === 'ground' || (p.role === 'power' && b.category !== 'boards')
+    // GND, GND_2, GND_3 are one ground inside the module: one of them is enough
+    const twin = (p) => b.pins.some((q) => q.role === 'ground' && on(q) && bare(q) === bare(p));
+    const need = b.pins.filter((p) => !on(p) && ((p.role === 'ground' && !twin(p)) || (p.role === 'power' && b.category !== 'boards')
       || (b.kind === 'passives' && b.pins.length === 2))); // a resistor needs both its legs
     if (need.length) out.push({ ok: false, text: `${b.label}: ${need.map((p) => p.pin).join(', ')} not connected` });
   }

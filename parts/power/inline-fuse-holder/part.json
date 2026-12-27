@@ -1,0 +1,22 @@
+{
+  "id": "power/inline-fuse-holder",
+  "name": "Inline fuse holder",
+  "category": "power",
+  "tags": [
+    "fuse",
+    "holder",
+    "inline",
+    "protection"
+  ],
+  "description": "Generic twist-lock inline holder for a 5 × 20 mm glass fuse, one wire at each end. The size is an estimate.",
+  "pins": {
+    "IN": {
+      "role": "power"
+    },
+    "OUT": {
+      "role": "power-out"
+    }
+  },
+  "license": "MIT",
+  "references": []
+}

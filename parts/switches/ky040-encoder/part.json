@@ -1,0 +1,38 @@
+{
+  "id": "switches/ky040-encoder",
+  "name": "KY-040 rotary encoder module",
+  "category": "switches",
+  "tags": [
+    "encoder",
+    "rotary",
+    "knob",
+    "button",
+    "ky-040",
+    "panel-mount"
+  ],
+  "description": "Rotary encoder with a push button on a small black board, bare metal D shaft and its nut; a 5-pin header.",
+  "behavior": true,
+  "pins": {
+    "CLK": {
+      "role": "gpio"
+    },
+    "DT": {
+      "role": "gpio"
+    },
+    "SW": {
+      "role": "gpio"
+    },
+    "+": {
+      "role": "power"
+    },
+    "GND": {
+      "role": "ground"
+    }
+  },
+  "through": "its shaft",
+  "license": "MIT",
+  "references": [
+    "https://www.joy-it.net/en/products/COM-KY040RE",
+    "https://components101.com/modules/KY-04-rotary-encoder-pinout-features-datasheet-working-application-alternative"
+  ]
+}
