@@ -63,5 +63,5 @@ export function build({ header = 'none' } = {}) {
   const name = textPlane(['GY-521'], 5, 1.3, { size: 1.05 });
   name.position.set(1.45, top + 0.02, -6.9);
   g.add(name);
-  return { group: g, anchors, ledPower };
+  return { group: g, anchors, ledPower, seatMm: [pcb, top] };
 }

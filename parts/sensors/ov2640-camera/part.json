@@ -1,0 +1,25 @@
+{
+  "id": "sensors/ov2640-camera",
+  "name": "OV2640 camera module (24-pin flex)",
+  "category": "sensors",
+  "tags": ["camera", "ov2640", "esp32-cam", "2 MP", "fpc"],
+  "description": "The 2 MP camera of the ESP32-CAM: an 8.5 mm square head, 6.3 mm high, on a 24-pin flex. 21 mm in all, or 75 mm with the long flex. Its flex plugs into the board: there is no wire to connect. Lens f = 3.6 mm: about 66° across the diagonal, 53° × 41°.",
+  "options": {
+    "flex": {
+      "values": ["21", "75", "folded"],
+      "default": "21",
+      "labels": { "21": "Short, 21 mm in all (sold with the ESP32-CAM)", "75": "Long, 75 mm in all", "folded": "Not drawn: the head alone, its flex bends right behind it" },
+      "help": "the length from the end of the connector to the far side of the head"
+    }
+  },
+  "pins": {},
+  "offGrid": "Its flex goes in the 24-pin connector of the ESP32-CAM, not in a perfboard.",
+  "through": "its lens",
+  "license": "MIT",
+  "references": [
+    "https://kailaptech.net/KLT/EN/PDF/JAL-KA4-OV2640%20OmniVision%20OV2640%20DVP%20Parallel%20Interface%20Fixed%20Focus%202MP%20Camera%20Module.pdf",
+    "https://www.handsontec.com/dataspecs/module/ESP32-CAM.pdf",
+    "https://probots.co.in/ov2640-120-degree-wide-angle-lens-2mp-camera-module-24pin-75mm.html",
+    "https://github.com/nophead/NopSCADlib/blob/master/vitamins/cameras.scad"
+  ]
+}

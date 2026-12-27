@@ -14,6 +14,15 @@
       },
       "help": "whether the two rows of pins are there"
     },
+    "camera": {
+      "values": ["on", "none"],
+      "default": "on",
+      "labels": {
+        "on": "Camera taped on the microSD slot (as sold)",
+        "none": "No camera, or one placed elsewhere (sensors/ov2640-camera)"
+      },
+      "help": "take it off when the camera goes somewhere else in the case, on its flex"
+    },
     "card": {
       "values": ["none", "in"],
       "default": "none",
@@ -41,7 +50,8 @@
     "GND_3": { "role": "ground" }
   },
   "footprint": {
-    "comment": "Where the pins fall on a 2.54 mm grid, in holes, seen from above with the camera on top and the antenna toward +X. seatMm: the underside of the plastic of its pins, which rests on the female headers; soldered, it is drawn about 1.7 mm too high. flushMm: the face of the ESP32-S module, which touches the board.",
+    "ownHeader": true,
+    "comment": "Where the pins fall on a 2.54 mm grid, in holes, seen from above with the camera on top and the antenna toward +X. seatMm: the underside of the plastic of its pins, which rests on the female headers. flushMm: the face of the ESP32-S module, which touches the board when it is soldered.",
     "size": [16, 10],
     "rows": [
       { "at": [1, 0], "dir": "x", "pins": ["3V3", "IO16", "IO0", "GND_2", "VCC", "U0R", "U0T", "GND_3"] },

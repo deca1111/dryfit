@@ -7,11 +7,12 @@
 // From photos of a real one (V1071, OV3660 camera), straightened on its pins: the
 // place of the camera, the microSD slot, the card in it, the FPC connector and
 // the flash LED. The camera is only taped on the slot: its place varies a little.
-// Estimated: the heights of the slot (1.9) and of the camera (5.8, on top of it):
-// measure them before a tight fit.
+// Its camera (option `camera`) is the head of sensors/ov2640-camera, 6.3 high.
+// Estimated: the height of the slot (1.9): measure it before a tight fit.
 // Origin: centre of the PCB, on what the board stands on (its pins, or the
 // module when it has none); the 5V row at +z, the 3V3 row at -z.
 import { MAT, PITCH, box, rbox, cyl, led, anchor, textPlane } from '../../common.js';
+import { cameraHead } from '../../sensors/ov2640-camera/model.js';
 import * as THREE from 'three';
 
 export const ROWS = [
@@ -26,7 +27,7 @@ const PLASTIC = 2.5;
 const SLOT = 1.9; // microSD slot
 const CAM = -11.9; // centre of the lens
 
-export function build({ header = 'down', card = 'none' } = {}) {
+export function build({ header = 'down', camera = 'on', card = 'none' } = {}) {
   const g = new THREE.Group();
   const pcb = header === 'down' ? PLASTIC + PIN : MODULE, top = pcb + T; // PCB bottom and top
   const over = (w, h, d, mat, x, z, y = top) => { const m = box(w, h, d, mat, x, y + h / 2, z); g.add(m); return m; };
@@ -36,10 +37,12 @@ export function build({ header = 'down', card = 'none' } = {}) {
   // the camera side
   over(14.6, SLOT, 14.8, MAT.silver, -13.1, 0.3); // microSD slot, the card comes in from -X
   if (card === 'in') over(4, 0.7, 11, MAT.plastic, -21.45, -0.7, top + 0.6); // what sticks out of the card
-  over(8.6, 3.4, 8.6, MAT.plastic, CAM, 0, top + SLOT); // camera
-  g.add(cyl(3.6, 2.4, MAT.plastic, CAM, top + SLOT + 3.4 + 1.2, 0, 28)); // its lens
-  g.add(cyl(1.3, 0.04, MAT.hole, CAM, top + SLOT + 5.8, 0, 20));
-  over(10.2, 0.2, 6.6, MAT.kapton, -2.5, 0, top + SLOT); // its flat cable, over the slot
+  if (camera === 'on') {
+    const head = cameraHead();
+    head.position.set(CAM, top + SLOT, 0);
+    g.add(head);
+    over(10.2, 0.2, 6.6, MAT.kapton, -2.5, 0, top + SLOT); // its flat cable, over the slot
+  }
   over(5.2, 2, 16.9, MAT.white, 4.9, -0.4); // FPC connector
   const flash = over(3.2, 0.9, 3.2, led(0xfff4d8), 9.1, -11.7);
   const name = textPlane(['ESP32-CAM'], 12, 2.6, { size: 2 });
@@ -74,5 +77,6 @@ export function build({ header = 'down', card = 'none' } = {}) {
       g.add(t);
     });
   }
-  return { group: g, anchors, flash };
+  // bare, it stands on its module; with its pins, on their tips (see part.json)
+  return { group: g, anchors, flash, seatMm: [header === 'down' ? PIN : pcb, top], flushMm: pcb - MODULE };
 }

@@ -4,6 +4,7 @@
   "displays/weact-epaper-2in9",
   "sensors/aht20-bmp280",
   "sensors/mpu6050-gy521",
+  "sensors/ov2640-camera",
   "power/tp4056-usb-c",
   "power/boost-5v",
   "power/18650-holder",
