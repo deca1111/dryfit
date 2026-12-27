@@ -406,10 +406,8 @@ export function svg(nl, plan, art, { theme = 'blueprint', info = {}, hand = them
   }
 
   // the drawing is made to fit; the frame and the boxes are the page's
-  const b = contentBox(plan, art), aw = AREA.x1 - AREA.x0, ah = AREA.y1 - AREA.y0;
-  const fits = b.x0 >= AREA.x0 - 3 && b.y0 >= AREA.y0 - 3 && b.x1 <= AREA.x1 + 3 && b.y1 <= AREA.y1 + 3;
-  const k = Math.min(1, aw / (b.x1 - b.x0), ah / (b.y1 - b.y0));
-  const move = fits ? '' : ` transform="translate(${f((AREA.x0 + AREA.x1) / 2 - ((b.x0 + b.x1) / 2) * k)} ${f((AREA.y0 + AREA.y1) / 2 - ((b.y0 + b.y1) / 2) * k)}) scale(${+k.toFixed(4)})"`;
+  const m = fit(plan, art);
+  const move = m.k === 1 && !m.x && !m.y ? '' : ` transform="translate(${f(m.x)} ${f(m.y)}) scale(${+m.k.toFixed(4)})"`;
 
   const [boxes, legend] = titleBlock(info, text, f, nl);
   const filter = hand ? ' filter="url(#ws-hand-${theme})"' : '';
@@ -436,6 +434,18 @@ export function svg(nl, plan, art, { theme = 'blueprint', info = {}, hand = them
 }
 const byHit = (a, b) => rankHit(a) - rankHit(b); // blocks under the lines, pins on top
 const rankHit = (h) => (h.includes('data-block') ? 0 : h.includes('data-pin=') ? 2 : 1);
+// how the drawing goes on the page: a crowded one is made smaller. page = drawing * k + (x, y)
+function fit(plan, art) {
+  const b = contentBox(plan, art), aw = AREA.x1 - AREA.x0, ah = AREA.y1 - AREA.y0;
+  if (b.x0 >= AREA.x0 - 3 && b.y0 >= AREA.y0 - 3 && b.x1 <= AREA.x1 + 3 && b.y1 <= AREA.y1 + 3) return { k: 1, x: 0, y: 0 };
+  const k = Math.min(1, aw / (b.x1 - b.x0), ah / (b.y1 - b.y0));
+  return { k, x: (AREA.x0 + AREA.x1) / 2 - ((b.x0 + b.x1) / 2) * k, y: (AREA.y0 + AREA.y1) / 2 - ((b.y0 + b.y1) / 2) * k };
+}
+// where a block can go, its name included: all of the area one sees, in the units of the drawing
+export function limits(plan, art) {
+  const { k, x, y } = fit(plan, art);
+  return { x0: (AREA.x0 - x) / k + 1, y0: (AREA.y0 - y) / k + TITLE + 1, x1: (AREA.x1 - x) / k - 1, y1: (AREA.y1 - y) / k - 1 };
+}
 function contentBox(plan, art) {
   const all = [...plan.values()];
   if (!all.length) return { ...AREA };

@@ -23,8 +23,8 @@ them, and the tool tells you whether everything fits.
 - **Any part**: one that is not in the library is made in a minute from its size
   and its pins (a stand-in), and replaced by the real model later.
 - **Blueprint**: an A4 page lying on the desk. Drop parts on it, click a pin,
-  then the pin it goes to; the cables, connectors and perfboard wires follow in 3D. It
-  prints as a wiring diagram.
+  then the pin it goes to; the cables, connectors and perfboard wires follow in 3D. Zoom
+  in (the wheel) when the drawing gets dense. It prints as a wiring diagram.
 - **Groups**: pick several parts and volumes (Shift+click, or a rectangle),
   move and turn them together, name them, and open a group alone on screen to
   work inside.

@@ -8,13 +8,14 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { netlist, connect, disconnect, checks, pinName } from './wiring.js';
-import { PAGE, THEMES, arrange, route, freeze, svg } from './sheet-draw.js';
+import { PAGE, THEMES, arrange, route, freeze, limits, svg } from './sheet-draw.js';
 
 const THEME_KEY = 'dryfit-sheet-theme';
 const FONT_URL = 'https://cdn.jsdelivr.net/npm/@fontsource/architects-daughter@5/files/architects-daughter-latin-400-normal.woff2';
 const POSE = { x: 78, z: -268, turn: 0.035 }; // on the desk (mm), a little askew
 const TEX_W = 2048;
 const FOV = 38 * Math.PI / 180;
+const ZOOM = { max: 6, step: 1.4, near: 62 }; // near: the orbit controls keep the camera 60 mm away
 
 export function wiringSheet(ctx) {
   const { $, scene, camera } = ctx;
@@ -24,6 +25,7 @@ export function wiringSheet(ctx) {
   let armed = null; // the pin a connection starts from
   let picked = null; // { node, pin? }: the connection that is selected
   let drag = null;
+  const look = { zoom: 1, x: 0, y: 0 }; // 1 = the whole page; the point in the middle, from the centre of the page (mm)
 
   // ---------------------------------------------------------------- on the desk
   const group = new THREE.Group();
@@ -141,10 +143,17 @@ export function wiringSheet(ctx) {
     const left = ctx.libraryOpen() ? $('library').getBoundingClientRect().right + 12 : 14;
     return { x: left, y: top, w: Math.max(200, innerWidth - left - 14), h: Math.max(120, bottom - top) };
   }
-  function above() { // the camera straight above, the page filling the room
-    const r = room(), scale = Math.min(r.w / PAGE.w, r.h / PAGE.h);
-    const d = innerHeight / (2 * scale * Math.tan(FOV / 2));
-    const target = new THREE.Vector3(POSE.x, -0.7, POSE.z);
+  const fitScale = (r) => Math.min(r.w / PAGE.w, r.h / PAGE.h); // px per mm, the whole page in the room
+  const height = (scale) => innerHeight / (2 * scale * Math.tan(FOV / 2));
+  function above() { // the camera straight above, the page filling the room (or closer, on a part of it)
+    const r = room(), fit = fitScale(r);
+    look.zoom = Math.max(1, Math.min(look.zoom, ZOOM.max, height(fit) / ZOOM.near));
+    const scale = fit * look.zoom, d = height(scale);
+    for (const [k, page, free] of [['x', PAGE.w, r.w], ['y', PAGE.h, r.h]]) { // no further than the edge of the page
+      const most = Math.max(0, (page - free / scale) / 2);
+      look[k] = Math.min(Math.max(look[k], -most), most);
+    }
+    const target = group.localToWorld(new THREE.Vector3(look.x, 0.3, look.y));
     return { target, pos: target.clone().add(new THREE.Vector3(Math.sin(POSE.turn) * 0.01, d, Math.cos(POSE.turn) * 0.01)) };
   }
   const centre = () => { const r = room(); return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
@@ -157,6 +166,7 @@ export function wiringSheet(ctx) {
       back = { pos: camera.position.clone(), target: ctx.target().clone() };
     }
     landed = false;
+    Object.assign(look, { zoom: 1, x: 0, y: 0 });
     document.body.classList.toggle('sheet-open', on);
     view.classList.remove('landed');
     view.hidden = !on;
@@ -183,7 +193,39 @@ export function wiringSheet(ctx) {
     const [x0, y0] = at(-PAGE.w / 2, PAGE.h / 2), [x1, y1] = at(PAGE.w / 2, -PAGE.h / 2);
     Object.assign(paper.style, { left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${y1 - y0}px` });
   }
-  function resize() { if (open && landed) { pop.hidden = true; ctx.jump(above()); place(); begin(); } }
+  function resize() { if (open && landed) { aim(); begin(); } }
+
+  // ---- zoom: the camera comes closer, the drawing follows it ----
+  function aim() {
+    pop.hidden = true;
+    ctx.jump(above());
+    place();
+    zoomBar();
+  }
+  // at: the point of the window that stays where it is (default: the middle)
+  function zoomBy(k, at = centre()) {
+    if (!landed || !model.nl.blocks.length) return;
+    const c = centre(), fit = fitScale(room());
+    const x = look.x + (at.x - c.x) / (fit * look.zoom), y = look.y + (at.y - c.y) / (fit * look.zoom);
+    look.zoom *= k;
+    above(); // the zoom within its limits
+    look.x = x - (at.x - c.x) / (fit * look.zoom);
+    look.y = y - (at.y - c.y) / (fit * look.zoom);
+    aim();
+  }
+  function panBy(dx, dy) { // px, the way the page goes
+    const scale = fitScale(room()) * look.zoom;
+    look.x -= dx / scale;
+    look.y -= dy / scale;
+    aim();
+  }
+  function zoomBar() {
+    const b = (k) => $('sheet-bar').querySelector(`[data-sheet="${k}"]`);
+    b('zoom-fit').textContent = `${Math.round(look.zoom * 100)}%`;
+    b('zoom-fit').disabled = b('zoom-out').disabled = look.zoom < 1.001;
+    b('zoom-in').disabled = look.zoom > Math.min(ZOOM.max, height(fitScale(room())) / ZOOM.near) - 0.001;
+    view.classList.toggle('zoomed', look.zoom > 1.001);
+  }
   function mountSvg() {
     paper.innerHTML = draw({ live: true });
     show();
@@ -248,7 +290,9 @@ export function wiringSheet(ctx) {
     const b = (k) => $('sheet-bar').querySelector(`[data-sheet="${k}"]`);
     b('add').classList.toggle('primary', !linked && !ctx.libraryOpen());
     b('next').classList.toggle('primary', linked);
-    b('next').hidden = b('tidy').hidden = b('print').hidden = !model.nl.blocks.length;
+    b('next').hidden = b('tidy').hidden = b('print').hidden = $('sheet-zoom').hidden = !model.nl.blocks.length;
+    if (landed && !model.nl.blocks.length && look.zoom > 1) { look.zoom = 1; aim(); } // the last part is gone
+    zoomBar();
   }
   function say(text) {
     hint.textContent = text || (model?.nl.blocks.length ? 'Click a pin, then the pin it goes to. Click a line or a part to see it or remove it.' : 'The page is empty: add the parts you want to connect.');
@@ -342,6 +386,7 @@ export function wiringSheet(ctx) {
   // ---- pointer ----
   const at = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#sheet-paper [data-pin], #sheet-paper [data-wire], #sheet-paper [data-block]');
   view.addEventListener('pointerdown', (e) => {
+    if (e.button === 1 && landed && !drag && !e.target.closest('#sheet-pop, #sheet-start')) { e.preventDefault(); drag = { pan: true, x: e.clientX, y: e.clientY }; return; }
     if (e.button !== 0 || !landed || e.target.closest('#sheet-pop, #sheet-start')) return;
     if (e.target.closest('[data-open-board]')) { ctx.openBoard(); return; }
     e.preventDefault();
@@ -351,6 +396,10 @@ export function wiringSheet(ctx) {
       if (armed === key) { cancel(); return; }
       arm(key);
       drag = { from: key, x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (look.zoom > 1 && !t) { // the bare page: drag it; a mere click lets go of what is held
+      drag = { pan: true, click: true, x: e.clientX, y: e.clientY };
       return;
     }
     if (armed) { cancel(); return; }
@@ -363,12 +412,23 @@ export function wiringSheet(ctx) {
   });
   addEventListener('pointermove', (e) => {
     if (!open || !landed) return;
+    if (drag?.pan) {
+      if (!e.buttons) { drag = null; view.classList.remove('panning'); return; } // released out of the window
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+      drag.moved = true;
+      view.classList.add('panning');
+      panBy(e.clientX - drag.x, e.clientY - drag.y);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      if (armed) rubber(e);
+      return;
+    }
     if (drag?.block) {
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
       drag.moved = true;
-      const p = toPage(e), it = model.plan.get(drag.block);
-      drag.at = [drag.home[0] + p.x - drag.from.x, drag.home[1] + p.y - drag.from.y]
-        .map((v, i) => Math.round(Math.min(Math.max(v, i ? 24 : 16), i ? 154 - it.h : 281 - it.w) / 2) * 2);
+      const p = toPage(e), it = model.plan.get(drag.block), l = limits(model.plan, model.art), [hx, hy] = drag.home;
+      const within = (v, lo, hi, home) => Math.round(Math.min(Math.max(v, Math.min(lo, home)), Math.max(hi, home)) / 2) * 2;
+      drag.at = [within(hx + p.x - drag.from.x, l.x0, l.x1 - it.w, hx), within(hy + p.y - drag.from.y, l.y0, l.y1 - it.h, hy)];
       const by = `translate(${drag.at[0] - drag.home[0]} ${drag.at[1] - drag.home[1]})`;
       for (const g of [...el('data-body', drag.block), ...el('data-words', drag.block)]) g.setAttribute('transform', by);
       const mine = new Set([...it.L, ...it.R]);
@@ -387,6 +447,7 @@ export function wiringSheet(ctx) {
     if (!open || !drag) return;
     const d = drag;
     drag = null;
+    if (d.pan) { view.classList.remove('panning'); if (d.click && !d.moved) cancel(); return; }
     if (d.block) {
       if (!d.moved || (d.at[0] === d.home[0] && d.at[1] === d.home[1])) { mountSvg(); if (!d.moved) pickBlock(d.block, e); return; }
       const kept = freeze(model.plan);
@@ -401,6 +462,20 @@ export function wiringSheet(ctx) {
     else if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) cancel();
   });
 
+  view.addEventListener('wheel', (e) => {
+    if (e.target.closest('#sheet-pop, #sheet-start')) return;
+    e.preventDefault(); // Ctrl + wheel (a pinch on a touchpad) would zoom the whole interface
+    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    if (!px) return;
+    zoomBy(Math.exp(-Math.min(Math.max(px, -200), 200) * (e.ctrlKey && Math.abs(px) < 50 ? 0.01 : 0.0018)), { x: e.clientX, y: e.clientY });
+    if (armed) rubber(e);
+  }, { passive: false });
+  paper.addEventListener('focusin', (e) => { // Tab goes from pin to pin: the page follows
+    if (!landed || look.zoom <= 1 || !e.target.matches(':focus-visible')) return;
+    const b = e.target.getBoundingClientRect(), r = room(), c = centre();
+    if (b.left < r.x || b.right > r.x + r.w || b.top < r.y || b.bottom > r.y + r.h) panBy(c.x - (b.left + b.right) / 2, c.y - (b.top + b.bottom) / 2);
+  });
+
   // ---- keys; true when the sheet has taken it ----
   function key(e) {
     if (!open) return false;
@@ -409,6 +484,9 @@ export function wiringSheet(ctx) {
     const k = e.key.toLowerCase();
     if (k === 'escape') { if (armed || picked) cancel(); else if (ctx.libraryOpen()) ctx.closeLibrary(); else setOpen(false); }
     else if (k === 'a') ctx.addPart();
+    else if (k === '+' || k === '=') zoomBy(ZOOM.step);
+    else if (k === '-') zoomBy(1 / ZOOM.step);
+    else if (k === '0') zoomBy(0);
     else if (k === 'b' || k === 'k' || k === 'g') return false; // the perfboard, the checks, the build guide
     else if (k === 'w') setOpen(false);
     else if (k === 'delete' || k === 'backspace') {
@@ -439,6 +517,9 @@ export function wiringSheet(ctx) {
     if (b.dataset.sheet === 'next') ctx.toBench();
     if (b.dataset.sheet === 'add') ctx.addPart();
     if (b.dataset.sheet === 'print') print();
+    if (b.dataset.sheet === 'zoom-in') zoomBy(ZOOM.step);
+    if (b.dataset.sheet === 'zoom-out') zoomBy(1 / ZOOM.step);
+    if (b.dataset.sheet === 'zoom-fit') zoomBy(0);
     if (b.dataset.sheet === 'tidy') { cancel(); ctx.edit((pr) => { delete pr.sheet; }).then(refresh); }
   });
   // on paper (or as a PDF): always the paper version, in sharp lines, one A4 page
@@ -469,8 +550,8 @@ export function wiringSheet(ctx) {
     places: () => { if (!model) build(); return freeze(model.plan); },
     pagePoint(e) {
       if (!landed) return null;
-      const p = toPage(e);
-      return [Math.min(Math.max(p.x - 14, 16), 250), Math.min(Math.max(p.y - 6, 24), 140)].map((v) => Math.round(v / 2) * 2);
+      const p = toPage(e), l = limits(model.plan, model.art);
+      return [Math.min(Math.max(p.x - 14, l.x0), l.x1 - 31), Math.min(Math.max(p.y - 6, l.y0), l.y1 - 14)].map((v) => Math.round(v / 2) * 2);
     },
   };
 }
