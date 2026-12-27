@@ -50,7 +50,8 @@ A part is a folder `parts/<category>/<part-name>/`:
    the direction it leaves in). An option is read from `params`
    (`build({ header = 'none' } = {})`).
    A module whose pins fit the 2.54 mm grid also gets a `footprint`, so it can
-   go on a perfboard (see `boards/esp32-c3-supermini`; `sensors/aht20-bmp280` goes on
+   go on a perfboard (see `boards/esp32-c3-supermini`; `displays/led-5mm` for a component
+   on its own legs, `"legs": true`; `sensors/aht20-bmp280` goes on
    either way up). If they do not, `offGrid` says it in one sentence. A part made
    to go through the wall of an enclosure says what does (`"through": "its USB
    port"`), so Check lists an opening to make, not a problem. A component that only

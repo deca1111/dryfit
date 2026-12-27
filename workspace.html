@@ -250,9 +250,10 @@
         <ul id="brd-warnings" class="warnings"></ul>
         <h3>Size</h3>
         <div class="row"><span>Width</span><span id="v-cols" class="muted num-t"></span></div>
-        <input type="range" id="rng-cols" min="10" max="30" aria-label="Width in holes">
+        <input type="range" id="rng-cols" min="10" max="60" aria-label="Width in holes">
         <div class="row"><span>Depth</span><span id="v-rows" class="muted num-t"></span></div>
         <input type="range" id="rng-rows" min="6" max="20" aria-label="Depth in holes">
+        <label class="check" title="Drawn as a printed circuit board: only the holes it needs, and its tracks"><input type="checkbox" id="brd-pcb"><span>Made circuit board (PCB)</span></label>
         <label class="check" title="An off-the-shelf board is often wider than its holes: type its real size"><input type="checkbox" id="brd-real"><span>Real size of the board</span></label>
         <div class="nums" id="brd-mm">
           <label class="num"><span>Width</span><input type="number" id="brd-w" min="10" max="400" step="0.5"><em>mm</em></label>

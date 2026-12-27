@@ -41,6 +41,19 @@ test('the flat wires come first, and are not insulated', () => {
   assert.ok(!flat.some((x) => x.title === 'J8 to J4')); // the 0 V leg of the divider is on the way
 });
 
+test('a made circuit board: nothing to wire underneath, and its own mounts', () => {
+  const l = cube(), low = structuredClone(l);
+  const p = plan(undefined, { ...l, pcb: true, items: { ...l.items, esp: { ...l.items.esp, mount: 'flush' }, sensor: { ...l.items.sensor, conn: 'jst' } } });
+  assert.deepEqual(p.steps.map((s) => s.id), ['gather', 'place', 'cables', 'test']);
+  const titles = step(p, 'gather').tasks.map((t) => t.title);
+  assert.ok(titles.includes('Circuit board, made for this build') && titles.includes('JST PH connector, 4 pins'));
+  assert.ok(!titles.some((t) => /Perfboard|under the board/.test(t)));
+  assert.ok(!step(p, 'place').tasks.some((t) => t.id.startsWith('p:corner')));
+  assert.match(step(p, 'place').tasks.find((t) => /^ESP32-C3/.test(t.title)).note, /^Flat against the board/);
+  low.items.esp.mount = 'socket-low';
+  assert.ok(step(plan(undefined, low), 'gather').tasks.some((t) => t.title === 'Low female header, 8 pins'));
+});
+
 const said = (t) => `${t.title}${t.expect ? `: ${t.expect.text}` : ''}`;
 test('the tests: a short is looked for before the battery goes in', () => {
   const t = step(plan(), 'test').tasks;

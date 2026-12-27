@@ -880,12 +880,12 @@ export function installAgent(ctx) {
     // something on the perfboard: item('r1') reads it, item('r1', { at: [3, 2], rot: 1,
     // value: '4.7k' }) changes it (also label, mount, conn, and pins: [names] of a header,
     // face: 'over' | 'flat' of a module whose header goes on either face)
-    async item(id, { value, pins, label, ...place } = {}) {
+    async item(id, { value, pins, label, options, ...place } = {}) {
       needBoard();
       if (!ctx.getBoardDef().items[id]) throw new Error(`unknown board item: ${id} (${Object.keys(ctx.getBoardDef().items).join(', ')})`);
       const bad = Object.keys(place).filter((k) => !['at', 'rot', 'mount', 'conn', 'face'].includes(k));
-      if (bad.length) throw new Error(`an item has no ${bad.join(', ')} (at, rot, mount, conn, face, value, pins, label)`);
-      if (value !== undefined || pins || label !== undefined) await ctx.editItem(id, { value, pins, label });
+      if (bad.length) throw new Error(`an item has no ${bad.join(', ')} (at, rot, mount, conn, face, value, pins, label, options)`);
+      if (value !== undefined || pins || label !== undefined || options) await ctx.editItem(id, { value, pins, label, options });
       if (Object.keys(place).length) ctx.changeLayout((l) => {
         const next = { ...l.items[id], ...place, ...(place.rot !== undefined ? { rot: ((place.rot % 4) + 4) % 4 } : {}) };
         if (!next.rot) delete next.rot;
@@ -993,8 +993,9 @@ export function installAgent(ctx) {
   guide()                         the build guide: what to gather, place, solder, test, and what is ticked
                                   guide({open:'wires'|true|false}) · guide({done:[ids]}) · guide({undone:[ids]})
   cables({show})                  length of each cable, Dupont to buy, room in front of the plugs, path
-  board({cols, rows, mm, standoff:{len, side:'under'|'over'}, items:{esp:{at:[c,r], mount}, screen:{conn}, …}})
-  item(id, {at:[c,r], rot, mount, conn, value, pins, label})   read or change something on the board (rot: quarter turns)
+  board({cols, rows, mm, pcb, standoff:{len, side:'under'|'over'}, items:{esp:{at:[c,r], mount}, screen:{conn}, …}})
+                                  pcb: true draws a made circuit board · mount 'socket'|'socket-low'|'solder'|'flush' · conn 'dupont'|'angle'|'solder'|'jst'
+  item(id, {at:[c,r], rot, mount, conn, value, pins, label, options:{color}})   read or change something on the board (rot: quarter turns)
   add('r1', 'components/resistor', {at:[c,r], rot, value:'4.7k'})   put something in its holes (also modules, with at)
   mount(id, [c,r]) · unmount(id)  a loose module onto the board, and back; its connections stay
   net('3.3 V', ['esp.3V3', 'r1.A', '@header1.2'])   pins tied together · runs() · runs('Ground', [[pin|hole, pin|hole],…]|null)

@@ -2,7 +2,7 @@
 //
 // build({ layout, items, nets, netColors }, lib)
 //   layout   size and placement (a variant's "board"): { cols, rows, mm?: [w, d],
-//            standoff?: {len, side}, items: { itemId: { at: [col, row], rot?, mount?, conn? } },
+//            standoff?: {len, side}, pcb?: true (a made circuit board: tracks, no grid of holes), items: { itemId: { at: [col, row], rot?, mount?, conn? } },
 //            runs?: [[end, end], …] }; rot: quarter turns, clockwise from above;
 //            runs: the wires drawn by hand underneath (see layout.js)
 //   items    what can be mounted, by id (see ITEM KINDS below); an item that has
@@ -12,14 +12,20 @@
 //   netColors  colour of each net kind, for the insulated jumpers
 //
 // ITEM KINDS (positions inside an item are in holes, from its top-left hole):
-//   module    a library part on its pin rows: { kind, part, name }
+//   module    a library part on its pin rows: { kind, part, name, options? }
 //             its footprint (pin rows, size, body position) comes from its part.json;
-//             layout options: mount 'socket' (female headers, removable, default) or
-//             'solder'; face, when the footprint has `faces` (its header can be
+//             layout options: mount 'socket' (female headers, 8.5 mm high, removable, default),
+//             'socket-low' (the same, 5 mm high: the pins of the module may need a trim),
+//             'solder' (on its own pins) or 'flush' (flat against the board, no plastic
+//             between them: the lowest and the stiffest); face, when the footprint has `faces` (its header can be
 //             soldered on either face): 'over' (the model turned over) or 'flat'
+//             a footprint with `legs` is a component soldered on its own legs (no choice of
+//             mount), one with `ownHeader` a module whose model has its header already;
+//             its model is built with onBoard: true
 //   header    a row of pins for an off-board cable: { kind, name, pins: [...], dir: 'x'|'z',
 //             silkscreen: { text, width, size } }
-//             layout option conn: 'dupont' (straight, default), 'angle' (right-angle) or 'solder'
+//             layout option conn: 'dupont' (straight, default), 'angle' (right-angle), 'solder'
+//             or 'jst' (JST PH side entry, for a battery; its pins are 2 mm apart: for a made board)
 //   passives  through-hole resistors and capacitors: { kind, name, size: [w, h],
 //             parts: [{ type: 'resistor'|'ceramic-cap', from: [i, j], to: [i, j], value?, bands? }],
 //             pins: { name: [i, j] }, silkscreen: { text, size } }
@@ -28,7 +34,7 @@
 //
 // Wire anchors are named '<itemId>.<pin>' (e.g. 'screen.BUSY', 'power.VIN').
 import { THREE, MAT, PITCH, std, mesh, box, cyl, anchor, solderBlob, textPlane } from '../../common.js';
-import { describeItems, pinHoles, turned, wiresUnder, bandsOf, netOfHole, wireKind } from './layout.js';
+import { describeItems, mountOf, pinHoles, turned, wiresUnder, bandsOf, netOfHole, wireKind } from './layout.js';
 export * from './layout.js';
 
 export const BOARD_T = 1.6;
@@ -75,7 +81,10 @@ export function validate(l, info) {
   for (const [id, it] of Object.entries(info)) {
     const at = l.items?.[id]?.at;
     if (it.kind !== 'header' || !at) continue;
-    if (l.items[id].conn === 'angle' && edgeOut(l, at, it.dir).gap > 0) {
+    const { conn } = l.items[id];
+    if (conn === 'jst' && !l.pcb) warnings.push(`${it.name} is a JST PH: its pins are 2 mm apart, it needs a made circuit board.`);
+    if (conn === 'jst' && edgeOut(l, at, it.dir).gap > 1) warnings.push(`${it.name} opens toward the board, not over its edge: its plug may not go in.`);
+    if (conn === 'angle' && edgeOut(l, at, it.dir).gap > 0) {
       warnings.push(`${it.name} is right-angled but not at the board edge: its plugs pass over the board.`);
     }
   }
@@ -93,7 +102,7 @@ function edgeOut(l, [i, j], axis) {
 }
 
 // ---------------------------------------------------------------- geometry
-function boardTexture(l, w, d, G) {
+function boardTexture(l, w, d, G, used) {
   const s = 16; // px per mm
   const c = document.createElement('canvas');
   c.width = Math.round(w * s);
@@ -106,6 +115,7 @@ function boardTexture(l, w, d, G) {
     ctx.fillRect(Math.random() * c.width, Math.random() * c.height, 3, 1);
   }
   for (let i = 0; i < l.cols; i++) for (let j = 0; j < l.rows; j++) {
+    if (l.pcb && !used.has(`${i},${j}`)) continue; // a made board has only the holes it needs
     const x = (G.x(i) + w / 2) * s, y = (G.z(j) + d / 2) * s;
     ctx.fillStyle = '#cfd3d0';
     ctx.beginPath();
@@ -122,13 +132,14 @@ function boardTexture(l, w, d, G) {
   return tex;
 }
 
-export function femaleHeader(n, cx, y0, cz, axis = 'x') {
+export const SOCKET_H = { socket: 8.5, 'socket-low': 5 };
+export function femaleHeader(n, cx, y0, cz, axis = 'x', h = SOCKET_H.socket) {
   const g = new THREE.Group();
   const [w, d] = axis === 'x' ? [n * PITCH, PITCH] : [PITCH, n * PITCH];
-  g.add(box(w, 8.5, d, MAT.plastic, cx, y0 + 4.25, cz));
+  g.add(box(w, h, d, MAT.plastic, cx, y0 + h / 2, cz));
   for (let k = 0; k < n; k++) {
     const o = (k - (n - 1) / 2) * PITCH;
-    g.add(box(0.9, 0.05, 0.9, MAT.hole, axis === 'x' ? cx + o : cx, y0 + 8.52, axis === 'x' ? cz : cz + o));
+    g.add(box(0.9, 0.05, 0.9, MAT.hole, axis === 'x' ? cx + o : cx, y0 + h + 0.02, axis === 'x' ? cz : cz + o));
   }
   return g;
 }
@@ -137,22 +148,24 @@ export function femaleHeader(n, cx, y0, cz, axis = 'x') {
 function moduleItem(id, it, at, l, G, T, lib) {
   const g = new THREE.Group();
   const fp = lib.meta(it.part).footprint;
-  const socket = (l.items[id]?.mount || 'socket') === 'socket';
+  const mount = mountOf(fp, l.items[id]), socket = SOCKET_H[mount], flush = mount === 'flush' || (mount === 'solder' && !!(fp.legs || fp.ownHeader));
   for (const row of fp.rows) {
     const n = row.pins.length, ends = [it.pinOffsets[row.pins[0]], it.pinOffsets[row.pins[n - 1]]];
     const cx = G.x(at[0] + (ends[0][0] + ends[1][0]) / 2), cz = G.z(at[1] + (ends[0][1] + ends[1][1]) / 2);
+    if (flush) continue;
     const axis = (row.dir === 'z') !== (it.rot % 2 === 1) ? 'z' : 'x';
     const [w, d] = axis === 'z' ? [PITCH, n * PITCH] : [n * PITCH, PITCH];
-    g.add(socket ? femaleHeader(n, cx, T, cz, axis) : box(w, 2.5, d, MAT.plastic, cx, T + 1.25, cz));
+    g.add(socket ? femaleHeader(n, cx, T, cz, axis, socket) : box(w, 2.5, d, MAT.plastic, cx, T + 1.25, cz));
   }
-  const built = lib.build(it.part);
+  const built = lib.build(it.part, { ...(it.options || {}), onBoard: true });
   let off = fp.body.offsetMm || [0, 0], bodyAt = fp.body.at;
   if (it.over) { off = [off[0], -off[1]]; bodyAt = [bodyAt[0], it.size[1] - 1 - bodyAt[1]]; }
   for (let k = 0; k < it.rot; k++) off = [-off[1], off[0]];
   const body = turned(bodyAt, ...it.size, it.rot);
   // seatMm: the height, in the model, of the lower and upper faces of its PCB
-  const [low, high] = fp.body.seatMm || [0, 0];
-  built.group.position.set(G.x(at[0] + body[0]) + off[0], T + (socket ? 8.5 : 2.5) + (it.over ? high : -low), G.z(at[1] + body[1]) + off[1]);
+  // flushMm: the height, in the model, of what touches the board when it lies flat on it
+  const [seat, high] = fp.body.seatMm || [0, 0], low = flush ? fp.body.flushMm ?? seat : seat;
+  built.group.position.set(G.x(at[0] + body[0]) + off[0], T + (socket || (flush ? 0 : 2.5)) + (it.over ? high : -low), G.z(at[1] + body[1]) + off[1]);
   built.group.rotation.order = 'YXZ';
   if (it.over) built.group.rotation.x = Math.PI;
   if (it.rot) built.group.rotation.y = -it.rot * Math.PI / 2;
@@ -187,6 +200,15 @@ function header(id, it, origin, l, G, T, anchors) {
       const len = 8.8;
       g.add(box(o.dx ? len : 0.64, 0.64, o.dz ? len : 0.64, MAT.gold, x + (o.dx * len) / 2, py, z + (o.dz * len) / 2));
       anchors[name(k)] = { ...anchor(x + o.dx * 2.9, py, z + o.dz * 2.9, o.dx, 0, o.dz), housing: true };
+    });
+  } else if (type === 'jst') {
+    // S2B-PH-K: 5.9 wide, 7.6 deep, 4.8 high (its place around the pins: estimated)
+    const o = edgeOut(l, origin, axis), W = 3.9 + 2 * (n - 1), mid = 2.45;
+    g.add(box(o.dx ? 7.6 : W, 4.8, o.dz ? 7.6 : W, MAT.white, cx + o.dx * mid, T + 2.4, cz + o.dz * mid));
+    g.add(box(o.dx ? 0.1 : W - 1.4, 3.4, o.dz ? 0.1 : W - 1.4, MAT.hole, cx + o.dx * (mid + 3.8), T + 2.5, cz + o.dz * (mid + 3.8)));
+    holes.forEach((_, k) => {
+      const s = (k - (n - 1) / 2) * 2;
+      anchors[name(k)] = { ...anchor(cx + (o.dx ? o.dx * (mid + 3.9) : s), T + 2.5, cz + (o.dz ? o.dz * (mid + 3.9) : s), o.dx, 0, o.dz), housing: false };
     });
   } else {
     holes.forEach(([i, j], k) => {
@@ -246,7 +268,8 @@ function buildUnderside(l, G, H, nets, netColors) {
   const g = new THREE.Group();
   const owner = netOfHole(H, nets);
   const tin = std(0xc9cdd1, { metalness: 0.9, roughness: 0.3 });
-  const mats = [tin];
+  const track = std(0x4aa56c, { roughness: 0.5 });
+  const mats = [tin, track];
   const netMat = {};
   for (const [k, c] of Object.entries(netColors)) { netMat[k] = std(c, { roughness: 0.45 }); mats.push(netMat[k]); }
   let length = 0, idx = 0;
@@ -261,7 +284,12 @@ function buildUnderside(l, G, H, nets, netColors) {
     const b = new THREE.Vector3(G.x(hb[0]), 0, G.z(hb[1]));
     const clear = wireKind(wire, owner) !== 'insulated';
     let m;
-    if (clear) {
+    if (l.pcb) { // a track: a flat strip
+      const len = a.distanceTo(b);
+      m = box(len + 0.8, 0.06, 0.8, track, (a.x + b.x) / 2, -0.03, (a.z + b.z) / 2);
+      m.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+      length += len;
+    } else if (clear) {
       a.y = b.y = -0.45;
       m = mesh(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 2, 0.3, 8, false), tin);
       length += a.distanceTo(b);
@@ -302,7 +330,8 @@ export function build({ layout: l, items = {}, nets = [], netColors = {} } = {},
   const { w, d } = boardSize(l);
   const G = grid(l);
   const info = describeItems(items, lib, l);
-  const tex = boardTexture(l, w, d, G);
+  const holes = pinHoles(l, info);
+  const tex = boardTexture(l, w, d, G, new Set(Object.values(holes).map((h) => h.join(','))));
   const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 });
   const bottom = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
   const side = std(0x24563a, { roughness: 0.6 });
@@ -310,7 +339,7 @@ export function build({ layout: l, items = {}, nets = [], netColors = {} } = {},
   // standoffs: under the board (default), or on the component side when the
   // board hangs upside down from a screwed bottom plate
   const so = { len: BOARD_LIFT, side: 'under', ...(l.standoff || {}) };
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+  if (so.len > 0) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const y = so.side === 'over' ? T + so.len / 2 : -so.len / 2;
     g.add(mesh(new THREE.CylinderGeometry(1.9, 1.9, so.len, 6), MAT.brass, sx * (w / 2 - 2), y, sz * (d / 2 - 2)));
   }
@@ -348,7 +377,7 @@ export function build({ layout: l, items = {}, nets = [], netColors = {} } = {},
       const sk = it.silkscreen;
       if (sk) {
         const n = it.pins.length;
-        const angle = l.items[id].conn === 'angle', o = edgeOut(l, at, it.dir || 'x');
+        const angle = ['angle', 'jst'].includes(l.items[id].conn), o = edgeOut(l, at, it.dir || 'x');
         if (it.dir === 'z') { if (!(angle && o.dx < 0)) lab(sk.text, i - 1, j + (n - 1) / 2, sk.width, sk.size ?? 1.3, Math.PI / 2); }
         else if (!(angle && o.dz < 0)) lab(sk.text, i + (n - 1) / 2, j - 0.95, sk.width, sk.size ?? 1.4);
       }
@@ -381,7 +410,6 @@ export function build({ layout: l, items = {}, nets = [], netColors = {} } = {},
     g.add(o);
   }
 
-  const holes = pinHoles(l, info);
   const under = buildUnderside(l, G, holes, nets, netColors);
   report.warnings.push(...under.issues.map((x) => x.text));
   g.add(under.group);

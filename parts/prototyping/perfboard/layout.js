@@ -15,6 +15,10 @@ export function turned([i, j], w, h, rot = 0) {
 // model is turned over, about its x axis.
 export const faceOf = (fp, place) => place?.face ?? fp.faces?.[0][0] ?? 'flat';
 
+// How a module is mounted. A component on its own legs (footprint.legs: an LED, a
+// chip) goes straight in the holes, whatever the layout says.
+export const mountOf = (fp, place) => (fp.legs ? 'solder' : place?.mount || 'socket');
+
 // Size in holes and every named pin → hole offset, for each item, turned as the
 // layout says.
 export function describeItems(items, lib, layout = null) {
