@@ -33,6 +33,8 @@ export function build({ texture } = {}) {
   active.rotation.x = -Math.PI / 2;
   active.position.set(-3.5, H0 + 2.21, 0);
   active.receiveShadow = true;
+  // paper, not a screen: it goes dark with the room (js/room-light.js)
+  if (texture) active.onBeforeRender = (_, scene) => { active.material.emissiveIntensity = 0.28 * (scene.userData.light ?? 1); };
   g.add(active);
   g.add(box(3, 0.25, 15, MAT.kapton, 41, H0 + 1.35, 0)); // flex tail of the panel
   // back side, at the end opposite the panel flex (as on the real module):

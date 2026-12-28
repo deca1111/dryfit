@@ -787,6 +787,8 @@ export function installAgent(ctx) {
     open(id = null) { ctx.openThing(id); return id; },
     // copies beside the originals, without their connections; returns the new ids
     duplicate: (ids) => ctx.duplicateThings(units(ids)).then((l) => [...l]),
+    // the light of the room, 0 (off: the LEDs glow) to 1; light() reads it
+    light: (v) => (v === undefined ? ctx.light() : ctx.setLight(v)),
     mode: (m) => ctx.setMode({ build: 'design', simulate: 'proto', run: 'proto', stop: 'design' }[m] || m), wires: (on) => ctx.setShowWires(on),
     config: (name) => ctx.variantConfig(name),
     // run a script with `ink` and `args` in scope: a path of the project first
@@ -973,7 +975,7 @@ export function installAgent(ctx) {
       };
     },
     // the blueprint: sheet() opens it, sheet(false) closes it, sheet('svg')
-    // or sheet('svg', 'paper') returns the drawing
+    // or sheet('svg', 'paper') returns the drawing, sheet('tidy') arranges its blocks again
     sheet: (what = true, theme) => ctx.sheet(what, theme),
     // a block of the blueprint: sheetBlock('r1') reads it, sheetBlock('r1', { at: [x, y], turn: 1 })
     // moves it (mm on the page) and turns it (quarter turns, for a symbol)
