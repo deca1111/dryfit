@@ -9,12 +9,13 @@
     "panel-mount"
   ],
   "description": "Round 5 mm LED on its two legs, the longer one (A) on the left. Its lens is clear for a white one, tinted for the others.",
+  "symbol": "led",
   "pins": {
     "A": {
-      "role": "gpio"
+      "role": "anode"
     },
     "K": {
-      "role": "ground"
+      "role": "cathode"
     }
   },
   "through": "its lens",

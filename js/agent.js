@@ -576,20 +576,22 @@ export function installAgent(ctx) {
         said = tr('{n} cm of wire (1 cm margin)', { n: Math.ceil(len / 10 + 1) });
       }
       r.room = endsInfo.filter(Boolean).map((e) => `${e.side}: ${e.free >= 60 ? '60+' : e.free} / ${e.need} mm ${e.free >= e.need ? '✓' : `✗ (runs into ${e.what || '?'})`}`);
-      const problems = [];
+      const problems = [], brief = []; // brief: the same, short, for the blueprint
       for (const e of endsInfo.filter(Boolean)) if (e.free < e.need) {
         problems.push(tr('plug at {side}: {free} mm free of {need}', { side: e.side, free: e.free, need: e.need }));
+        brief.push(e.side === g.name.split(' · ')[0] ? tr('no room to plug it in') : tr('no room for its plug on {side}', { side: e.side }));
         marksTodo.push(['line', e, `${g.name}: ${e.free}/${e.need} mm`]);
       }
       for (const t of through.values()) {
         problems.push(tr('runs through {name}', { name: t.name }));
+        brief.push(problems.at(-1));
         marksTodo.push(['box', t.box.expandByScalar(1.5), tr('{cable} runs through {name}', { cable: g.name, name: t.name })]);
       }
-      if (escapes) problems.push(tr('no free path inside the enclosure'));
+      if (escapes) { problems.push(tr('no free path inside the enclosure')); brief.push(tr('cannot reach inside the enclosure')); }
       r.ok = problems.length === 0;
       if (problems.length) r.problems = problems;
       r.type = kind;
-      if (detail) Object.assign(r, { text: said, mm: len, name: g.name.split(' · ')[0], ends: g.wires.map((w) => [w.from, w.to]), colors: g.wires.map((w) => w.color), wire: ctx.wires.indexOf(g.wires[0]) });
+      if (detail) Object.assign(r, { text: said, brief, mm: len, name: g.name.split(' · ')[0], ends: g.wires.map((w) => [w.from, w.to]), colors: g.wires.map((w) => w.color), wire: ctx.wires.indexOf(g.wires[0]) });
       out.push(r);
     }
     if (show) {
@@ -954,17 +956,25 @@ export function installAgent(ctx) {
     // one pin out of what it is tied to; connections() lists them all.
     connect: (a, b) => ctx.connectPins(a, b).then((r) => r.text),
     disconnect: (a) => ctx.disconnectPin(a).then((r) => r.text),
+    // draw the connection of a pin as a name at each of its pins instead of
+    // lines: label('screen.BUSY') finds a name, label('screen.BUSY', 'BUSY')
+    // gives one, label('screen.BUSY', null) draws the lines again. A name in use
+    // is refused; { merge: true } connects the two. connect() takes a name too.
+    label: (pin, name, { merge = false } = {}) => ctx.labelPin(pin, name, { merge }).then((r) => r.text),
     connections() {
       const nl = ctx.getNetlist();
       const name = (k) => k.replace(/^@/, '');
       return {
-        connections: nl.nodes.filter((n) => n.pins.length > 1).map((n) => ({ name: n.name, kind: n.kind, pins: n.pins.map(name) })),
+        connections: nl.nodes.filter((n) => n.pins.length > 1).map((n) => ({ name: n.name, kind: n.kind, ...(n.label ? { label: n.label } : {}), pins: n.pins.map(name) })),
         free: Object.fromEntries(nl.blocks.map((b) => [b.id, b.pins.filter((p) => (nl.nodeOf.get(p.key)?.pins.length || 0) < 2).map((p) => p.pin)]).filter(([, l]) => l.length)),
       };
     },
     // the blueprint: sheet() opens it, sheet(false) closes it, sheet('svg')
     // or sheet('svg', 'paper') returns the drawing
     sheet: (what = true, theme) => ctx.sheet(what, theme),
+    // a block of the blueprint: sheetBlock('r1') reads it, sheetBlock('r1', { at: [x, y], turn: 1 })
+    // moves it (mm on the page) and turns it (quarter turns, for a symbol)
+    sheetBlock: (id, o) => ctx.sheetBlock(id, o),
     // the build guide: guide() reads its steps and what is ticked, guide({ open: 'wires' | true | false }),
     // guide({ done: [task ids] }), guide({ undone: [task ids] })
     guide({ open, done, undone } = {}) {

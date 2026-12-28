@@ -86,7 +86,16 @@ where the camera was.
 - Click a line or a symbol to see what it connects and to remove it: the whole
   connection when it has two pins, one pin at a time when more meet there (the
   ground). Delete works too.
-- Drag a block to move it; Tidy up lays the sheet out again.
+- Drag a block to move it; Tidy up lays the sheet out again (the labels stay).
+- **Labels**: click a line, then Show as a label: a name at each of its pins takes
+  the place of the line, and can be changed. Only the drawing changes. Selecting a
+  label lights up the others of the same name. A name already in use asks before
+  connecting the two. From a pin, click a label, or its name in the card at the
+  bottom, to connect to it; the ground and the supplies are there too.
+- **Symbols**: resistors, capacitors, diodes, LEDs and transistors are drawn as
+  their schematic symbol, without a box; a voltage divider is as many symbols as
+  it has components. Click one and press `R` to turn it a quarter turn. The names
+  of its pins show under the pointer.
 - Blue on screen by default, or white. Print always gives the paper
   version, one A4 page (which also makes the PDF).
 - At the bottom: the cables with what to buy, and what is not connected or
@@ -99,11 +108,15 @@ to, a cable, and wires under the board; they go when they are no longer used.
 Black for the ground, red for power, a free colour otherwise. A supply straight
 to the ground is refused.
 
-**Data.** Only the place of the blocks on the sheet is new, in `dryfit.json`,
-once one was moved or a connection was edited:
+**Data.** Only the drawing is new, in `dryfit.json`: the place of the blocks, once
+one was moved or a connection was edited, the quarter turns of the symbols, and
+the labels with the pins they are on:
 
 ```json
-"sheet": { "blocks": { "button": { "at": [242, 116] } } }
+"sheet": {
+  "blocks": { "button": { "at": [242, 116] }, "@r1": { "at": [130, 92], "turn": 1 } },
+  "labels": { "BUSY": ["screen.BUSY", "@esp.GPIO10"] }
+}
 ```
 
 A connector dryfit made is a board item with `"auto": true, "for": "<part>"`. A

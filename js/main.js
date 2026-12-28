@@ -31,7 +31,7 @@ import { standinDialog, swapDialog } from './standin-dialog.js';
 import { checkStandin, ownId, isOwn } from './standin-plan.js';
 import { STARTERS, partsOf } from './starters.js';
 import * as G from './groups.js';
-import { placeMissing, freeHoles, connect, disconnect, disconnectPart, removeItem, setPins, mountPart as mountOnBoard, unmountPart, resolvePin, netlist, checks as wiringChecks } from './wiring.js';
+import { placeMissing, freeHoles, connect, setLabel, carryLabels, disconnect, disconnectPart, removeItem, setPins, mountPart as mountOnBoard, unmountPart, resolvePin, resolveEnd, netlist, checks as wiringChecks } from './wiring.js';
 import { tr, trn, mark, inText, locale } from './i18n.js';
 
 const lib = await loadLibrary();
@@ -312,7 +312,7 @@ function disposeTree(obj) {
 }
 const describeItems = (items) => PB.describeItems(items, lib, layout);
 // what js/wiring.js needs to know about the project's surroundings
-const wiringEnv = () => ({ boardId: BOARD_ID, meta: (id) => lib.parts[id]?.meta, layout, describe: describeItems });
+const wiringEnv = () => ({ boardId: BOARD_ID, meta: (id) => lib.parts[id]?.meta, layout, describe: describeItems, options: optionsOf });
 function mountBoard() {
   if (!BOARD_ID) return;
   // connectors dryfit made after this layout was saved: they get a place on it
@@ -2681,7 +2681,11 @@ function writeProject() {
 // and the wire under it follow. Pins as 'screen.BUSY', 'esp.GPIO10'.
 const connectPins = (a, b) => editProject((pr) => {
   const env = wiringEnv();
-  return connect(pr, env, resolvePin(pr, env, a), resolvePin(pr, env, b));
+  return connect(pr, env, resolveEnd(pr, env, a), resolveEnd(pr, env, b)); // a pin, or the name of a label
+});
+const labelPin = (a, name, o) => editProject((pr) => {
+  const env = wiringEnv();
+  return setLabel(pr, env, resolveEnd(pr, env, a), name, o);
 });
 const disconnectPin = (a) => editProject((pr) => {
   const env = wiringEnv();
@@ -3067,12 +3071,13 @@ async function swapPart(id, part, pins = {}) {
   if (lost.length) throw new Error(`${meta.name} has no pin ${lost.join(', ')} (its pins: ${Object.keys(meta.pins || {}).join(', ')}); say which is which with { pins: { ${lost[0]}: '…' } }`);
   if (onBoard && !meta.footprint) throw new Error(tr('{name} does not go in the holes of a perfboard: take {id} off first', { name: meta.name, id }));
   const links = used.map((p) => [p, nl.nodeOf.get(key(p)).pins.filter((k) => k !== key(p))]);
-  const place = onBoard ? { ...layout.items[id] } : layoutData()[id];
+  const place = onBoard ? { ...layout.items[id] } : layoutData()[id], labels = project.sheet?.labels;
   return oneStep(async () => {
     for (const p of used) if (netlist(project, wiringEnv()).nodeOf.get(key(p))?.pins.length > 1) await disconnectPin(key(p));
     await editProject((pr) => { const d = onBoard ? pr.parts[BOARD_ID].items[id] : pr.parts[id]; d.part = part; delete d.options; delete d.params; });
     if (!onBoard && place) window.ink.set(id, { p: place.p, r: toDeg(place.r) });
     for (const [p, others] of links) for (const k of others) try { await connectPins(key(pins[p] ?? p), k); } catch (err) { if (!/already connected/.test(err.message)) throw err; }
+    if (labels) await editProject((pr) => carryLabels(pr, wiringEnv(), labels, (k) => { const p = used.find((x) => key(x) === k); return p ? key(pins[p] ?? p) : k; }));
     return usesOf(project, def.part).length || !isOwn(def.part) ? null : setStandin(def.part, null); // the stand-in has done its time
   });
 }
@@ -3458,7 +3463,7 @@ sheet = wiringSheet({
   boardText: () => (layout ? tr('{label}, {cols} × {rows} holes', { label: BOARD_DEF.label || tr('Perfboard'), cols: layout.cols, rows: layout.rows }) : ''),
   cables() { if (!window.ink) return []; window.ink.route(); return window.ink.cables({ detail: true }); }, // new cables find their way first
   edit: (fn) => editProject((pr) => fn(pr, wiringEnv())),
-  flash, log: (t) => log(`${esc(t)}.`, 'ok'),
+  flash, log: (t) => log(`${esc(t)}.`, 'ok'), confirm: confirmDialog,
   target: () => controls.target,
   beforeOpen() { // the desk as it is: no underside view, no drawer, nothing selected
     if (openId) openThing(null, { fly: false });
@@ -3641,7 +3646,7 @@ setTimeout(() => $('toast').classList.add('hide'), 9000);
 window.__sim = { sim, comps, wires };
 window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
-  wires, lib, sim, getProject: () => project, editProject, connectPins, disconnectPin,
+  wires, lib, sim, getProject: () => project, editProject, connectPins, disconnectPin, labelPin, sheetBlock: (id, o) => sheet.block(id, o),
   guide, setStandin, applyStarter, swapPart, ownId: (name) => ownId(name, lib.parts), starters: STARTERS,
   sheet: (what, theme) => (what === 'svg' ? sheet.svg(theme ? { theme } : {}) : sheet.setOpen(!!what)), getNetlist: () => netlist(project, wiringEnv()), get boardId() { return BOARD_ID; },
   addItem, addBoard, putOnBoard, takeOffBoard, removeFrom, removeItem: (pr, id) => removeItem(pr, wiringEnv(), id), pagePlace, editItem, wireKind: setWireKind, problems: (o) => tools.problems(o), board: () => board, getBoardDef: () => BOARD_DEF, PB,

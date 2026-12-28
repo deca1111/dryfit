@@ -228,8 +228,9 @@ my-project/                anywhere on disk
   default realisation (the board items' `conn` option of the variant can turn
   a Dupont cable into a soldered wire). An `id` lets the simulation find a wire.
 - `sheet` (optional): where the blocks lie on the blueprint,
-  `{ "blocks": { "<part or board item>": { "at": [x, y] } } }` in mm on the A4
-  page; without it the sheet lays itself out.
+  `{ "blocks": { "<part or board item>": { "at": [x, y], "turn"? } } }` in mm on the A4
+  page (`turn`: quarter turns of a symbol); without it the sheet lays itself out.
+  `labels`: the connections drawn as names instead of lines, `{ "<name>": [pins] }`.
 - A connection made pin to pin (the sheet, `ink.connect`) is written as what it
   takes to build it: a wire, a pin of a connector in `items`, a net. The
   connectors dryfit made that way carry `"auto": true, "for": "<part>"`, get
@@ -323,7 +324,8 @@ see `boards/esp32-c3-supermini`. `faces` lists the ways up it can go on
 (`sensors/aht20-bmp280`: chips on top or underneath). `legs: true` is a component
 soldered on its own legs, with no header under it (`displays/led-5mm`,
 `components/74hc595-dip16`), `note` says how in the build guide; `ownHeader: true` a module whose model has its header
-already (`components/level-shifter-4ch`). `body.seatMm` is the height of the two faces of its
+already (`components/level-shifter-4ch`). `symbol` (`led`, `diode`, `npn`, `pnp`) draws the part as its
+schematic symbol on the blueprint, instead of a box; its pins then have the names of the symbol (A and K, or B, C and E). `body.seatMm` is the height of the two faces of its
 PCB in the model; when an option moves the PCB (a header it stands on), `build`
 returns the real `seatMm` (`sensors/aht20-bmp280`). `offGrid` says why a module
 with pads off the grid cannot (the TP4056). `through` names what goes through the

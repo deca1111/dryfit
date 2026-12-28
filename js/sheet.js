@@ -7,8 +7,9 @@
 // and clickable. ctx: see the call in js/main.js.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { netlist, connect, disconnect, checks, pinName } from './wiring.js';
-import { PAGE, THEMES, arrange, route, freeze, limits, svg } from './sheet-draw.js';
+import { netlist, connect, disconnect, checks, pinName, titleOf, setLabel, labelled } from './wiring.js';
+import { PAGE, THEMES, arrange, route, freeze, turned, limits, svg } from './sheet-draw.js';
+import { tr, trn, listText } from './i18n.js';
 
 const THEME_KEY = 'dryfit-sheet-theme';
 const FONT_URL = 'https://cdn.jsdelivr.net/npm/@fontsource/architects-daughter@5/files/architects-daughter-latin-400-normal.woff2';
@@ -44,7 +45,7 @@ export function wiringSheet(ctx) {
   group.add(page, pencil());
   const tag = document.createElement('div');
   tag.className = 'label';
-  tag.textContent = 'Blueprint';
+  tag.textContent = tr('Blueprint');
   tag.addEventListener('pointerdown', (e) => { e.stopPropagation(); setOpen(true); });
   const tagObj = new CSS2DObject(tag);
   tagObj.position.set(0, 6, PAGE.h / 2 - 4);
@@ -82,15 +83,15 @@ export function wiringSheet(ctx) {
       const from = c.ends.flat().map((r) => r[0]).find((id) => id !== ctx.boardId);
       const n = c.ends.length;
       out.push({ n: out.length + 1, name: c.name, ok: !/extension/.test(c.buy || ''), from,
-        text: `${n} wire${n > 1 ? 's' : ''}: ${/extension/.test(c.buy || '') ? `${cm(c.mm)}, too long without an extension`
-          : c.buy ? `buy ${c.buy.match(/(\d+) cm/)[1]} cm (needs ${cm(c.mm)})` : `cut ${c.cut.match(/\d+/)[0]} cm`}` });
+        text: /extension/.test(c.buy || '') ? trn(n, '{n} wire: {cm}, too long without an extension', '{n} wires: {cm}, too long without an extension', { cm: cm(c.mm) })
+          : c.buy ? trn(n, '{n} wire: buy {size} cm (needs {cm})', '{n} wires: buy {size} cm (needs {cm})', { size: c.buy.match(/(\d+) cm/)[1], cm: cm(c.mm) })
+            : trn(n, '{n} wire: cut {size} cm', '{n} wires: cut {size} cm', { size: c.cut.match(/\d+/)[0] }) });
     }
     if (soldered.length) {
       const all = soldered.reduce((s, c) => s + c.mm, 0), n = soldered.length;
-      out.push({ n: out.length + 1, name: 'Soldered wire', ok: true, text: `${n} piece${n > 1 ? 's' : ''}, ${cm(all)} in all, longest ${cm(Math.max(...soldered.map((c) => c.mm)))}` });
+      out.push({ n: out.length + 1, name: tr('Soldered wire'), ok: true, text: trn(n, '{n} piece, {all} in all, longest {most}', '{n} pieces, {all} in all, longest {most}', { all: cm(all), most: cm(Math.max(...soldered.map((c) => c.mm))) }) });
     }
-    const short = (name, p) => p.replace(/^plug at (.*?): .*$/, (_, at) => (at === name ? 'no room to plug it in' : `no room for its plug on ${at}`)).replace(/^no free path.*/, 'cannot reach inside the enclosure');
-    const wrong = [...new Set(list.flatMap((c) => (c.problems || []).map((p) => `${c.name}: ${short(c.name, p)}`)))].map((text) => ({ ok: false, text }));
+    const wrong = [...new Set(list.flatMap((c) => c.brief.map((p) => tr('{a}: {b}', { a: c.name, b: p }))))].map((text) => ({ ok: false, text }));
     return { cables: out, problems: wrong, count: list.length };
   }
   function build() {
@@ -100,7 +101,7 @@ export function wiringSheet(ctx) {
     const art = route(nl, plan);
     const { cables, problems, count } = cableInfo();
     const list = [...checks(nl), ...problems];
-    if (count && !problems.length) list.push({ ok: true, text: 'Every cable can reach' });
+    if (count && !problems.length) list.push({ ok: true, text: tr('Every cable can reach') });
     model = { nl, plan, art, info: { title: pr.name, variant: ctx.variant(), board: ctx.boardText(), cables, checks: list } };
   }
   const draw = (o = {}) => svg(model.nl, model.plan, model.art, { theme, info: model.info, ...o });
@@ -115,7 +116,7 @@ export function wiringSheet(ctx) {
     if (flat === last) return;
     last = flat;
     if (open) mountSvg();
-    if (open && model.nl.blocks.length && hint.textContent.startsWith('The page is empty')) say();
+    if (open && model.nl.blocks.length && hint.textContent === tr('The page is empty: add the parts you want to connect.')) say();
     paint();
   }
   // many changes in a row (a part being dragged): one drawing at the end
@@ -197,7 +198,7 @@ export function wiringSheet(ctx) {
 
   // ---- zoom: the camera comes closer, the drawing follows it ----
   function aim() {
-    pop.hidden = true;
+    if (!armed) pop.hidden = true; // the names to connect to do not depend on where the page is
     ctx.jump(above());
     place();
     zoomBar();
@@ -243,14 +244,25 @@ export function wiringSheet(ctx) {
     if (!open) return;
     bar();
     if (landed) begin();
-    for (const g of paper.querySelectorAll('[data-node]')) g.classList.toggle('hot', !!picked?.node && g.dataset.node === picked.node.id && (!picked.pin || !g.dataset.sym || g.dataset.sym === picked.pin));
+    for (const g of paper.querySelectorAll('[data-node]')) {
+      const same = !!picked?.node && g.dataset.node === picked.node.id, me = !picked?.pin || !g.dataset.sym || g.dataset.sym === picked.pin;
+      g.classList.toggle('hot', same && me);
+      g.classList.toggle('kin', same && !me); // the other pins of the same name
+    }
     for (const g of paper.querySelectorAll('[data-body]')) g.classList.toggle('chosen', picked?.block === g.dataset.body);
     for (const c of paper.querySelectorAll('[data-dot]')) c.classList.toggle('armed', c.dataset.dot === armed);
     view.classList.toggle('drawing-wire', !!armed);
   }
   function rubber(e) {
     const s = model.art.spots.get(armed), p = toPage(e);
-    over().innerHTML = `<path class="rubber" d="M${s.x} ${s.y}L${p.x} ${p.y}"/>`;
+    over().innerHTML = `<path class="rubber" d="M${s.x} ${s.y}L${p.x} ${p.y}"/>${tip(at(e))}`;
+  }
+  // the ends of a symbol have no name on the page: it shows under the pointer
+  function tip(t) {
+    const name = t?.dataset.tip, s = name && model.art.spots.get(t.dataset.pin);
+    if (!s) return '';
+    const w = name.length * 1.9 + 2.4;
+    return `<g class="tip"><rect x="${s.x + 1.6}" y="${s.y - 6.4}" width="${w}" height="4.8" rx="1"/><text x="${s.x + 1.6 + w / 2}" y="${s.y - 2.9}" font-size="3.3" text-anchor="middle">${esc(name)}</text></g>`;
   }
   // the empty page: a circuit to start from, one's own parts, or Claude
   const start = $('sheet-start');
@@ -266,11 +278,11 @@ export function wiringSheet(ctx) {
     drawn = true;
     const about = ctx.project().description;
     start.innerHTML = `<h2>${esc(ctx.project().name)}</h2>${about ? `<p class="about">${esc(about)}</p>` : ''}
-      <h3>Start from a circuit that works, then change it</h3>
+      <h3>${tr('Start from a circuit that works, then change it')}</h3>
       <div class="starters">${ctx.starters.map((s) => `<button data-starter="${s.id}"><span class="pics"></span><b>${esc(s.name)}</b><small>${esc(s.text)}</small></button>`).join('')}</div>
-      <h3>Or from your own parts</h3>
-      <div class="others"><button data-begin="parts">${'<svg class="ico"><use href="#i-bin"/></svg>'}<span><b>Pick them in the library</b><small>A part that is not there can be made from its size and its pins.</small></span></button>
-        <button data-begin="claude" data-ask-claude>${'<svg class="ico"><use href="#i-spark"/></svg>'}<span><b>Ask Claude to propose some</b><small>${about ? 'From what you are building.' : 'Tell it what you are building.'}</small></span></button></div>`;
+      <h3>${tr('Or from your own parts')}</h3>
+      <div class="others"><button data-begin="parts">${'<svg class="ico"><use href="#i-bin"/></svg>'}<span><b>${tr('Pick them in the library')}</b><small>${tr('A part that is not there can be made from its size and its pins.')}</small></span></button>
+        <button data-begin="claude" data-ask-claude>${'<svg class="ico"><use href="#i-spark"/></svg>'}<span><b>${tr('Ask Claude to propose some')}</b><small>${about ? tr('From what you are building.') : tr('Tell it what you are building.')}</small></span></button></div>`;
     for (const s of ctx.starters) ctx.pictures(s).then((ts) => {
       const wide = start.querySelector('.pics').clientWidth - 8 * (ts.length - 1); // on one line, all at the same scale
       const k = Math.min(1.25 / 6, wide / ts.reduce((n, t) => n + t.w, 0));
@@ -295,12 +307,12 @@ export function wiringSheet(ctx) {
     zoomBar();
   }
   function say(text) {
-    hint.textContent = text || (model?.nl.blocks.length ? 'Click a pin, then the pin it goes to. Click a line or a part to see it or remove it.' : 'The page is empty: add the parts you want to connect.');
+    hint.textContent = text || (model?.nl.blocks.length ? tr('Click a pin, then the pin it goes to. Click a line or a part to see it or remove it.') : tr('The page is empty: add the parts you want to connect.'));
   }
   const goes = (key) => {
     const others = (model.nl.nodeOf.get(key)?.pins || []).filter((k) => k !== key);
     if (!others.length) return '';
-    return others.length > 2 ? `${others.length} other pins` : others.map((k) => pinName(model.nl, k)).join(' and ');
+    return others.length > 2 ? tr('{n} other pins', { n: others.length }) : listText(others.map((k) => pinName(model.nl, k)));
   };
   function cancel() {
     armed = picked = null;
@@ -314,7 +326,18 @@ export function wiringSheet(ctx) {
     armed = key;
     show();
     const g = goes(key);
-    say(g ? `${pinName(model.nl, key)}, connected to ${g}. Click another pin to add it, or press Delete to disconnect it.` : `${pinName(model.nl, key)}: click the pin it goes to, Esc to give up.`);
+    names();
+    say(g ? tr('{pin}, connected to {g}. Click another pin to add it, or press Delete to disconnect it.', { pin: pinName(model.nl, key), g }) : tr('{pin}: click the pin it goes to, Esc to give up.', { pin: pinName(model.nl, key) }));
+  }
+  // the labels, the supplies and the ground a pin can be connected to without going to them
+  function names() {
+    const mine = model.nl.nodeOf.get(armed);
+    const list = model.nl.nodes.filter((n) => n.apart && n !== mine).sort((a, b) => !!a.label - !!b.label);
+    if (!list.length) return;
+    pop.innerHTML = `<h3>${tr('Or connect it by name')}</h3><div class="names">${list.map((n) => `<button data-join="${esc(n.pins[0])}" title="${esc(n.pins.slice(0, 4).map((k) => pinName(model.nl, k)).join(', '))}">${esc(titleOf(n))}</button>`).join('')}</div>`;
+    pop.hidden = false;
+    const b = $('sheet-bar').getBoundingClientRect(), w = pop.getBoundingClientRect();
+    Object.assign(pop.style, { left: `${Math.max(10, b.left + b.width / 2 - w.width / 2)}px`, top: `${b.top - w.height - 10}px` });
   }
   // one edit of the project; the blocks stay where they are from now on
   async function edit(fn) {
@@ -340,11 +363,24 @@ export function wiringSheet(ctx) {
     picked = { block: key };
     show();
     const on = b.pins.filter((p) => (model.nl.nodeOf.get(p.key)?.pins.length || 0) > 1).length;
-    pop.innerHTML = `<h3>${esc(b.label)}</h3>
-      <p class="muted small">${b.onBoard ? 'On the perfboard. ' : ''}${on} of its ${b.pins.length} pins connected</p>
-      <button class="wide" data-remove title="Out of the project, with its connections">Remove this part <kbd>Del</kbd></button>`;
+    pop.innerHTML = `<h3>${esc(b.whole ? `${b.label}, ${b.text[1]}` : b.label)}</h3>
+      <p class="muted small">${b.onBoard ? `${tr('On the perfboard.')} ` : ''}${trn(on, '{n} of its {all} pins connected', '{n} of its {all} pins connected', { all: b.pins.length })}</p>
+      ${b.sym ? `<button class="wide" data-turn title="${tr('A quarter turn')}">${tr('Turn it')} <kbd>R</kbd></button>` : ''}
+      <button class="wide" data-remove title="${tr('Out of the project, with its connections')}">${b.whole ? tr('Remove the whole block') : tr('Remove this part')} <kbd>Del</kbd></button>`;
     card(e);
-    say(`${b.label}: drag it to move it on the page.`);
+    say(b.sym ? tr('{name}: drag it to move it on the page, R turns it.', { name: b.label }) : tr('{name}: drag it to move it on the page.', { name: b.label }));
+  }
+  // the card stays for another turn; quick presses wait for each other
+  let turns = Promise.resolve();
+  function turnBlock() {
+    const key = picked.block;
+    turns = turns.then(async () => {
+      build();
+      if (!model.plan.has(key)) return;
+      const kept = { ...freeze(model.plan), [key]: turned(model.plan.get(key)) };
+      await ctx.edit((pr) => { pr.sheet = { ...pr.sheet, blocks: kept }; });
+      refresh();
+    }).catch((err) => ctx.flash(`${err.message}.`));
   }
   function card(e) {
     pop.hidden = false;
@@ -360,7 +396,7 @@ export function wiringSheet(ctx) {
   const cutPin = (key) => edit((pr, env) => disconnect(pr, env, key));
 
   // ---- the card of a connection ----
-  function pick(id, pin, e) {
+  function pick(id, pin, e, { rename = false } = {}) {
     cancel();
     const node = model.nl.nodes.find((n) => n.id === id);
     if (!node) return;
@@ -369,19 +405,58 @@ export function wiringSheet(ctx) {
     const { nl } = model, two = node.pins.length === 2;
     const how = [];
     const wires = node.wires.map((i) => ctx.project().wires[i]);
-    const kinds = { ribbon: 'ribbon cable', dupont: 'Dupont wire', solder: 'soldered wire' };
+    const kinds = { ribbon: tr('ribbon cable'), dupont: tr('Dupont wire'), solder: tr('soldered wire') };
     const names = [...new Set(wires.map((w) => kinds[w.kind] || w.kind))];
-    if (wires.length) how.push(wires.length > 1 ? `${wires.length} wires (${names.join(', ')})` : names[0]);
-    if (node.links.length || node.pins.some((k) => k[0] === '@')) how.push('soldered under the perfboard');
+    if (wires.length) how.push(wires.length > 1 ? tr('{n} wires ({kinds})', { n: wires.length, kinds: names.join(', ') }) : names[0]);
+    if (node.links.length || node.pins.some((k) => k[0] === '@')) how.push(tr('soldered under the perfboard'));
     const rows = [...node.pins].sort((a, b) => (b === pin) - (a === pin));
-    pop.innerHTML = `<h3>${two ? 'Connection' : esc(node.name)}</h3>
-      <ul>${rows.map((k) => `<li${k === pin ? ' class="me"' : ''}><span>${esc(nl.pins.get(k).block.label)}</span><b>${esc(nl.pins.get(k).pin)}</b>${two ? '' : `<button class="cap-icon" data-cut="${esc(k)}" title="Disconnect this pin" aria-label="Disconnect ${esc(pinName(nl, k))}"><svg class="ico"><use href="#i-close"/></svg></button>`}</li>`).join('')}</ul>
+    pop.innerHTML = `<h3>${two ? tr('Connection') : esc(node.kind === 'ground' ? titleOf(node) : node.name)}</h3>
+      <ul>${rows.map((k) => `<li${k === pin ? ' class="me"' : ''}><span>${esc(nl.pins.get(k).block.label)}</span><b>${esc(nl.pins.get(k).pin)}</b>${two ? '' : `<button class="cap-icon" data-cut="${esc(k)}" title="${tr('Disconnect this pin')}" aria-label="${esc(tr('Disconnect {pin}', { pin: pinName(nl, k) }))}"><svg class="ico"><use href="#i-close"/></svg></button>`}</li>`).join('')}</ul>
       ${how.length ? `<p class="muted small">${esc(how.join(', '))}</p>` : ''}
-      ${two || pin ? `<button class="wide" data-cut="${esc(pin || node.pins[0])}">${two ? 'Remove this connection' : `Disconnect ${esc(pinName(nl, pin))}`} <kbd>Del</kbd></button>` : ''}`;
+      ${node.kind === 'ground' ? '' : node.apart ? `<label class="name"><span>${tr('Name')}</span><input class="text" data-name maxlength="24" value="${esc(node.title)}" autocomplete="off" spellcheck="false"></label>` : ''}
+      ${node.kind === 'ground' || (node.symbol && !node.label) ? '' : node.label
+        ? `<button class="wide" data-lines>${node.symbol ? tr('Its own name again') : tr('Show as a line')}</button>`
+        : `<button class="wide" data-label title="${tr('A name at each pin instead of the line; the connection stays the same')}">${tr('Show as a label')}</button>`}
+      ${two || pin ? `<button class="wide" data-cut="${esc(pin || node.pins[0])}">${two ? tr('Remove this connection') : esc(tr('Disconnect {pin}', { pin: pinName(nl, pin) }))} <kbd>Del</kbd></button>` : ''}`;
     card(e);
-    say(two ? `${pinName(nl, node.pins[0])} to ${pinName(nl, node.pins[1])}.` : `${node.pins.length} pins together: ${node.name}.`);
+    say(two ? tr('{a} to {b}.', { a: pinName(nl, node.pins[0]), b: pinName(nl, node.pins[1]) }) : tr('{n} pins together: {name}.', { n: node.pins.length, name: titleOf(node) }));
+    if (rename) pop.querySelector('[data-name]')?.select();
   }
-  pop.addEventListener('click', (e) => { const k = e.target.closest('[data-cut]')?.dataset.cut; if (k) cutPin(k); if (e.target.closest('[data-remove]')) removeBlock(); });
+  // a name at each pin instead of lines; name: undefined for a first one, null for lines
+  async function label(name) {
+    const { node, pin } = picked, box = pop.getBoundingClientRect(), key = pin || node.pins[0];
+    if (name !== undefined && name !== null) {
+      name = name.trim().replace(/\s+/g, ' ');
+      if (!name || name === node.title) { cancel(); return; }
+    }
+    const taken = name ? labelled(model.nl, name).find((n) => n !== node) : null;
+    if (taken) { // the same name is the same connection: that changes the wiring
+      const go = await ctx.confirm({ title: tr('Connect them together?'),
+        text: tr('{name} is already the name of {pins}. Pins with the same name are connected: this one would join them.', { name: titleOf(taken), pins: taken.pins.slice(0, 3).map((k) => pinName(model.nl, k)).join(', ') + (taken.pins.length > 3 ? '…' : '') }),
+        actions: [{ id: 'yes', label: tr('Connect them'), primary: true }] });
+      if (go !== 'yes') return;
+    }
+    await edit((pr, env) => setLabel(pr, env, key, name, { merge: !!taken }));
+    const now = model.nl.nodeOf.get(key);
+    if (name === undefined && now?.label && open && !armed && !picked) pick(now.id, pin, { clientX: box.left + box.width / 2, clientY: box.top - 18 }, { rename: true });
+  }
+  pop.addEventListener('keydown', (e) => {
+    if (!e.target.matches('[data-name]')) return;
+    if (e.key === 'Enter') { e.preventDefault(); label(e.target.value); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+  });
+  pop.addEventListener('click', (e) => {
+    const d = e.target.closest('button')?.dataset;
+    if (!d) return;
+    if (d.cut) cutPin(d.cut);
+    else if (d.join && armed) join(armed, d.join);
+    else if ('remove' in d) removeBlock();
+    else if ('turn' in d) turnBlock();
+    else if ('label' in d) label();
+    else if ('lines' in d) label(null);
+  });
+  // a pin, or a label: its name is as good as a pin of the same connection
+  const endAt = (t) => t?.dataset.pin || (t?.dataset.pinOf && model.nl.nodeOf.get(t.dataset.pinOf)?.pins[0]);
 
   // ---- pointer ----
   const at = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#sheet-paper [data-pin], #sheet-paper [data-wire], #sheet-paper [data-block]');
@@ -391,6 +466,7 @@ export function wiringSheet(ctx) {
     if (e.target.closest('[data-open-board]')) { ctx.openBoard(); return; }
     e.preventDefault();
     const t = at(e), key = t?.dataset.pin;
+    if (armed && !key && endAt(t)) { join(armed, endAt(t)); return; }
     if (key) {
       if (armed && armed !== key) { join(armed, key); return; }
       if (armed === key) { cancel(); return; }
@@ -431,7 +507,7 @@ export function wiringSheet(ctx) {
       drag.at = [within(hx + p.x - drag.from.x, l.x0, l.x1 - it.w, hx), within(hy + p.y - drag.from.y, l.y0, l.y1 - it.h, hy)];
       const by = `translate(${drag.at[0] - drag.home[0]} ${drag.at[1] - drag.home[1]})`;
       for (const g of [...el('data-body', drag.block), ...el('data-words', drag.block)]) g.setAttribute('transform', by);
-      const mine = new Set([...it.L, ...it.R]);
+      const mine = new Set(it.pins);
       for (const g of paper.querySelectorAll('[data-node]')) {
         const n = model.nl.nodes.find((x) => x.id === g.dataset.node);
         g.classList.toggle('faded', g.dataset.sym ? mine.has(g.dataset.sym) : n.pins.some((k) => mine.has(k)));
@@ -442,6 +518,8 @@ export function wiringSheet(ctx) {
     const t = at(e);
     const id = t?.dataset.wire || (t?.dataset.pin && model.nl.nodeOf.get(t.dataset.pin)?.id);
     for (const g of paper.querySelectorAll('[data-node]')) g.classList.toggle('near', !!id && g.dataset.node === id);
+    const word = tip(t);
+    if (over().innerHTML !== word && (word || over().firstChild)) over().innerHTML = word;
   });
   addEventListener('pointerup', (e) => {
     if (!open || !drag) return;
@@ -450,14 +528,16 @@ export function wiringSheet(ctx) {
     if (d.pan) { view.classList.remove('panning'); if (d.click && !d.moved) cancel(); return; }
     if (d.block) {
       if (!d.moved || (d.at[0] === d.home[0] && d.at[1] === d.home[1])) { mountSvg(); if (!d.moved) pickBlock(d.block, e); return; }
-      const kept = freeze(model.plan);
-      const b = model.plan.get(d.block).block;
-      kept[d.block] = { at: d.at, ...(b.category === 'boards' ? { pins: kept[d.block].pins } : {}) }; // its pins may change side
+      build(); // it may have been turned just before: the move is added to what is there now
+      const kept = freeze(model.plan), b = model.plan.get(d.block)?.block;
+      if (!b) { refresh(); return; }
+      if (b.sym) kept[d.block].at = kept[d.block].at.map((v, i) => v + d.at[i] - d.home[i]);
+      else kept[d.block] = { at: d.at, ...(b.category === 'boards' ? { pins: kept[d.block].pins } : {}) }; // its pins may change side
       ctx.edit((pr) => { pr.sheet = { ...pr.sheet, blocks: kept }; }).catch((err) => ctx.flash(err.message)).then(refresh);
       return;
     }
     // dragged from pin to pin
-    const key = at(e)?.dataset.pin;
+    const key = endAt(at(e));
     if (key && key !== d.from) join(d.from, key);
     else if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) cancel();
   });
@@ -489,11 +569,12 @@ export function wiringSheet(ctx) {
     else if (k === '0') zoomBy(0);
     else if (k === 'b' || k === 'k' || k === 'g') return false; // the perfboard, the checks, the build guide
     else if (k === 'w') setOpen(false);
+    else if (k === 'r' && picked?.block && model.plan.get(picked.block)?.block.sym) turnBlock();
     else if (k === 'delete' || k === 'backspace') {
       if (picked?.block) { removeBlock(); e.preventDefault(); return true; }
       const pin = armed || picked?.pin || (picked?.node?.pins.length === 2 ? picked.node.pins[0] : null);
       if (pin && model.nl.nodeOf.get(pin)?.pins.length > 1) cutPin(pin);
-      else if (picked) say('Several pins meet here: take one out with its cross.');
+      else if (picked) say(tr('Several pins meet here: take one out with its cross.'));
     } else if ((k === 'enter' || k === ' ') && document.activeElement?.matches('[data-open-board]')) ctx.openBoard();
     else if ((k === 'enter' || k === ' ') && document.activeElement?.dataset?.pin) {
       const p = document.activeElement.dataset.pin;
@@ -520,7 +601,7 @@ export function wiringSheet(ctx) {
     if (b.dataset.sheet === 'zoom-in') zoomBy(ZOOM.step);
     if (b.dataset.sheet === 'zoom-out') zoomBy(1 / ZOOM.step);
     if (b.dataset.sheet === 'zoom-fit') zoomBy(0);
-    if (b.dataset.sheet === 'tidy') { cancel(); ctx.edit((pr) => { delete pr.sheet; }).then(refresh); }
+    if (b.dataset.sheet === 'tidy') { cancel(); ctx.edit((pr) => { if (pr.sheet?.labels) pr.sheet = { labels: pr.sheet.labels }; else delete pr.sheet; }).then(refresh); }
   });
   // on paper (or as a PDF): always the paper version, in sharp lines, one A4 page
   async function print() {
@@ -533,7 +614,7 @@ export function wiringSheet(ctx) {
     document.head.append(css);
     document.body.append(box);
     const title = document.title;
-    document.title = `${model.info.title} wiring`;
+    document.title = tr('{title} wiring', { title: model.info.title });
     await document.fonts.load("12px 'Architects Daughter'").catch(() => {});
     addEventListener('afterprint', () => { css.remove(); box.remove(); document.title = title; }, { once: true });
     window.print();
@@ -548,6 +629,24 @@ export function wiringSheet(ctx) {
     svg: (o) => { refresh(); return draw(o); },
     // where the blocks are; where the pointer is on the page, for a new block
     places: () => { if (!model) build(); return freeze(model.plan); },
+    // a block on the page: where it is, and its quarter turns when it is a symbol
+    async block(id, { at, turn } = {}) {
+      refresh();
+      const key = [id, `@${id}`].find((k) => model.plan.has(k));
+      if (!key) throw new Error(`no block ${id} on the blueprint (${[...model.plan.keys()].map((k) => k.replace(/^@/, '')).join(', ')})`);
+      const it = model.plan.get(key);
+      if (turn !== undefined && !it.block.sym) throw new Error(`${id} is a box: only the symbols turn`);
+      if (at !== undefined && !(Array.isArray(at) && at.length === 2 && at.every(Number.isFinite))) throw new Error('at is [x, y], in mm on the page');
+      if (at || turn !== undefined) {
+        const kept = freeze(model.plan), spot = turn === undefined ? kept[key] : turned(it, Math.round(turn));
+        kept[key] = { ...spot, ...(at ? { at: at.map((v) => Math.round(v / 2) * 2) } : {}) };
+        cancel();
+        await ctx.edit((pr) => { pr.sheet = { ...pr.sheet, blocks: kept }; });
+        refresh();
+      }
+      const p = model.plan.get(key);
+      return { at: [p.x, p.y], ...(p.block.sym ? { symbol: p.block.sym, turn: p.turn } : {}) };
+    },
     pagePoint(e) {
       if (!landed) return null;
       const p = toPage(e), l = limits(model.plan, model.art);
