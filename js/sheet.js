@@ -374,6 +374,7 @@ export function wiringSheet(ctx) {
   function turnBlock() {
     const key = picked.block;
     turns = turns.then(async () => {
+      build();
       if (!model.plan.has(key)) return;
       const kept = { ...freeze(model.plan), [key]: turned(model.plan.get(key)) };
       await ctx.edit((pr) => { pr.sheet = { ...pr.sheet, blocks: kept }; });
@@ -526,9 +527,10 @@ export function wiringSheet(ctx) {
     if (d.pan) { view.classList.remove('panning'); if (d.click && !d.moved) cancel(); return; }
     if (d.block) {
       if (!d.moved || (d.at[0] === d.home[0] && d.at[1] === d.home[1])) { mountSvg(); if (!d.moved) pickBlock(d.block, e); return; }
-      const kept = freeze(model.plan);
-      const b = model.plan.get(d.block).block;
-      if (b.sym) kept[d.block].at = d.at;
+      build(); // it may have been turned just before: the move is added to what is there now
+      const kept = freeze(model.plan), b = model.plan.get(d.block)?.block;
+      if (!b) { refresh(); return; }
+      if (b.sym) kept[d.block].at = kept[d.block].at.map((v, i) => v + d.at[i] - d.home[i]);
       else kept[d.block] = { at: d.at, ...(b.category === 'boards' ? { pins: kept[d.block].pins } : {}) }; // its pins may change side
       ctx.edit((pr) => { pr.sheet = { ...pr.sheet, blocks: kept }; }).catch((err) => ctx.flash(err.message)).then(refresh);
       return;
