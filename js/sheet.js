@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { netlist, connect, disconnect, checks, pinName, titleOf, setLabel, labelled } from './wiring.js';
-import { PAGE, THEMES, arrange, route, freeze, turned, limits, svg } from './sheet-draw.js';
+import { PAGE, THEMES, arrange, route, freeze, turned, tidied, limits, svg } from './sheet-draw.js';
 import { tr, trn, listText } from './i18n.js';
 
 const THEME_KEY = 'dryfit-sheet-theme';
@@ -601,8 +601,15 @@ export function wiringSheet(ctx) {
     if (b.dataset.sheet === 'zoom-in') zoomBy(ZOOM.step);
     if (b.dataset.sheet === 'zoom-out') zoomBy(1 / ZOOM.step);
     if (b.dataset.sheet === 'zoom-fit') zoomBy(0);
-    if (b.dataset.sheet === 'tidy') { cancel(); ctx.edit((pr) => { if (pr.sheet?.labels) pr.sheet = { labels: pr.sheet.labels }; else delete pr.sheet; }).then(refresh); }
+    if (b.dataset.sheet === 'tidy') tidy();
   });
+  // every block finds its place again; the labels and what was turned by hand stay
+  async function tidy() {
+    cancel();
+    await ctx.edit((pr, env) => { pr.sheet = { ...pr.sheet, blocks: tidied(netlist(pr, env), pr.sheet?.blocks) }; });
+    refresh();
+    say(tr('The blocks are arranged again. Ctrl+Z puts them back where they were.'));
+  }
   // on paper (or as a PDF): always the paper version, in sharp lines, one A4 page
   async function print() {
     refresh();
@@ -629,6 +636,7 @@ export function wiringSheet(ctx) {
     svg: (o) => { refresh(); return draw(o); },
     // where the blocks are; where the pointer is on the page, for a new block
     places: () => { if (!model) build(); return freeze(model.plan); },
+    tidy,
     // a block on the page: where it is, and its quarter turns when it is a symbol
     async block(id, { at, turn } = {}) {
       refresh();

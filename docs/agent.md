@@ -100,7 +100,8 @@ JavaScript calls on `window.ink`, sent from the terminal with `--ink`.
 - `ink.connections()` lists the connections and the pins left free.
 - `ink.net(name, pins)` ties several pins together under one name.
 - `ink.sheet()` opens the blueprint, `ink.sheet(false)` closes it,
-  `ink.sheet('svg', 'paper')` returns the drawing.
+  `ink.sheet('svg', 'paper')` returns the drawing. `ink.sheet('tidy')` arranges the
+  blocks again, with room for the labels; it moves what the user placed by hand.
 - `ink.label('screen.BUSY', 'BUSY')`: a name at each pin instead of lines on the
   blueprint; the connection stays the same. Without a name, one is found; `null`
   draws the lines again. A name in use is refused, `{merge: true}` connects the two.
@@ -220,10 +221,13 @@ my-project/
   `false`.
 
 ### sim: Simulation
-`ink.mode('run')` · `ink.mode('build')` · `ink.sim()` · `ink.sim('switch', {on: false})` · `ink.sim({step: 3600})`
+`ink.mode('run')` · `ink.mode('build')` · `ink.sim()` · `ink.sim('switch', {on: false})` · `ink.sim({step: 3600})` · `ink.light(0.2)`
 
 - `ink.sim()` reads the clock, the current drawn and what each part shows; with a part
   id it uses its controls; `{step: 3600}` runs an hour at once.
+- `ink.light(0)` puts the light of the room out, to see the LEDs glow (0 to 1, the dimmer
+  on the desk); `ink.light()` reads it. `ink.picture()` shows the room as it is lit: put
+  the light back to 1 to look at the parts.
 
 ### page: Running code in the page
 `--ink "code"` · `--ink -` (from the standard input) · `--out scene.png` · `ink.help('topic')`
