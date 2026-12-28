@@ -3685,7 +3685,7 @@ window.ink = installAgent({
   scene, camera, controls, comps, $, live: liveBus, renderer, wireMeshes: () => wires.map((w) => w.mesh),
   wires, lib, sim, getProject: () => project, editProject, connectPins, disconnectPin, labelPin, sheetBlock: (id, o) => sheet.block(id, o),
   guide, setStandin, applyStarter, swapPart, ownId: (name) => ownId(name, lib.parts), starters: STARTERS,
-  sheet: (what, theme) => (what === 'svg' ? sheet.svg(theme ? { theme } : {}) : sheet.setOpen(!!what)), getNetlist: () => netlist(project, wiringEnv()), get boardId() { return BOARD_ID; },
+  sheet: (what, theme) => (what === 'svg' ? sheet.svg(theme ? { theme } : {}) : what === 'tidy' ? sheet.tidy() : sheet.setOpen(!!what)), getNetlist: () => netlist(project, wiringEnv()), get boardId() { return BOARD_ID; },
   addItem, addBoard, putOnBoard, takeOffBoard, removeFrom, removeItem: (pr, id) => removeItem(pr, wiringEnv(), id), pagePlace, editItem, wireKind: setWireKind, problems: (o) => tools.problems(o), board: () => board, getBoardDef: () => BOARD_DEF, PB,
   projectDir: PROJECT_DIR, store, setPartOptions, getLayout: () => layout, changeLayout, setWireGuard, boardReport: () => board?.report,
   variantState: () => ({ name: currentVariant, edited: savedVariant ? !isScene(savedVariant) : !currentVariant && Object.values(comps).some((c) => c.dragRoot === c.id) }),

@@ -1195,5 +1195,6 @@
  "base": "base",
  "collector": "collecteur",
  "emitter": "émetteur",
- "return": "retour"
+ "return": "retour",
+ "The blocks are arranged again. Ctrl+Z puts them back where they were.": "Les blocs sont rangés. Ctrl+Z les remet où ils étaient."
 }
