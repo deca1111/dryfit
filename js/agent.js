@@ -802,6 +802,8 @@ export function installAgent(ctx) {
     // save the current scene as a variant of the project (needs dryfit.py)
     async save(name) { return ctx.store.writeVariant(ctx.variantConfig(name)); }, load: (cfg) => ctx.applyVariant(cfg), undo: ctx.undo, redo: ctx.redo,
     project: () => ctx.getProject(),
+    // the cutting mat: its size in mm, or a new one (steps of 100, up to 1200 × 900)
+    async mat(size) { return size ? ctx.resizeMat(size) : ctx.matSize(); },
     // the simulation: ink.sim() reads it (time, supply, what each part shows);
     // ink.sim('tp', { usb: true }) acts on a part (its controls, by key; 'firmware'
     // for the stub's); ink.sim({ step: 3600 }) runs it an hour at once
