@@ -519,6 +519,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_json({"file": "tests/baseline/baseline.json"})
 
 
+class Server(ThreadingHTTPServer):
+    # a page asks for some 160 files at once, one connection each: with the default queue
+    # of 5, Windows refuses some of them, and the page stays broken
+    request_queue_size = 128
+
+
 def running(port):
     """The session of the dryfit that runs on this port, None if there is none."""
     try:
@@ -739,7 +745,7 @@ def main():
         if not args.no_browser:
             webbrowser.open(url)
         return
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server = Server(("127.0.0.1", PORT), Handler)
     server.daemon_threads = True
     print(f"dryfit: {url}  (Ctrl+C to stop)")
     if not args.no_browser:
