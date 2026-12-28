@@ -970,7 +970,7 @@ export function installAgent(ctx) {
       };
     },
     // the blueprint: sheet() opens it, sheet(false) closes it, sheet('svg')
-    // or sheet('svg', 'paper') returns the drawing
+    // or sheet('svg', 'paper') returns the drawing, sheet('tidy') arranges its blocks again
     sheet: (what = true, theme) => ctx.sheet(what, theme),
     // a block of the blueprint: sheetBlock('r1') reads it, sheetBlock('r1', { at: [x, y], turn: 1 })
     // moves it (mm on the page) and turns it (quarter turns, for a symbol)
