@@ -100,7 +100,8 @@ JavaScript calls on `window.ink`, sent from the terminal with `--ink`.
 - `ink.connections()` lists the connections and the pins left free.
 - `ink.net(name, pins)` ties several pins together under one name.
 - `ink.sheet()` opens the blueprint, `ink.sheet(false)` closes it,
-  `ink.sheet('svg', 'paper')` returns the drawing.
+  `ink.sheet('svg', 'paper')` returns the drawing. `ink.sheet('tidy')` arranges the
+  blocks again, with room for the labels; it moves what the user placed by hand.
 - `ink.label('screen.BUSY', 'BUSY')`: a name at each pin instead of lines on the
   blueprint; the connection stays the same. Without a name, one is found; `null`
   draws the lines again. A name in use is refused, `{merge: true}` connects the two.

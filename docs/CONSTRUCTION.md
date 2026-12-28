@@ -86,7 +86,9 @@ where the camera was.
 - Click a line or a symbol to see what it connects and to remove it: the whole
   connection when it has two pins, one pin at a time when more meet there (the
   ground). Delete works too.
-- Drag a block to move it; Tidy up lays the sheet out again (the labels stay).
+- Drag a block to move it; Tidy up lays the sheet out again. The labels stay, each with its
+  room, and so do the symbols turned by hand; blocks joined by lines stay together, in
+  as many columns as keep the drawing large on the page.
 - **Labels**: click a line, then Show as a label: a name at each of its pins takes
   the place of the line, and can be changed. Only the drawing changes. Selecting a
   label lights up the others of the same name. A name already in use asks before
