@@ -23,3 +23,19 @@ export function hintBubble(el) {
     hide() { if (!el.hidden) el.hidden = true; },
   };
 }
+
+// The gestures one already knows are not explained again: each is counted, and after
+// `ENOUGH` uses its line is gone for good, in every project of this browser.
+const KEY = 'dryfit-gestures', ENOUGH = 2;
+export function knownGestures(storage) {
+  let used = {};
+  try { used = JSON.parse(storage.getItem(KEY)) || {}; } catch { /* none yet */ }
+  return {
+    knows: (gesture) => (used[gesture] || 0) >= ENOUGH,
+    did(gesture) {
+      if (this.knows(gesture)) return;
+      used[gesture] = (used[gesture] || 0) + 1;
+      storage.setItem(KEY, JSON.stringify(used));
+    },
+  };
+}
