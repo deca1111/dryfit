@@ -58,7 +58,9 @@ A part is a folder `parts/<category>/<part-name>/`:
    port"`), so Check lists an opening to make, not a problem. A component that only
    exists on a board has `"mounts": "perfboard"` and an `item` instead of pins
    (see `components/resistor`).
-5. **Register it**: add its id to `parts/index.json`.
+5. **Register it**: add its id to `parts/index.json`. Write its texts in English;
+   their French in `lang/fr.json` is welcome but optional (a missing one shows in
+   English).
 6. **Check it.** Open the home screen: the part shows in the library at true
    scale, and its thumbnail is drawn and saved in its folder. Click it for its
    sheet (3D view, size, pins). Then put it in a project, and in the browser
@@ -81,6 +83,10 @@ A part is a folder `parts/<category>/<part-name>/`:
 - `docs/ARCHITECTURE.md` explains how dryfit is built and why.
 - Keep it simple: plain ES modules, Three.js from a CDN, the Python standard
   library on the server. No build step, no framework.
+- Texts of the interface are written in English in the code, through `tr()`
+  (`js/i18n.js`), as whole sentences, with their French in `lang/fr.json`.
+  `node --test tests/i18n.test.mjs` tells what is missing. Another language is one
+  more file in `lang/` and one line in `LANGS`.
 - Everything the UI does is also reachable from `window.ink`, so an AI agent
   can do it too (`docs/agent.md`).
 - Before a pull request that touches the scene, the parts or the cable

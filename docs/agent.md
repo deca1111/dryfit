@@ -92,6 +92,10 @@ its own repo, not in dryfit.
 | Simulation | `ink.mode('run')` / `ink.mode('build')`, `ink.sim()`, `ink.sim('switch', {on: false})`, `ink.sim({step: 3600})` |
 | Scripts | `await ink.run('enclosures/box.js', {W: 80})` |
 
+The sentences the calls return (problems, steps, tasks) are in the language of the
+page, English or French; ids, keys, `group` and `kind` are always in English, so test
+those and not the sentences.
+
 Volumes whose name starts with "Hole", "Window", "Vent" or "Opening" are
 openings: they are not matter for the cable router.
 

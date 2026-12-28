@@ -32,7 +32,7 @@ import { checkStandin, ownId, isOwn } from './standin-plan.js';
 import { STARTERS, partsOf } from './starters.js';
 import * as G from './groups.js';
 import { placeMissing, freeHoles, connect, disconnect, disconnectPart, removeItem, setPins, mountPart as mountOnBoard, unmountPart, resolvePin, netlist, checks as wiringChecks } from './wiring.js';
-import { tr, trn, mark, inText } from './i18n.js';
+import { tr, trn, mark, inText, locale } from './i18n.js';
 
 const lib = await loadLibrary();
 const PB = lib.module('prototyping/perfboard');
@@ -165,7 +165,7 @@ const matTex = canvasTex(2000, 1500, (ctx, w, h) => {
   ctx.font = 'bold 22px system-ui, Arial';
   for (let x = 50; x < MAT_W; x += 50) ctx.fillText(`${x / 10}`, x * s + 6, 26);
   ctx.font = 'bold 26px system-ui, Arial';
-  ctx.fillText(`${project.name} · 1 square = 1 cm`, 24, h - 24);
+  ctx.fillText(`${project.name} · ${tr('1 square = 1 cm')}`, 24, h - 24);
 });
 const mat = new THREE.Mesh(new THREE.BoxGeometry(MAT_W, 1, MAT_D), [
   ...Array(2).fill(new THREE.MeshStandardMaterial({ color: 0x1f4337 })),
@@ -1973,7 +1973,7 @@ frameView();
 function updateUi() {
   const d = new Date(sim.t * 1000);
   $('clk-time').textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
-  $('clk-date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  $('clk-date').textContent = d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
   panel?.update();
   inspector?.update();
 }

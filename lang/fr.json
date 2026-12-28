@@ -1091,5 +1091,10 @@
  "pink": "rose",
  "violet": "violet",
  "gold": "or",
- "Language": "Langue"
+ "Language": "Langue",
+ "1 square = 1 cm": "1 carreau = 1 cm",
+ "Me": "Moi",
+ "Perfboard, 2.54 mm": "Plaque à trous, 2,54 mm",
+ "{a}: {b}": "{a} : {b}",
+ ": {pins}.": " : {pins}."
 }

@@ -28,7 +28,7 @@ export function installLive(ctx) {
   const known = {};
   const sent = {}; // the last values this browser sent, by field: a late echo of one is not news
   let version = -1, online = false, lastAuthor = null, applyingRemote = false, joined = false;
-  let who = localStorage.getItem(WHO_KEY) || 'Me';
+  let who = localStorage.getItem(WHO_KEY) || tr('Me');
   const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   const norm = (cfg) => { const c = { ...cfg }; delete c.name; delete c.savedAt; return c; };
   const mine = () => ({ ...norm(ctx.getConfig('')), variant: ctx.getVariant(), project: ctx.projectDir });
@@ -179,7 +179,7 @@ export function installLive(ctx) {
     updatePill();
   });
   $('live-follow').addEventListener('change', (e) => { prefs.follow = e.target.checked; savePrefs(); });
-  $('live-who').addEventListener('change', (e) => { who = e.target.value.trim() || 'Me'; localStorage.setItem(WHO_KEY, who); });
+  $('live-who').addEventListener('change', (e) => { who = e.target.value.trim() || tr('Me'); localStorage.setItem(WHO_KEY, who); });
 
   // only when the page is served by dryfit.py (plain http.server has no /api)
   fetch('api/live?since=-1', { cache: 'no-store' })

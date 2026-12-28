@@ -31,7 +31,7 @@ export function inspectionTools(ctx) {
       out.push({ level: 'bad', group: mark('Enclosure'), text: tr('{name} sticks out of {name2}, or into its wall', { name: f.name, name2: ctx.nameOf(shell) }), ids: [f.id], where: f.where });
     }
     for (const t of ctx.boardWarnings()) out.push({ level: 'bad', group: mark('Perfboard'), text: t, go: 'board' });
-    for (const c of inks.cables()) for (const p of c.problems || []) out.push({ level: 'warn', group: mark('Cables'), text: `${c.cable}: ${p}`, cable: c.cable });
+    for (const c of inks.cables()) for (const p of c.problems || []) out.push({ level: 'warn', group: mark('Cables'), text: tr('{a}: {b}', { a: c.cable, b: p }), cable: c.cable });
     for (const c of wiringChecks(ctx.netlist())) if (!c.ok) out.push({ level: 'warn', group: mark('Connections'), text: c.text, go: 'blueprint' });
     return out;
   }

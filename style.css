@@ -174,7 +174,8 @@ body.design #clock { display: none; }
 #clock { gap: 8px; border-color: rgba(111, 227, 155, 0.4); }
 #transport { gap: 8px; padding: 0 7px;
   transition: box-shadow 0.3s, border-color 0.3s; }
-button.run { border-radius: 999px; padding: 6px 13px 6px 9px; width: 82px; flex: none; justify-content: center; font-weight: 600; letter-spacing: 0.01em; }
+button.run { border-radius: 999px; padding: 6px 13px 6px 9px; min-width: 82px; flex: none; justify-content: center; font-weight: 600; letter-spacing: 0.01em; }
+button.run:lang(fr) { min-width: 104px; }
 button.run .ico { width: 15px; height: 15px; color: var(--led); }
 body:not(.design) button.run .ico { color: var(--red); }
 body:not(.design) #transport { border-color: rgba(111, 227, 155, 0.4);

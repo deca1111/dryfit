@@ -19,8 +19,9 @@ matches it except where noted (`app/` was kept at the root).
 - **No build step.** Plain ES modules, Three.js from a CDN, a Python server
   that uses the standard library only.
 - **English everywhere** in the repo: UI, code, comments, docs, file names,
-  commit messages. Translations may come later; until then, avoid building
-  sentences by concatenation so that extracting strings stays easy.
+  commit messages. The interface is translated from there: the English sentence
+  is the key (`js/i18n.js`), `lang/fr.json` holds the French. No sentences built by
+  concatenation.
 - **Agent friendly.** Everything the UI does is also reachable from
   `window.ink`, so an AI agent can drive the scene while a human watches.
 
@@ -418,8 +419,7 @@ Tracked as issues, not part of the migration:
 - a part editor in the UI (#3);
 - test scenarios (environment and events over time) (#4);
 - running the real firmware (#5);
-- a desktop package (Electron or Tauri) and an online demo (#6);
-- translations (French first) (#7).
+- a desktop package (Electron or Tauri) and an online demo (#6).
 
 ## Migration plan
 

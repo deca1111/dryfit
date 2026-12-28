@@ -41,6 +41,7 @@ them, and the tool tells you whether everything fits.
 - **Simulation**: the battery, the chargers, the switches, the sensors and a
   stand-in for your firmware run against a clock, to estimate the battery
   life and see the screen update.
+- **In English or French**, from the language of your browser.
 - **Made for AI agents**: everything the UI does is reachable from
   `window.ink`, so an agent (Claude, for instance) can drive the scene while
   you watch it live in your own browser and give directions. The **Claude**

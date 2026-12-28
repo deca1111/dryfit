@@ -291,7 +291,7 @@ export function buildGuide(ctx) {
   const swatch = (c) => (c ? `<i class="p-swatch" style="background:${esc(c)}"></i>` : '');
   function paperRows(tasks, cls = '') {
     let group = null;
-    return `<div class="p-rows ${cls}">${tasks.map((t) => `${t.group && t.group !== group ? `<h3>${esc(group = t.group)}</h3>` : ''}<div class="p-row">${box(t.id)}<div><b>${swatch(t.color)}${t.count > 1 ? `${t.count} × ` : ''}${esc(t.title)}${t.expect ? `: ${esc(t.expect.text)}` : ''}</b>${t.wires?.length > 1 ? `<table>${t.wires.map((w) => `<tr><td>${swatch(w.color)}${esc(w.a.pin ?? w.a.text)}</td><td>${esc(w.b.hole ? holeName(w.b.hole) : w.b.text)}</td><td>${esc(w.b.hole ? w.b.pin : '')}</td></tr>`).join('')}</table>` : ''}<span>${esc(t.note)}</span></div></div>`).join('')}</div>`;
+    return `<div class="p-rows ${cls}">${tasks.map((t) => `${t.group && t.group !== group ? `<h3>${esc(group = t.group)}</h3>` : ''}<div class="p-row">${box(t.id)}<div><b>${swatch(t.color)}${t.count > 1 ? `${t.count} × ` : ''}${esc(t.expect ? tr('{a}: {b}', { a: t.title, b: t.expect.text }) : t.title)}</b>${t.wires?.length > 1 ? `<table>${t.wires.map((w) => `<tr><td>${swatch(w.color)}${esc(w.a.pin ?? w.a.text)}</td><td>${esc(w.b.hole ? holeName(w.b.hole) : w.b.text)}</td><td>${esc(w.b.hole ? w.b.pin : '')}</td></tr>`).join('')}</table>` : ''}<span>${esc(t.note)}</span></div></div>`).join('')}</div>`;
   }
   async function paper() {
     build();
@@ -343,7 +343,7 @@ export function buildGuide(ctx) {
     // for the agents: what there is to do, what is done
     read() {
       build();
-      return plan.steps.map((s) => ({ step: s.id, title: s.title, tasks: s.tasks.map((t) => ({ id: t.id, title: t.expect ? `${t.title}: ${t.expect.text}` : t.title, ...(t.count > 1 ? { count: t.count } : {}), ...(t.note ? { note: t.note } : {}), done: isDone(t.id) })), ...(undoFirst(s).length ? { undo: undoFirst(s).map((x) => x.title) } : {}) }));
+      return plan.steps.map((s) => ({ step: s.id, title: s.title, tasks: s.tasks.map((t) => ({ id: t.id, title: t.expect ? tr('{a}: {b}', { a: t.title, b: t.expect.text }) : t.title, ...(t.count > 1 ? { count: t.count } : {}), ...(t.note ? { note: t.note } : {}), done: isDone(t.id) })), ...(undoFirst(s).length ? { undo: undoFirst(s).map((x) => x.title) } : {}) }));
     },
     mark(ids, on) {
       if (!plan) build();
