@@ -54,8 +54,8 @@ export function build({ color = 'blue' } = {}) {
   lens.scale.y = 0.5;
   rocker.add(oval(26.2, 15.2, 6.8, 5.9, ROCKER, 0), lens);
   g.add(rocker);
-  const setOn = (v, lit = false) => { // on: the end with the LED goes down
-    rocker.rotation.z = v ? 0.1 : -0.1;
+  const setOn = (v, lit = false) => { // v: 0 off, 1 on (its LED goes down), and between
+    rocker.rotation.z = 0.2 * v - 0.1;
     light.emissiveIntensity = lit ? 2.5 : 0;
   };
   setOn(false);

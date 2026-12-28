@@ -3,13 +3,15 @@
 // connect it, route its cables and see whether it fits, until someone models
 // the real one (CONTRIBUTING.md). It belongs to the project: dryfit.json holds
 //
-//   library: { 'own/mpu6050': { name, size: [W, D, H] mm, pins: ['VCC', …], pins2: […], grid } }
+//   library: { 'own/mpu6050': { name, size: [W, D, H] mm, pins: ['VCC', …], pins2: […], grid, sound } }
 //
 //   pins   along the front edge, left to right, 2.54 mm apart; pins2 along the back
 //   grid   true: its pins fit the holes of a perfboard
+//   sound  the noise it makes in the simulation (js/sounds.js)
 //
 // Pure logic, no scene (tests/standin.test.mjs); the model is in js/standin.js.
 import { tr } from './i18n.js';
+import { readSound } from './sounds.js';
 export const PITCH = 2.54;
 const EDGE = 1.6; // mm from a row of pins to the edge of the part
 
@@ -47,11 +49,13 @@ export function roleOf(pin) {
 }
 
 // what is wrong with it, in words, or null; the def tidied up
-export function checkStandin({ name, size, pins, pins2, grid } = {}) {
+export function checkStandin({ name, size, pins, pins2, grid, sound } = {}) {
   const def = { name: String(name || '').trim(), size: (size || []).map(Number), pins: pinNames(pins) };
   const back = pinNames(pins2).map((p) => (def.pins.includes(p) ? `${p}_2` : p));
   if (back.length) def.pins2 = back;
   if (def.pins.length + back.length && grid !== false) def.grid = true;
+  const heard = readSound(sound);
+  if (heard.sound) def.sound = sound;
   const [W, D, H] = def.size, most = Math.max(def.pins.length, back.length);
   const r1 = (v) => Math.round(v * 10) / 10;
   if (!def.name) return { def, error: tr('It needs a name.') };
@@ -60,6 +64,7 @@ export function checkStandin({ name, size, pins, pins2, grid } = {}) {
   if (most * PITCH > W + 0.6) return { def, error: tr('{most} pins in a row, 2.54 mm apart, take {r1} mm: it is {r12} mm wide.', { most, r1: r1(most * PITCH), r12: r1(W) }) };
   if (back.length && D < PITCH + 2 * EDGE - 0.4) return { def, error: tr('Two rows of pins need a depth of at least {r1} mm.', { r1: r1(PITCH + 2 * EDGE - 0.4) }) };
   if (H < 1.6) return { def, error: tr('It is at least 1.6 mm high: the thickness of a circuit board.') };
+  if (heard.error) return { def, error: heard.error };
   return { def, error: null };
 }
 
@@ -85,6 +90,7 @@ export function metaOf(id, def) {
     id, name: def.name, category: 'own', standin: true, tags: ['stand-in'],
     description: tr('A stand-in: a block of the right size with its pins, until the real part is modelled.'),
     pins: Object.fromEntries(all.map(([p]) => [p, { role: roleOf(p) }])),
+    ...(def.sound ? { sound: def.sound } : {}),
   };
   if (!def.grid || !all.length) return meta;
   // its holes: those its body covers around the longest row

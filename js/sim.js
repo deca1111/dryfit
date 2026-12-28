@@ -17,6 +17,9 @@
 //                        'toggle' | 'button' | 'range' | 'select', get(), set(v),
 //                        min, max, step, options: [[value, label]] }]
 //   click(sim)           a click on the part in the scene (a switch flips)
+//   sounding()           for a buzzer, a motor: the pitch it makes now, in Hz (0: silent)
+// A short noise is sim.sound(id, 'press' | 'step' | 'on' | 'off'); which one it is, is the
+// "sound" of its part.json. A part with a sound needs no behavior.js (js/sounds.js).
 // ctx = { id, part, options, params, sim, comp: () => the built part now }.
 // A battery also has soc, capacity, voltage(), ocv(), flow(chargeMa, loadMa, h);
 // a charger has charge(h, sim, battery) → mA into the battery; a switch has on.
@@ -64,6 +67,7 @@ export class Simulation {
 
   on(fn) { this.listeners.push(fn); }
   emit(type, data = {}) { for (const fn of this.listeners) fn(type, data); }
+  sound(id, what) { this.emit('sound', { id, what }); } // heard when its part.json says which sound
   noise(sd) { return (Math.random() + Math.random() + Math.random() - 1.5) * 2 * sd; }
 
   add(id, inst) { if (inst) { inst.id = id; this.parts[id] = inst; } this.checkSupply(); }

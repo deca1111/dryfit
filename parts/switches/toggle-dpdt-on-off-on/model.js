@@ -24,6 +24,6 @@ export function build() {
   lever.add(mesh(new THREE.CylinderGeometry(2.8, 1.8, 13, 20), MAT.silver, 0, 6.5, 0), mesh(new THREE.SphereGeometry(2.8, 20, 12), MAT.silver, 0, 13, 0));
   g.add(lever);
   // named after the lugs in contact, on the side opposite the lever
-  const setPosition = (p) => { lever.rotation.z = { a: -0.4, off: 0, b: 0.4 }[p]; };
+  const setPosition = (at) => { lever.rotation.z = 0.4 * at; }; // -1: A, 0: off, 1: B, and between
   return { group: g, anchors, setPosition };
 }

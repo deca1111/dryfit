@@ -9,6 +9,15 @@
     "sound"
   ],
   "description": "Round black buzzer, 12 mm across, on two pins 7.6 mm apart.",
+  "sound": "buzzer",
+  "options": {
+    "sound": {
+      "values": ["buzzer", "beeper", "siren", "buzz"],
+      "default": "buzzer",
+      "labels": { "buzzer": "Steady note", "beeper": "Beep beep", "siren": "Siren", "buzz": "Harsh buzz" },
+      "help": "What it sounds like in the simulation: buzzers are sold with one or another"
+    }
+  },
   "pins": {
     "+": {
       "role": "power"

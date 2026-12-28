@@ -37,6 +37,7 @@ export function build() {
     tip.rotation.set(-Math.PI / 2, 0, a - Math.PI / 2);
     head.add(tip);
   }
-  const setOn = (v) => { head.position.y = v ? -4 : 0; }; // latched down
+  // v: 1 latched down; turn: 0 to 1 while it is released, a twist of the wrist and back
+  const setOn = (v, turn = 0) => { head.position.y = -4 * v; head.rotation.y = -0.6 * Math.sin(Math.PI * Math.min(1, turn) ** 0.8); };
   return { group: g, anchors, setOn };
 }

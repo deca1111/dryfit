@@ -23,6 +23,6 @@ export function build() {
     anchors[p] = anchor(x, y + 2.85, 14, 0, 0, 1);
   });
   for (const [x, z] of [[-8, 1], [8, 1]]) g.add(box(0.5, y, 0.5, MAT.tin, x, y / 2, z)); // solder tails under the board
-  const setShaft = (steps, down) => { shaft.rotation.y = (-steps * Math.PI) / 10; shaft.position.y = y - (down ? 0.8 : 0); };
+  const setShaft = (steps, down) => { shaft.rotation.y = (-steps * Math.PI) / 10; shaft.position.y = y - 0.8 * down; };
   return { group: g, anchors, setShaft };
 }

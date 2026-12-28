@@ -11,6 +11,7 @@
   ],
   "description": "Two-position toggle switch for a 12 mm panel hole, two screw terminals.",
   "behavior": true,
+  "sound": "toggle",
   "pins": {
     "a": {
       "role": "switch"
