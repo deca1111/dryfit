@@ -21,15 +21,26 @@
 // project given by ?project= (a folder below the site)
 // read-only: saving falls back to the browser and to exported files.
 
+import { tr, mark } from './i18n.js';
+
+// what dryfit.py answers when it refuses, in the language of the page: some of
+// its sentences end with a folder
+const REFUSALS = [mark('the folder is not empty: '), mark('not a dryfit project: no dryfit.json in '), mark('no folder dialog available (tkinter): '),
+  mark('no project given'), mark('not a dryfit project'), mark('outside the project'), mark('not a dryfit variant'), mark('not found'), mark('bad request')];
+function said(error) {
+  const start = REFUSALS.find((x) => error?.startsWith(x));
+  return start ? tr(start) + error.slice(start.length) : error;
+}
+
 async function get(url) {
   const r = await fetch(url, { cache: 'no-store' });
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `${url}: ${r.status}`);
+  if (!r.ok) throw new Error(said((await r.json().catch(() => ({}))).error) || `${url}: ${r.status}`);
   return r.json();
 }
 async function send(url, body, method = 'POST') {
   const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `${url}: ${r.status}`);
+  if (!r.ok) throw new Error(said(data.error) || `${url}: ${r.status}`);
   return data;
 }
 
@@ -83,7 +94,7 @@ export async function openStorage(requested) {
 function staticStorage(requested) {
   if (!requested) return null; // no project named: the home screen
   const dir = `${requested.replace(/^\/+|\/+$/g, '')}/`;
-  const nope = () => Promise.reject(new Error('read-only: start the app with python dryfit.py'));
+  const nope = () => Promise.reject(new Error(tr('read-only: start the app with python dryfit.py')));
   return {
     server: false, path: dir, name: dir, session: null,
     sameProject: (d) => !!d && `${d.replace(/^\/+|\/+$/g, '')}/` === dir,

@@ -614,7 +614,8 @@ body.bench-open #lib-tip { color: var(--amber); }
 .help { position: fixed; inset: 0; margin: auto; width: min(780px, calc(100vw - 32px)); height: fit-content; max-height: calc(100vh - 80px);
   overflow-y: auto; color: var(--text); padding: 18px 22px 20px; border-radius: 18px; }
 .help::backdrop { background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(2px); }
-.help header { display: flex; justify-content: space-between; align-items: center; }
+.help header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.help header h2 { flex: 1; }
 .help-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 30px; }
 .howto, .legend { margin: 0; padding-left: 18px; }
 .howto li, .legend li { margin: 5px 0; }
@@ -883,6 +884,7 @@ body.home { overflow: auto; --cm: 30px; background-color: var(--mat);
 .plist span { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plist span:not(.mono) { white-space: normal; font-size: 12px; }
 .plist .empty { color: var(--muted); padding: 4px 0 8px; }
+.home-lang { display: flex; align-items: center; gap: 8px; margin: 12px 2px 0; font-size: 12px; color: rgba(255,255,255,.7); }
 .home-foot { margin: 12px 2px 0; font-size: 12px; color: rgba(255,255,255,.7); max-width: 30em; }
 .lib-bar { display: flex; align-items: center; gap: 12px; margin-bottom: calc(1 * var(--cm)); flex-wrap: wrap; }
 .lib-bar h2 { margin: 0; font-size: 20px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.35); }

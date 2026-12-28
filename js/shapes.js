@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { tr, mark } from './i18n.js';
 
 // Shape types:
 //  box       dims x (width) × y (height) × z (depth)
@@ -12,7 +13,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 //  extrude   a 2D side profile (`profile`: [[x, y], …] in any unit, x to the right,
 //            y up) stretched to dims.x × dims.y and extruded over dims.z
 //            — wedges, sloped desks, anything drawn as a silhouette
-export const SHAPE_TYPES = { box: 'box', rbox: 'rounded box', cylinder: 'cylinder', extrude: 'extruded profile' };
+export const SHAPE_TYPES = { box: mark('box'), rbox: mark('rounded box'), cylinder: mark('cylinder'), extrude: mark('extruded profile') };
 export const DESK_PROFILE = [[0, 0], [1, 0], [1, 0.35], [0, 1]]; // a sloped desk, high at the back
 
 export const SHAPE_COLORS = [0x5b9cff, 0xffc857, 0x4cc38a, 0xe2553f, 0xb07cff, 0xe8e6df];
@@ -141,7 +142,7 @@ export function buildShape(def) {
   }
   // label follows a scale drag before it is baked into the dimensions
   function live() {
-    el.textContent = `${def.name} · ${dimsText(def, g.scale)}${def.wall > 0 ? ` · wall ${def.wall} mm` : ''}`;
+    el.textContent = `${def.name} · ${dimsText(def, g.scale)}${def.wall > 0 ? ` · ${tr('wall {n} mm', { n: def.wall })}` : ''}`;
     lbl.position.set(0, def.dims.y + 4, 0);
   }
   // turn the gizmo's scale into real dimensions

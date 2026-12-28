@@ -11,10 +11,10 @@ import { guidePlan, leftovers, holeName } from './guide-plan.js';
 import { boardSvg, wiresSvg } from './guide-draw.js';
 import { thumbnail, renderThumb, renderGroup, THUMB_PX_PER_MM } from './thumbs.js';
 import { esc } from './library-ui.js';
+import { tr, trn, mark, locale } from './i18n.js';
 
 const PX = 3; // on the mat of the first step: 1 cm = 30 px, as on the home screen
 const ico = (id) => `<svg class="ico"><use href="#i-${id}"/></svg>`;
-const things = (n) => `${n} thing${n === 1 ? '' : 's'}`;
 
 export function buildGuide(ctx) {
   const { $ } = ctx, root = $('guide');
@@ -22,7 +22,8 @@ export function buildGuide(ctx) {
 
   // ---------------------------------------------------------------- what is done
   const readAll = () => { try { return JSON.parse(localStorage.getItem(ctx.storeKey) || '{}'); } catch { return {}; } };
-  const variant = () => ctx.variant() || 'New layout';
+  const variant = () => ctx.variant() || 'New layout'; // a key of what is stored: never translated
+  const variantName = () => ctx.variant() || tr('New layout');
   const mine = () => ({ done: {}, ...readAll()[variant()] });
   const write = (patch) => localStorage.setItem(ctx.storeKey, JSON.stringify({ ...readAll(), [variant()]: { ...mine(), ...patch } }));
   const isDone = (id) => id in mine().done;
@@ -105,7 +106,7 @@ export function buildGuide(ctx) {
     root.dataset.step = s.id;
     $('guide-steps').innerHTML = plan.steps.map((x, k) => {
       const n = x.tasks.length - left(x).length, all = n === x.tasks.length && n > 0;
-      return `<button data-g-step="${x.id}" class="${x === s ? 'on' : ''} ${all ? 'all' : ''}" ${x === s ? 'aria-current="step"' : ''} title="${esc(x.title)}: ${n} of ${x.tasks.length} done"><i>${all ? ico('check') : k + 1}</i><span>${esc(x.title)}</span></button>`;
+      return `<button data-g-step="${x.id}" class="${x === s ? 'on' : ''} ${all ? 'all' : ''}" ${x === s ? 'aria-current="step"' : ''} title="${tr('{title}: {n} of {n2} done', { title: esc(x.title), n, n2: x.tasks.length })}"><i>${all ? ico('check') : k + 1}</i><span>${esc(x.title)}</span></button>`;
     }).join('');
     const stage = $('guide-stage'), side = $('guide-list'), top = side.scrollTop;
     root.classList.toggle('mat-only', s.id === 'gather');
@@ -132,10 +133,10 @@ export function buildGuide(ctx) {
   }
   function caption(s, t) {
     const old = undoFirst(s);
-    const undo = old.length ? `<div class="g-undo"><p>${ico('revert')}<span>The design changed since you ticked ${old.length === 1 ? 'this' : 'these'}. Take ${old.length === 1 ? 'it' : 'them'} off the real one:</span></p>${old.map((x) => `<button class="small" data-g-undo="${esc(x.id)}" title="It is off: forget it">${ico('check')}<span>${esc(x.title)}</span></button>`).join('')}</div>` : '';
+    const undo = old.length ? `<div class="g-undo"><p>${ico('revert')}<span>${trn(old.length, 'The design changed since you ticked this. Take it off the real one:', 'The design changed since you ticked these. Take them off the real one:')}</span></p>${old.map((x) => `<button class="small" data-g-undo="${esc(x.id)}" title="${tr('It is off: forget it')}">${ico('check')}<span>${esc(x.title)}</span></button>`).join('')}</div>` : '';
     if (!t) {
       const all = s.tasks.length && !left(s).length;
-      return `${undo}<div class="g-caption"><h2>${all ? `${esc(s.title)}: all done` : s.tasks.length ? esc(s.title) : 'Nothing to do here'}</h2><i class="g-break"></i><p>${esc(s.lead)}</p></div>`;
+      return `${undo}<div class="g-caption"><h2>${all ? `${tr('{title}: all done', { title: esc(s.title) })}` : s.tasks.length ? esc(s.title) : tr('Nothing to do here')}</h2><i class="g-break"></i><p>${esc(s.lead)}</p></div>`;
     }
     return `${undo}<div class="g-caption">${t.color ? `<i class="g-swatch" style="background:${esc(t.color)}"></i>` : ''}<h2>${esc(t.title)}</h2>${t.expect ? `<b class="g-expect ${t.expect.tone}">${esc(t.expect.text)}</b>` : ''}<i class="g-break"></i><p>${esc(t.note || s.lead)}</p></div>`;
   }
@@ -153,22 +154,22 @@ export function buildGuide(ctx) {
     // while the parts are being placed, those that are ticked are there, the others are still to come
     const placed = s.id !== 'place' ? 'all' : new Set(s.tasks.filter((x) => x.focus?.items && isDone(x.id)).map((x) => (x.focus.comp === undefined ? x.focus.items[0] : `${x.focus.items[0]}:${x.focus.comp}`)));
     return `${html}<div class="g-boardbox">${boardSvg(b, { side, focus: t?.focus, done, placed })}
-      <button id="guide-flip" class="led ${side === 'under' ? 'on' : ''}" aria-pressed="${side === 'under'}" title="See the other face (F)">${ico('flip')}<span>Solder side</span><kbd>F</kbd></button></div>`;
+      <button id="guide-flip" class="led ${side === 'under' ? 'on' : ''}" aria-pressed="${side === 'under'}" title="${tr('See the other face (F)')}">${ico('flip')}<span>${tr('Solder side')}</span><kbd>F</kbd></button></div>`;
   }
   function listHtml(s) {
     let group = null;
     const n = s.tasks.length - left(s).length;
-    return `<header class="g-list-head"><h2>${esc(s.title)}</h2><span class="count">${n} of ${s.tasks.length}</span></header><ol>${s.tasks.map((t) => {
+    return `<header class="g-list-head"><h2>${esc(s.title)}</h2><span class="count">${tr('{n} of {n2}', { n, n2: s.tasks.length })}</span></header><ol>${s.tasks.map((t) => {
       const head = t.group && t.group !== group ? `<li class="g-group">${esc(group = t.group)}</li>` : '', done = isDone(t.id);
       return `${head}<li class="${t.id === cur ? 'now' : ''} ${done ? 'done' : ''}" data-task="${esc(t.id)}">
-        <button class="g-tick" role="checkbox" aria-checked="${done}" aria-label="${esc(t.title)}" title="${done ? 'Not done after all' : 'Done'}">${ico('check')}</button>
-        <button class="g-row" ${t.id === cur ? 'aria-current="true"' : ''}>${t.color ? `<i class="g-swatch" style="background:${esc(t.color)}"></i>` : ''}<span>${esc(t.title)}</span>${t.net ? `<small>${esc(t.net)}</small>` : ''}${t.cut || t.expect ? `<em>${esc(t.cut || t.expect.text)}</em>` : ''}</button></li>`;
-    }).join('')}</ol>${n ? `<button class="link" data-g="clear">Untick everything in this step</button>` : ''}`;
+        <button class="g-tick" role="checkbox" aria-checked="${done}" aria-label="${esc(t.title)}" title="${done ? tr('Not done after all') : tr('Done')}">${ico('check')}</button>
+        <button class="g-row" ${t.id === cur ? 'aria-current="true"' : ''}>${t.color ? `<i class="g-swatch" style="background:${esc(t.color)}"></i>` : ''}<span>${esc(t.title)}</span>${t.net ? `<small>${esc(tr(t.net))}</small>` : ''}${t.cut || t.expect ? `<em>${esc(t.cut ? tr(t.cut) : t.expect.text)}</em>` : ''}</button></li>`;
+    }).join('')}</ol>${n ? `<button class="link" data-g="clear">${tr('Untick everything in this step')}</button>` : ''}`;
   }
   // step 1: the parts on the cutting mat, at one scale
   function renderMat(stage, s) {
     const top = stage.scrollTop, groups = [...new Set(s.tasks.map((t) => t.group))];
-    stage.innerHTML = `<div class="g-caption"><h2>${s.tasks.length ? 'Gather everything' : 'Nothing to build yet'}</h2><i class="g-break"></i><p>${esc(s.lead)}</p></div><div class="g-mat">${groups.map((g) => `<section><h3>${esc(g)}</h3><div class="g-tiles">${s.tasks.map((t, i) => (t.group !== g ? '' : `
+    stage.innerHTML = `<div class="g-caption"><h2>${s.tasks.length ? tr('Gather everything') : tr('Nothing to build yet')}</h2><i class="g-break"></i><p>${esc(s.lead)}</p></div><div class="g-mat">${groups.map((g) => `<section><h3>${esc(g)}</h3><div class="g-tiles">${s.tasks.map((t, i) => (t.group !== g ? '' : `
       <button class="g-tile ${isDone(t.id) ? 'done' : ''}" role="checkbox" aria-checked="${isDone(t.id)}" data-tile="${esc(t.id)}">
         ${t.part || t.pic ? `<span class="g-pic" data-pic="${i}"></span>` : ''}
         <span class="g-name"><i class="g-box">${ico('check')}</i><b>${t.count > 1 ? `${t.count} × ` : ''}${esc(t.title)}</b></span>${t.note ? `<small>${esc(t.note)}</small>` : ''}</button>`)).join('')}</div></section>`).join('')}</div>`;
@@ -178,12 +179,12 @@ export function buildGuide(ctx) {
   function renderBar(s, t) {
     const k = plan.steps.indexOf(s), next = plan.steps[k + 1], n = left(s).length, main = $('guide-main');
     // one main action: what is on screen is done, then the next step
-    const act = t && !isDone(t.id) ? ['done', 'Done', 'check'] : n && s.id !== 'gather' ? ['go', isDone(t?.id) ? 'Go to the next one' : 'Start', ''] : next ? ['next', `Next step: ${next.title}`, ''] : ['close', 'Back to the bench', ''];
+    const act = t && !isDone(t.id) ? ['done', tr('Done'), 'check'] : n && s.id !== 'gather' ? ['go', isDone(t?.id) ? tr('Go to the next one') : tr('Start'), ''] : next ? ['next', tr('Next step: {title}', { title: next.title }), ''] : ['close', tr('Back to the bench'), ''];
     main.dataset.g = act[0];
     main.classList.toggle('primary', act[0] === 'done' || !n || act[0] === 'go');
     main.innerHTML = `${act[2] ? ico(act[2]) : ''}<span>${esc(act[1])}</span><kbd>Enter</kbd>`;
     $('guide-prev').hidden = $('guide-next').hidden = s.id === 'gather' || s.tasks.length < 2;
-    $('guide-left').textContent = !s.tasks.length ? '' : n ? `${n} left in this step` : 'Nothing left in this step';
+    $('guide-left').textContent = !s.tasks.length ? '' : n ? tr('{n} left in this step', { n }) : tr('Nothing left in this step');
   }
 
   // ---------------------------------------------------------------- moving
@@ -264,7 +265,7 @@ export function buildGuide(ctx) {
     if (b.id === 'guide-prev') move(-1);
     if (b.id === 'guide-next') move(1);
     if (b.id === 'guide-print') print();
-    if (b.dataset.g === 'clear' && await ctx.confirm({ title: `Untick “${at().title}”?`, text: 'The boxes of this step are emptied, the others stay as they are.', actions: [{ id: 'yes', label: 'Untick them', primary: true }] })) { tick(at().tasks.map((t) => t.id), false); goStep(step); }
+    if (b.dataset.g === 'clear' && await ctx.confirm({ title: tr('Untick “{title}”?', { title: at().title }), text: tr('The boxes of this step are emptied, the others stay as they are.'), actions: [{ id: 'yes', label: tr('Untick them'), primary: true }] })) { tick(at().tasks.map((t) => t.id), false); goStep(step); }
   });
   function key(e) { // true when the guide has taken it: nothing of the workspace is on screen
     if (!open) return false;
@@ -295,21 +296,21 @@ export function buildGuide(ctx) {
   async function paper() {
     build();
     const b = plan.board, name = ctx.project().name, by = Object.fromEntries(plan.steps.map((s) => [s.id, s]));
-    const head = (s) => `<header><h2>${plan.steps.indexOf(s) + 1}. ${esc(s.title)}</h2><span>${esc(name)}, ${esc(variant())}</span></header><p class="p-lead">${esc(s.paper || s.lead)}</p>`;
+    const head = (s) => `<header><h2>${plan.steps.indexOf(s) + 1}. ${esc(s.title)}</h2><span>${esc(name)}, ${esc(variantName())}</span></header><p class="p-lead">${esc(s.paper || s.lead)}</p>`;
     const page = (s, body, cls = '') => (s ? `<section class="p-page ${cls}">${head(s)}${body}</section>` : '');
     const el = document.createElement('div');
     el.id = 'print-guide';
     el.className = 'print-only';
     const g = by.gather, everything = b && { items: b.items.map((i) => i.id) };
-    const real = b && b.w <= 180 ? `<section class="p-real"><h3>At its real size</h3><p>Print at 100 %, and lay the real board on it. The line is 50 mm long: measure it first.</p><div class="p-ruler"></div>
-      <div class="p-pair"><figure>${boardSvg(b, { side: 'top', bare: true })}<figcaption>Component side</figcaption></figure><figure>${boardSvg(b, { side: 'under', all: true, bare: true })}<figcaption>Solder side</figcaption></figure></div></section>` : '';
+    const real = b && b.w <= 180 ? `<section class="p-real"><h3>${tr('At its real size')}</h3><p>${tr('Print at 100 %, and lay the real board on it. The line is 50 mm long: measure it first.')}</p><div class="p-ruler"></div>
+      <div class="p-pair"><figure>${boardSvg(b, { side: 'top', bare: true })}<figcaption>${tr('Component side')}</figcaption></figure><figure>${boardSvg(b, { side: 'under', all: true, bare: true })}<figcaption>${tr('Solder side')}</figcaption></figure></div></section>` : '';
     const shots = by.assemble ? ctx.pictures() : [];
     const wiring = ctx.blueprint();
-    el.innerHTML = `<section class="p-page"><h1>${esc(name)}</h1><p class="p-sub">Build guide, ${esc(variant())}, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-      ${problems ? `<p class="p-lead"><b>Check found ${things(problems)} to look at in this design when it was printed.</b></p>` : ''}
+    el.innerHTML = `<section class="p-page"><h1>${esc(name)}</h1><p class="p-sub">${tr('Build guide, {variantName},', { variantName: esc(variantName()) })} ${new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      ${problems ? `<p class="p-lead"><b>${trn(problems, 'Check found {n} thing to look at in this design when it was printed.', 'Check found {n} things to look at in this design when it was printed.')}</b></p>` : ''}
       <h2>1. ${esc(g.title)}</h2><div class="p-rows p-gather">${[...new Set(g.tasks.map((t) => t.group))].map((k) => `<h3>${esc(k)}</h3>${g.tasks.map((t, i) => (t.group !== k ? '' : `<div class="p-row">${box(t.id)}<span class="p-pic" data-pic="${i}"></span><div><b>${t.count > 1 ? `${t.count} × ` : ''}${esc(t.title)}</b><span>${esc(t.note)}</span></div></div>`)).join('')}`).join('')}</div></section>
       ${page(by.place, `${b ? boardSvg(b, { side: 'top', focus: everything }) : ''}${paperRows(by.place?.tasks || [])}${real}`)}
-      ${page(by.wires, `${b ? boardSvg(b, { side: 'under', all: true }) : ''}${paperRows((by.wires?.tasks || []).map((t) => ({ ...t, note: `${t.net}, ${t.cut === 'solder' ? 'a drop of solder' : t.cut}` })), 'p-three')}`)}
+      ${page(by.wires, `${b ? boardSvg(b, { side: 'under', all: true }) : ''}${paperRows((by.wires?.tasks || []).map((t) => ({ ...t, note: `${tr(t.net)}, ${t.cut === 'solder' ? tr('a drop of solder') : t.cut}` })), 'p-three')}`)}
       ${page(by.cables, paperRows(by.cables?.tasks || []))}
       ${page(by.test, paperRows(by.test?.tasks || []))}
       ${page(by.assemble, `<div class="p-shots">${shots.map((x) => `<figure><img src="${x.url}" alt=""><figcaption>${esc(x.name)}</figcaption></figure>`).join('')}</div>${paperRows(by.assemble?.tasks || [], 'p-two')}`)}
@@ -328,7 +329,7 @@ export function buildGuide(ctx) {
     document.getElementById('print-guide')?.remove();
     document.body.append(el);
     const title = document.title;
-    document.title = `${ctx.project().name} build guide`;
+    document.title = tr('{name} build guide', { name: ctx.project().name });
     await document.fonts.load("12px 'Architects Daughter'").catch(() => {});
     addEventListener('afterprint', () => { el.remove(); document.title = title; }, { once: true });
     window.print();

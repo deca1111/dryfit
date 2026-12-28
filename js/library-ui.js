@@ -10,12 +10,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { thumbnail, renderThumb, partSize, THUMB_PX_PER_MM } from './thumbs.js';
+import { tr } from './i18n.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const CATEGORIES = {
-  boards: 'Boards', displays: 'Displays', sensors: 'Sensors', power: 'Power', switches: 'Switches',
-  prototyping: 'Prototyping', components: 'Components (they go on a perfboard)', reference: 'Size references', own: 'Stand-ins of this project',
+  boards: tr('Boards'), displays: tr('Displays'), sensors: tr('Sensors'), power: tr('Power'), switches: tr('Switches'),
+  prototyping: tr('Prototyping'), components: tr('Components (they go on a perfboard)'), reference: tr('Size references'), own: tr('Stand-ins of this project'),
 };
 const ORDER = ['own', ...Object.keys(CATEGORIES).filter((c) => c !== 'own')];
 const categoryName = (c) => CATEGORIES[c] || c.charAt(0).toUpperCase() + c.slice(1);
@@ -48,7 +49,7 @@ export function libraryView(root, lib, { pxPerMm = 3, save, onOpen } = {}) {
             <span class="lib-size"></span>
           </button>`).join('')}
         </div>
-      </section>`).join('') + '<p class="lib-none" hidden>No part matches.</p>';
+      </section>`).join('') + `<p class="lib-none" hidden>${tr('No part matches.')}</p>`;
     ready = Promise.all(ids.map(async (id) => {
       try { show(id, await thumbnail(lib, id, { save })); } catch (err) { console.warn(`thumbnail ${id}`, err); }
     }));
@@ -75,7 +76,7 @@ export function libraryView(root, lib, { pxPerMm = 3, save, onOpen } = {}) {
       let any = false;
       for (const b of root.querySelectorAll('.lib-part')) {
         const m = lib.meta(b.dataset.id);
-        const hay = [m.name, m.id, m.category, m.description, ...(m.tags || []), ...Object.keys(m.pins || {})].join(' ').toLowerCase();
+        const hay = [m.name, m.english, m.id, m.category, m.description, ...(m.tags || []), ...Object.keys(m.pins || {})].join(' ').toLowerCase();
         b.hidden = (!!q && !hay.includes(q)) || (!!keep && !keep(m.id || b.dataset.id));
         any ||= !b.hidden;
       }
@@ -103,7 +104,7 @@ function closeSheet() {
 }
 
 // more: [{ icon, label, title, run }], other things to do with it
-export function openPartSheet(lib, id, { onAdd, addLabel = 'Add to the scene', addBlocked, more = [] } = {}) {
+export function openPartSheet(lib, id, { onAdd, addLabel = tr('Add to the scene'), addBlocked, more = [] } = {}) {
   closeSheet();
   const m = lib.meta(id);
   const mm = partSize(lib, id);
@@ -116,22 +117,22 @@ export function openPartSheet(lib, id, { onAdd, addLabel = 'Add to the scene', a
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', m.name);
   el.innerHTML = `
-    <header><h2>${esc(m.name)}</h2><button class="icon close" title="Close (Esc)" aria-label="Close"><svg class="ico" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></header>
+    <header><h2>${esc(m.name)}</h2><button class="icon close" title="${tr('Close (Esc)')}" aria-label="${tr('Close')}"><svg class="ico" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></header>
     <div class="sheet-view"></div>
-    <p class="sheet-hint muted">Drag to turn it, scroll to zoom.</p>
+    <p class="sheet-hint muted">${tr('Drag to turn it, scroll to zoom.')}</p>
     ${more.length ? `<div class="actions sheet-more">${more.map((a, k) => `<button data-more="${k}" title="${esc(a.title || '')}"><svg class="ico"><use href="#i-${a.icon}"/></svg><span>${esc(a.label)}</span></button>`).join('')}</div>` : ''}
     ${m.description ? `<p>${esc(m.description)}</p>` : ''}
     <dl class="sheet-facts">
-      <dt>Size</dt><dd class="mono">${sizeText(mm)}</dd>
-      <dt>Category</dt><dd>${esc(categoryName(m.category))}</dd>
-      <dt>Library id</dt><dd class="mono">${esc(id)}</dd>
-      ${m.license ? `<dt>License</dt><dd>${esc(m.license)}</dd>` : ''}
+      <dt>${tr('Size')}</dt><dd class="mono">${sizeText(mm)}</dd>
+      <dt>${tr('Category')}</dt><dd>${esc(categoryName(m.category))}</dd>
+      <dt>${tr('Library id')}</dt><dd class="mono">${esc(id)}</dd>
+      ${m.license ? `<dt>${tr('License')}</dt><dd>${esc(m.license)}</dd>` : ''}
     </dl>
-    ${Object.keys(m.options || {}).length ? `<h3>Options</h3><dl class="sheet-facts">${Object.entries(m.options).map(([k, o]) => `<dt>${esc(k)}</dt><dd>${(o.values || []).map((v) => esc(o.labels?.[v] || v)).join('<br>')}</dd>`).join('')}</dl>` : ''}
-    ${pins.length ? `<h3>Pins</h3><table class="sheet-pins"><tbody>${pins.map(([p, v]) => `<tr><td class="mono">${esc(p)}</td><td>${esc((v.role || '').replace(/-/g, ' '))}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${Object.keys(m.options || {}).length ? `<h3>${tr('Options')}</h3><dl class="sheet-facts">${Object.entries(m.options).map(([k, o]) => `<dt>${esc(tr(k.charAt(0).toUpperCase() + k.slice(1)))}</dt><dd>${(o.values || []).map((v) => esc(tr(o.labels?.[v] || v))).join('<br>')}</dd>`).join('')}</dl>` : ''}
+    ${pins.length ? `<h3>${tr('Pins')}</h3><table class="sheet-pins"><tbody>${pins.map(([p, v]) => `<tr><td class="mono">${esc(p)}</td><td>${esc(tr((v.role || '').replace(/-/g, ' ')))}</td></tr>`).join('')}</tbody></table>` : ''}
     ${m.tags?.length ? `<p class="sheet-tags">${m.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</p>` : ''}
-    ${refs ? `<h3>References</h3><ul class="sheet-refs">${refs}</ul>` : ''}
-    ${onAdd ? `<div class="sheet-actions">${addBlocked ? `<p class="sheet-blocked"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".5" fill="currentColor"/></svg><span>${esc(addBlocked)}</span></p>` : ''}<button class="primary add" ${addBlocked ? 'disabled' : ''}>${esc(addBlocked ? 'Cannot be added from here' : addLabel)}</button></div>` : ''}`;
+    ${refs ? `<h3>${tr('References')}</h3><ul class="sheet-refs">${refs}</ul>` : ''}
+    ${onAdd ? `<div class="sheet-actions">${addBlocked ? `<p class="sheet-blocked"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".5" fill="currentColor"/></svg><span>${esc(addBlocked)}</span></p>` : ''}<button class="primary add" ${addBlocked ? 'disabled' : ''}>${esc(addBlocked ? tr('Cannot be added from here') : addLabel)}</button></div>` : ''}`;
   document.body.appendChild(el);
 
   // the 3D view

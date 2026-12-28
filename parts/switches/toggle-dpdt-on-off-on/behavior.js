@@ -1,6 +1,7 @@
 // A three-position toggle: each click moves the lever one notch, A, off, B, then back.
 // The firmware stub reads its state: sim.parts.<id>.position: 'a' (COM on the
 // A lugs), 'off' or 'b'.
+import { tr } from '../../../js/i18n.js';
 const NOTCHES = ['a', 'off', 'b'];
 
 export function create({ comp, sim, label }) {
@@ -10,7 +11,7 @@ export function create({ comp, sim, label }) {
     set(p) {
       if (!NOTCHES.includes(p)) return;
       self.position = p;
-      sim.log(`${label}: ${p === 'off' ? 'off (centre)' : p.toUpperCase()}`);
+      sim.log(p === 'off' ? tr('{name}: off (centre)', { name: label }) : `${label}: ${p.toUpperCase()}`);
     },
     click() {
       const k = NOTCHES.indexOf(self.position);

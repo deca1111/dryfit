@@ -1,6 +1,7 @@
 // TP4056 charger with DW01 + 8205A protection: constant current then constant
 // voltage up to 4.2 V, ends at C/10, starts again below ~4.05 V. It warms up
 // while charging. The protection always draws a few µA from the cell.
+import { mark } from '../../../js/i18n.js';
 const I_CHARGE = 580, I_TERM = 58; // mA: R_PROG 2 kΩ, C/10 termination
 const I_PROTECTION = 0.004; // mA (DW01)
 const WARMING = 22; // °C above the room at full current
@@ -47,7 +48,7 @@ export function create({ comp, sim }) {
     readouts() {
       return [
         { label: 'Temperature', text: `${temp.toFixed(1)} °C` },
-        { label: 'Charging', text: !this.usb ? 'no USB' : this.done ? 'charged' : `${this.chargeI.toFixed(0)} mA` },
+        { label: 'Charging', text: !this.usb ? mark('no USB') : this.done ? mark('charged') : `${this.chargeI.toFixed(0)} mA` },
       ];
     },
   };

@@ -10,6 +10,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { connect, netlist, pinName } from './wiring.js';
+import { tr, listText } from './i18n.js';
 
 const PITCH = 2.54;
 const NEAR = 1.15; // mm from the centre of a hole: on its pin
@@ -84,7 +85,7 @@ export function perfboardBench(ctx) {
     const list = nl(), node = list.nodeOf.get(`@${pin}`);
     const others = node ? node.pins.filter((k) => k !== `@${pin}` && !(node.pins.length > 2 && k[0] === '@' && !list.pins.get(k))) : (netOf(pin)?.pins || []).filter((p) => p !== pin).map((p) => `@${p}`);
     if (!others.length) return '';
-    return others.length > 2 ? `${node?.name || netOf(pin)?.name}, with ${others.length} other pins` : others.map((k) => pinName(list, k)).join(' and ');
+    return others.length > 2 ? tr('{v}, with {n} other pins', { v: node?.name || netOf(pin)?.name, n: others.length }) : listText(others.map((k) => pinName(list, k)));
   }
 
   // ---------------------------------------------------------------- the picture
@@ -106,7 +107,7 @@ export function perfboardBench(ctx) {
     tip.hidden = !(e && tool === 'wire' && over?.pin);
     if (!tip.hidden) {
       const g = goesTo(over.pin);
-      tip.innerHTML = `<b>${ctx.esc(nameOf(over.pin))}</b>${g ? `<span>${ctx.esc(g)}</span>` : '<span>not connected</span>'}`;
+      tip.innerHTML = `<b>${ctx.esc(nameOf(over.pin))}</b>${g ? `<span>${ctx.esc(g)}</span>` : `<span>${tr('not connected')}</span>`}`;
       tip.style.left = `${e.clientX + 16}px`;
       tip.style.top = `${e.clientY + 16}px`;
     }
@@ -119,8 +120,8 @@ export function perfboardBench(ctx) {
     setLine(frame, [x0, y, z0, x1, y, z0, x1, y, z0, x1, y, z1, x1, y, z1, x0, y, z1, x0, y, z1, x0, y, z0]);
   }
   function say(text) {
-    $('bench-hint').textContent = text || (tool === 'move' ? 'Drag a block to other holes, or click it. R turns it, Delete removes it.'
-      : 'Click a pin, then the pin it goes to. Click bare holes on the way to turn a corner.');
+    $('bench-hint').textContent = text || (tool === 'move' ? tr('Drag a block to other holes, or click it. R turns it, Delete removes it.')
+      : tr('Click a pin, then the pin it goes to. Click bare holes on the way to turn a corner.'));
   }
 
   // ---------------------------------------------------------------- the wire tool
@@ -142,7 +143,7 @@ export function perfboardBench(ctx) {
       if (!h.pin) return;
       path = [h.pin];
       const g = goesTo(h.pin);
-      say(`${nameOf(h.pin)}${g ? `, connected to ${g}` : ''}. Click the pin it goes to, Esc to give up.`);
+      say(g ? tr('{name}, connected to {g}. Click the pin it goes to, Esc to give up.', { name: nameOf(h.pin), g }) : tr('{name}. Click the pin it goes to, Esc to give up.', { name: nameOf(h.pin) }));
       draw();
       return;
     }
@@ -160,7 +161,7 @@ export function perfboardBench(ctx) {
     const a = way[0], b = way.at(-1), na = netOf(a), nb = netOf(b);
     if (na && na === nb) {
       ctx.change((l) => keep(l, PB.drawRun(l, holes(), nets(), way)));
-      say(`${na.name} is now wired by hand.`);
+      say(tr('{name} is now wired by hand.', { name: na.name }));
       return;
     }
     const before = PB.wiresUnder(ctx.layout(), holes(), nets());
@@ -229,7 +230,7 @@ export function perfboardBench(ctx) {
       document.body.classList.toggle('bench-open', on);
       top.visible = on;
       const solder = on && ctx.flipped();
-      if (on) $('bench-name').textContent = ctx.def().label || 'Perfboard';
+      if (on) $('bench-name').textContent = ctx.def().label || tr('Perfboard');
       $('bench-bar').querySelector('[data-tool="move"]').hidden = solder;
       const f = $('bench-bar').querySelector('[data-bench="flip"]');
       f.classList.toggle('on', solder);

@@ -2,6 +2,7 @@
 // [{ id, name, members: [ids] }]. Members keep their own pose in the scene; a
 // group only says what is picked, moved and opened together. Pure functions:
 // each one returns a new list. Tests: tests/groups.test.mjs.
+import { tr, trn, listText } from './i18n.js';
 
 const copyOf = (groups) => groups.map((g) => ({ ...g, members: [...g.members] }));
 export const find = (groups, id) => groups.find((g) => g.id === id) || null;
@@ -107,6 +108,5 @@ export function duplicate(groups, id, ids, taken) {
 
 // "2 parts and 1 volume"
 export function countText(parts, volumes) {
-  const n = (k, w) => (k ? `${k} ${w}${k > 1 ? 's' : ''}` : '');
-  return [n(parts, 'part'), n(volumes, 'volume')].filter(Boolean).join(' and ') || 'nothing';
+  return listText([parts && trn(parts, '{n} part', '{n} parts'), volumes && trn(volumes, '{n} volume', '{n} volumes')].filter(Boolean)) || tr('nothing');
 }
