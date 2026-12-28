@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { netlist, connect, disconnect, disconnectPart, resolvePin, placeMissing, checks, removeItem, setPins, mountPart, unmountPart, setLabel, resolveEnd } from '../js/wiring.js';
-import { arrange, route, freeze, turned, svg } from '../js/sheet-draw.js';
+import { arrange, route, freeze, turned, tidied, svg } from '../js/sheet-draw.js';
 import { describeItems } from '../parts/prototyping/perfboard/layout.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
@@ -332,4 +332,76 @@ test('the minus of a buzzer or a lamp is not the ground: a transistor can pull i
     disconnect(pr, e, 'q.C');
     assert.ok(checks(netlist(pr, e)).some((c) => !c.ok && c.text.includes(`${minus} not connected`)), part);
   }
+});
+
+// ---- tidy up ----
+// what lies on something else: labels, ground and supply symbols, blocks (with their title)
+function clashes({ plan, art }) {
+  const rooms = [...plan.values()].map((p) => ({ id: p.block.key, pins: p.pins, box: [p.x, p.y - (p.block.sym ? 0 : 5), p.x + p.w, p.y + p.h] }));
+  const tags = art.symbols.map((s) => ({ id: `tag ${s.key}`, of: s.key, box: s.node.kind === 'ground' ? [s.box[0], s.box[1], s.box[2], s.box[3] - 2] : s.box }));
+  const hit = ({ box: a }, { box: b }) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const out = [];
+  [...rooms, ...tags].forEach((a, i, all) => { for (const b of all.slice(0, i)) if (hit(a, b) && !b.pins?.includes(a.of)) out.push(`${a.id} on ${b.id}`); });
+  return out;
+}
+const busy = () => {
+  const pr = noBoard(), e = { boardId: null, meta };
+  pr.parts = { esp: { part: 'boards/esp32-devkit-38-breakout' }, imu: { part: 'sensors/mpu6050-gy521' }, lcd: { part: 'displays/lcd-1602-i2c' }, tm: { part: 'displays/led-4digit-tm1637' },
+    enc: { part: 'switches/ky040-encoder' }, relay: { part: 'components/relay-module-1ch' }, key: { part: 'switches/key-switch-22' }, b: { part: 'switches/pbs110-push-button' }, stop: { part: 'switches/estop-mushroom-40' },
+    lipo: { part: 'power/lipo-cell-801350' }, buck: { part: 'power/buck-5v' }, l1: { part: 'displays/led-5mm' }, l2: { part: 'displays/led-5mm' }, q: { part: 'components/transistor-to92' } };
+  const links = `imu.SDA P21, imu.SCL P22, imu.VCC 3V3, imu.GND GND, lcd.SDA P21, lcd.SCL P22, lcd.VCC 5V, lcd.GND GND, tm.CLK P18, tm.DIO P19, tm.VCC 5V, tm.GND GND, enc.CLK P32, enc.DT P33, enc.SW P26, enc.GND GND,
+    relay.S P25, relay.- GND, key.1 P27, key.2 GND, b.1 P13, b.2 GND, l1.A P16, l1.K GND, l2.A P17, q.B P4, q.E GND, buck.OUT+ 5V, buck.OUT- GND`;
+  for (const l of links.split(',')) { const [a, b] = l.trim().split(' '); connect(pr, e, a, `esp.${b}`); }
+  for (const [a, b] of [['l2.K', 'q.C'], ['stop.1a', 'lipo.+'], ['stop.1b', 'buck.IN+'], ['lipo.-', 'buck.IN-']]) connect(pr, e, a, b);
+  return [pr, e];
+};
+
+test('tidy up keeps every label, and gives it room', () => {
+  const [pr, e] = busy();
+  const nl = netlist(pr, e);
+  nl.nodes.filter((n) => !n.symbol && n.kind !== 'ground' && n.pins.length > 1).forEach((n, i) => setLabel(pr, e, n.pins[0], i % 2 ? `COUNTDOWN_SIGNAL_${i}` : undefined));
+  const labels = structuredClone(pr.sheet.labels);
+  assert.ok(Object.keys(labels).length > 12);
+  pr.sheet.blocks = tidied(netlist(pr, e), pr.sheet.blocks);
+  assert.deepEqual(pr.sheet.labels, labels);
+  const page = drawing(pr, e);
+  assert.deepEqual(clashes(page), []);
+  assert.equal(page.art.symbols.filter((s) => s.node.label).length, Object.values(labels).flat().length);
+  const scale = +(svg(page.nl, page.plan, page.art).match(/class="drawing" transform="[^"]*scale\(([\d.]+)/)?.[1] ?? 1);
+  assert.ok(scale > 0.55, `drawn at ${scale}`);
+});
+
+test('tidy up: the same with lines, and with some of both', () => {
+  for (const some of [0, 5]) {
+    const [pr, e] = busy();
+    netlist(pr, e).nodes.filter((n) => !n.symbol && n.kind === 'signal' && n.pins.length > 1).slice(0, some).forEach((n) => setLabel(pr, e, n.pins[0]));
+    pr.sheet = { ...pr.sheet, blocks: tidied(netlist(pr, e)) };
+    const page = drawing(pr, e);
+    assert.deepEqual(clashes(page), []);
+    assert.ok(page.art.wires.every((w) => !w.straight.length));
+  }
+});
+
+test('tidy up on a perfboard: components with labels, a symbol stood up stays so', () => {
+  const pr = weather(), e = env(pr);
+  for (let i = 1; i <= 8; i++) pr.parts.board.items[`r${i}`] = { ...structuredClone(json('parts/components/resistor/part.json').item) };
+  for (let i = 1; i < 8; i++) connect(pr, e, `@r${i}.B`, `@r${i + 1}.A`);
+  for (let i = 1; i < 8; i += 2) setLabel(pr, e, `@r${i}.B`, `TAP_NUMBER_${i}`);
+  setLabel(pr, e, 'screen.BUSY');
+  pr.sheet.blocks = freeze(drawing(pr, e).plan);
+  pr.sheet.blocks['@r3'] = turned(drawing(pr, e).plan.get('@r3'));
+  const { turn } = pr.sheet.blocks['@r3'];
+  pr.sheet.blocks = tidied(netlist(pr, e), pr.sheet.blocks);
+  assert.equal(pr.sheet.blocks['@r3'].turn, turn);
+  const page = drawing(pr, e);
+  assert.deepEqual(clashes(page), []);
+  assert.ok(page.art.wires.every((w) => !w.straight.length));
+  assert.deepEqual(tidied(page.nl, pr.sheet.blocks), pr.sheet.blocks); // once is enough
+});
+
+test('something new finds room even when the page is full', () => {
+  const [pr, e] = busy();
+  pr.sheet = { blocks: tidied(netlist(pr, e)) };
+  pr.parts.more = { part: 'sensors/mpu6050-gy521' };
+  assert.deepEqual(clashes(drawing(pr, e)), []);
 });

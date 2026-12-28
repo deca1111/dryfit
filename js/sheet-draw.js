@@ -23,6 +23,8 @@ const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // right, down, left, up: the w
 const snap = (v) => Math.round(v / G) * G;
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const textW = (t, size) => String(t).length * size * 0.56;
+// closer to the lettering: a name in capitals is wider, and has to fit in its label
+const nameW = (t, size = 3.3) => [...String(t)].reduce((w, ch) => w + (/[MW@]/.test(ch) ? 0.9 : /[A-Z_]/.test(ch) ? 0.67 : /[ .,:;'|ilI]/.test(ch) ? 0.3 : 0.57), 0) * size;
 const cut = (t, n) => (String(t).length > n ? `${String(t).slice(0, n - 1).trimEnd()}…` : String(t));
 
 // ---------------------------------------------------------------- the symbols
@@ -101,26 +103,29 @@ function extent(p) {
   for (const t of textBoxes(p)) { out[0] = Math.min(out[0], t[0]); out[1] = Math.min(out[1], t[1]); out[2] = Math.max(out[2], t[2]); out[3] = Math.max(out[3], t[3]); }
   return out;
 }
-// the same with what leaves its ends, for a symbol: a line has to get out, a label has to fit
+// the same with what leaves its pins: a line has to get out, a label has to fit
 function roomOf(nl, p) {
   const out = extent(p);
-  if (p.block.sym) for (const [key, { x, y, d }] of pinSpots(new Map([[0, p]]))) {
-    const node = nl.nodeOf.get(key), [vx, vy] = DIRS[d];
-    const t = node?.apart ? tagBox({ x, y, d, node }) : [Math.min(x, x + vx * 5), Math.min(y, y + vy * 5), Math.max(x, x + vx * 5), Math.max(y, y + vy * 5)];
-    out.forEach((v, i) => { out[i] = (i < 2 ? Math.min : Math.max)(v, t[i]); });
+  for (const [key, { x, y, d }] of pinSpots(new Map([[0, p]]))) {
+    const node = nl.nodeOf.get(key), [vx, vy] = DIRS[d], way = p.block.sym || node?.pins.length > 1 ? 5 : 0;
+    // after the label of a loose part, the number of its cable
+    const ball = node?.label && !node.symbol && !p.block.onBoard ? 6 : 0, t = node?.apart && tagBox({ x, y, d, node });
+    grow(out, t ? [t[0] + Math.min(0, vx) * ball, t[1] + Math.min(0, vy) * ball, t[2] + Math.max(0, vx) * ball, t[3] + Math.max(0, vy) * ball] : [Math.min(x, x + vx * way), Math.min(y, y + vy * way), Math.max(x, x + vx * way), Math.max(y, y + vy * way)]);
   }
   return out;
 }
+function grow(box, b) { b.forEach((v, i) => { box[i] = (i < 2 ? Math.min : Math.max)(box[i], v); }); return box; }
+const NONE = [Infinity, Infinity, -Infinity, -Infinity];
 function textBoxes(p) {
   if (!p.block.sym) { const t = titleBox(p); return [[t.x0, p.y - TITLE + 1, t.x1, p.y]]; }
-  return symbolText(p).map(({ x, y, a, t }) => { const w = textW(t, 3.3), x0 = a === 'middle' ? x - w / 2 : a === 'end' ? x - w : x; return [x0, y - 2.8, x0 + w, y + 0.8]; });
+  return symbolText(p).map(({ x, y, a, t }) => { const w = nameW(t), x0 = a === 'middle' ? x - w / 2 : a === 'end' ? x - w : x; return [x0, y - 2.8, x0 + w, y + 0.8]; });
 }
 
 // ---- a pin without a line: the ground, a supply, or a label with its name ----
-const flagLen = (n) => textW(n.title, 3.3) + 4.4;
+const flagLen = (n) => nameW(n.title) + 4.4;
 // the room it takes from its pin: [x0, y0, x1, y1]
 function tagBox({ x, y, d, node }) {
-  const [vx, vy] = DIRS[d], w = textW(node.title, 3.3);
+  const [vx, vy] = DIRS[d], w = nameW(node.title);
   const [len, a, b] = node.kind === 'ground' ? (vx ? [STUB + 3, 1, 5] : [STUB + 1, 3, 3])
     : node.label && !node.symbol ? [3 + flagLen(node), 3, 3]
       : vx ? [STUB + w + 2, 1, 1] : [STUB + 4.4, Math.max(1, w / 2), Math.max(1, w / 2)];
@@ -136,8 +141,7 @@ function partners(nl, key) {
 }
 export function arrange(nl, stored = {}) {
   const blocks = unitsOf(nl), unit = new Map(blocks.flatMap((b) => b.pins.map((p) => [p.key, b])));
-  const place = new Map(); // key → { block, x, y, w, h, L, R }
-  if (!blocks.length) return place;
+  if (!blocks.length) return new Map();
   const linked = (b) => new Set(drawn(b).flatMap((p) => partners(nl, p.key)).map((p) => unit.get(p.key)).filter((o) => o !== b));
   const lines = (b) => drawn(b).filter((p) => partners(nl, p.key).some((o) => unit.get(o.key) !== b)).length;
 
@@ -148,22 +152,36 @@ export function arrange(nl, stored = {}) {
   const row = new Set(blocks.filter((b) => b !== hub && b.category === 'power'));
   for (const b of row) for (const o of linked(b)) if (o !== hub && !near.has(o) && !o.onBoard) row.add(o);
   const middle = blocks.filter((b) => b !== hub && !row.has(b) && b.onBoard);
-  const sides = [[], []], load = [0, 0];
-  for (const b of blocks.filter((x) => x !== hub && !row.has(x) && !x.onBoard).sort((a, b) => b.pins.length - a.pins.length)) {
-    const s = load[0] <= load[1] ? 0 : 1;
-    sides[s].push(b);
-    load[s] += b.pins.length + 3;
-  }
-
-  const col = new Map([[hub, 0]]); // rough column of each block, to tell left from right
-  middle.forEach((b) => col.set(b, 0));
-  sides[0].forEach((b) => col.set(b, -1));
-  sides[1].forEach((b) => col.set(b, 1));
+  const outer = blocks.filter((b) => b !== hub && !row.has(b) && !b.onBoard);
   // the supply reads from the cell to the circuit
   const chain = [];
   const visit = (b) => { if (row.has(b) && !chain.includes(b)) { chain.push(b); for (const o of linked(b)) visit(o); } };
   [...row].sort((a, b) => b.pins.some((p) => p.role === 'battery+' && b.pins.length === 2) - a.pins.some((p) => p.role === 'battery+' && a.pins.length === 2)).forEach(visit);
-  chain.forEach((b, i) => col.set(b, i / 10 - 0.1));
+
+  // blocks joined by lines stay together; the ones with a line to the hub come first
+  const joined = (b) => new Set(drawn(b).filter((p) => !nl.nodeOf.get(p.key)?.apart).flatMap((p) => partners(nl, p.key)).map((p) => unit.get(p.key)).filter((o) => o !== b));
+  const toHub = new Set(joined(hub));
+  const familiesOf = (list) => {
+    const left = new Set(list), out = [];
+    const first = [...list].sort((a, b) => toHub.has(b) - toHub.has(a) || b.pins.length - a.pins.length);
+    for (const b of first) {
+      if (!left.has(b)) continue;
+      const mine = [];
+      const walk = (x) => { if (!left.delete(x)) return; mine.push(x); for (const o of joined(x)) walk(o); };
+      walk(b);
+      out.push(mine);
+    }
+    return out;
+  };
+  const tall = (b) => (b.sym ? (b.pins.length > 2 ? 22 : 12) : Math.max(1, b.pins.length > 8 ? b.pins.length / 2 : b.pins.length) * ROW + 14);
+  // on the two sides of the hub, as high on one as on the other
+  const twoSides = (families) => {
+    const out = [[], []], load = [0, 0];
+    for (const f of families) { const s = load[0] <= load[1] ? 0 : 1; out[s].push(...f); load[s] += f.reduce((n, b) => n + tall(b), 0); }
+    return out;
+  };
+
+  let col = new Map(); // rough column of each block, to tell left from right
   // where a person put it; a symbol without a turn was placed when it still was a box
   const homes = new Map(blocks.map((b) => {
     const own = stored[b.key]?.at ? stored[b.key] : b.whole && stored[b.whole.key];
@@ -175,6 +193,7 @@ export function arrange(nl, stored = {}) {
   // how a symbol lies when nobody turned it: upright between a supply and the
   // ground, else flat, each end towards what it goes to
   const turnOf = (b) => {
+    if (stored[b.key]?.turn !== undefined) return stored[b.key].turn; // turned by hand, but free to move
     const ends = Object.keys(SYMBOLS[b.sym].pins);
     if (ends.length > 2) return 0;
     const [first, last] = ends.map((e) => nl.nodeOf.get(b.ends[e]));
@@ -184,8 +203,7 @@ export function arrange(nl, stored = {}) {
   };
 
   // which side of its block each pin goes to
-  const rank = new Map(); // order of the pins of the hub: the order of what they go to
-  [...sides[0], ...sides[1], ...middle, ...chain].forEach((b, i) => b.pins.forEach((p, k) => rank.set(p.key, i * 100 + k)));
+  let rank = new Map(); // order of the pins of the hub: the order of what they go to
   const split = (b) => {
     const own = stored[b.key]?.pins;
     if (own) {
@@ -211,6 +229,7 @@ export function arrange(nl, stored = {}) {
     for (const k of [...symbols, ...free]) (L.length < R.length ? L : R).push(k);
     return [L, R];
   };
+  let place = new Map(); // block → { block, x, y, w, h, L, R }
   const make = (b) => {
     if (b.sym) {
       const h = homes.get(b), it = { block: b, x: 0, y: 0, pins: b.pins.map((p) => p.key) };
@@ -227,44 +246,101 @@ export function arrange(nl, stored = {}) {
     const it = { block: b, x: 0, y: 0, w, h, L, R, pins: [...L, ...R] };
     place.set(b, it);
   };
-  blocks.forEach(make);
 
-  // positions: the hub in the middle, the passives under it, the others around
-  const cx = snap((AREA.x0 + AREA.x1) / 2);
-  const at = (b, x, y) => { const p = place.get(b); if (b.sym && homes.get(b)) return; [p.x, p.y] = homes.get(b)?.at || [snap(x), snap(y)]; };
-  const H = place.get(hub);
-  const top = AREA.y0 + (hub.onBoard ? 17 : 13);
-  at(hub, cx - H.w / 2, top);
-  let y = top + H.h + TITLE + 4;
-  const small = middle.filter((b) => b.sym);
-  for (const b of middle) { if (b.sym) continue; const p = place.get(b); at(b, cx - p.w / 2, y); y += p.h + TITLE + 4; }
-  // the symbols in rows, with room between them for the lines and what hangs at their ends
-  const cols = Math.min(3, Math.ceil(small.length / 3));
-  y -= TITLE;
-  for (let i = 0; i < small.length; i += cols) {
-    const line = small.slice(i, i + cols).filter((b) => !homes.get(b));
-    line.forEach((b, k) => {
-      const p = place.get(b);
-      at(b, cx - p.w / 2 + (k - (line.length - 1) / 2) * 48, y);
-      p.y += snap(y - roomOf(nl, p)[1]) + G;
-    });
-    y = Math.max(y, ...line.map((b) => roomOf(nl, place.get(b))[3] + 2));
-  }
-  y += TITLE;
-  sides.forEach((list, s) => {
-    let sy = top;
-    for (const b of list) {
-      const p = place.get(b);
-      const edge = b.sym ? 20 : 8;
-      at(b, s ? AREA.x1 - p.w - edge : AREA.x0 + edge, sy);
-      sy += p.h + TITLE + 6;
+  // One way to lay everything out: the hub in the middle, what is on its board
+  // under or beside it, the others in columns on both sides, no higher than `high`,
+  // the supply in a row under all that. Every block keeps the room of its labels.
+  const GAP = 6;
+  const put = (b, x, y) => { const p = place.get(b); p.x = snap(x); p.y = snap(y); return p; };
+  const move = (b, dx, dy) => { const p = place.get(b); put(b, p.x + dx, p.y + dy); };
+  const all = () => [...place.values()].map((p) => roomOf(nl, p));
+  function lay({ high, wide, beside, below }) {
+    const inner = beside ? twoSides(familiesOf(middle)) : [[], []];
+    const out = twoSides([...familiesOf(outer), ...(below ? [] : familiesOf(chain))]);
+    const under = beside ? [] : familiesOf(middle).flat();
+    col = new Map([[hub, 0], ...under.map((b) => [b, 0]), ...inner[0].map((b) => [b, -0.5]), ...inner[1].map((b) => [b, 0.5]),
+      ...out[0].map((b) => [b, -1]), ...out[1].map((b) => [b, 1]), ...(below ? chain.map((b, i) => [b, i / 10 - 0.1]) : [])]);
+    rank = new Map();
+    [...inner[0], ...out[0], ...inner[1], ...out[1], ...under, ...chain].forEach((b, i) => b.pins.forEach((p, k) => { if (!rank.has(p.key)) rank.set(p.key, i * 100 + k); }));
+    place = new Map();
+    blocks.forEach(make);
+    put(hub, -place.get(hub).w / 2, 0);
+    const top = roomOf(nl, place.get(hub))[1], done = new Set([hub]);
+    const box = (list = done) => [...list].reduce((o, b) => grow(o, roomOf(nl, place.get(b))), [...NONE]);
+    // columns from x outwards; the bodies of a column are aligned
+    const columns = (list, side, x) => {
+      const way = side ? 1 : -1;
+      for (let i = 0; i < list.length;) {
+        const some = [];
+        for (let y = top; i < list.length; i++) {
+          const p = put(list[i], 0, 0), c = roomOf(nl, p), h = c[3] - c[1];
+          if (some.length && y + h > top + high) break;
+          put(list[i], side ? 0 : -p.w, Math.ceil((y - c[1]) / G) * G);
+          y += h + GAP;
+          some.push(list[i]);
+        }
+        const c = box(some), dx = side ? x - c[0] : x - c[2];
+        some.forEach((b) => { move(b, dx, 0); done.add(b); });
+        x = box(some)[side ? 2 : 0] + way * GAP;
+      }
+    };
+    const ways = (list) => (list.some((b) => toHub.has(b)) ? 10 + 2 * Math.min(8, toHub.size) : GAP); // the lines go between
+    const at = box();
+    columns(inner[0], 0, at[0] - ways(inner[0]));
+    columns(inner[1], 1, at[2] + ways(inner[1]));
+    // rows under the hub
+    let y = box()[3] + (hub.onBoard ? GAP + 4 : GAP + 14);
+    for (let i = 0; i < under.length;) {
+      const some = [];
+      for (let x = 0; i < under.length; i++) {
+        const p = put(under[i], 0, 0), c = roomOf(nl, p);
+        if (some.length && x + c[2] - c[0] > wide) break;
+        put(under[i], x - c[0], y - (under[i].sym ? c[1] : -TITLE));
+        x += c[2] - c[0] + GAP;
+        some.push(under[i]);
+      }
+      const c = box(some);
+      some.forEach((b) => { move(b, -(c[0] + c[2]) / 2, 0); done.add(b); });
+      y = box(some)[3] + GAP;
     }
-    y = Math.max(y, sy);
-  });
-  if (chain.length) {
-    const gap = 30, total = chain.reduce((s, b) => s + place.get(b).w, 0) + gap * (chain.length - 1);
-    let x = Math.max(AREA.x0 + 8, cx - total / 2);
-    for (const b of chain) { at(b, x, y + 4); x += place.get(b).w + gap; }
+    const core = box(), fr = frameOf(place, tagsOf(nl, pinSpots(place)), done);
+    if (fr) grow(core, [fr.x0, fr.y0, fr.x1, fr.y1]);
+    columns(out[0], 0, core[0] - ways(out[0]) + (fr ? 4 : 0));
+    columns(out[1], 1, core[2] + ways(out[1]) - (fr ? 4 : 0));
+    if (below && chain.length) {
+      let x = 0;
+      for (const b of chain) { const c = roomOf(nl, put(b, 0, 0)); put(b, x - c[0], 0); x += c[2] - c[0] + GAP * 2; }
+      const c = box(chain), dx = -(c[0] + c[2]) / 2;
+      const over = [...done].map((b) => roomOf(nl, place.get(b))).concat(fr ? [core] : []).filter((o) => o[0] < c[2] + dx + GAP && o[2] > c[0] + dx - GAP);
+      const dy = Math.max(top, ...over.map((o) => o[3])) + GAP - c[1];
+      chain.forEach((b) => { move(b, dx, dy); done.add(b); });
+    }
+    const page = grow(box(), core), k = Math.min(1, (AREA.x1 - AREA.x0) / (page[2] - page[0]), (AREA.y1 - AREA.y0) / (page[3] - page[1]));
+    const spots = pinSpots(place), far = nl.nodes.filter((n) => !n.apart && n.pins.length > 1).reduce((s, n) => {
+      const on = n.pins.map((q) => spots.get(q)).filter(Boolean);
+      return s + on.slice(1).reduce((m, q) => m + Math.abs(q.x - on[0].x) + Math.abs(q.y - on[0].y), 0);
+    }, 0);
+    return { place, page, score: k - far / 50000 - (below ? 0 : 0.05) - (beside ? 0.03 : 0) };
+  }
+  // of the ways to lay it out, the one that stays the largest on the page; what a
+  // person placed stays where it is, so one is enough to find room for the rest
+  const fixedAll = blocks.some((b) => homes.get(b));
+  let best = null;
+  for (const high of fixedAll ? [130] : [70, 100, 130, 160, 200, 260]) for (const wide of fixedAll ? [130] : middle.length > 1 ? [70, 130, 190, 250] : [130]) {
+    for (const beside of !fixedAll && hub.onBoard && middle.length > 2 ? [false, true] : [false]) for (const below of !fixedAll && chain.length ? [true, false] : [true]) {
+      if (beside && wide !== 130) continue;
+      const one = lay({ high, wide, beside, below });
+      if (!best || one.score > best.score + 1e-6) best = one;
+    }
+  }
+  place = best.place;
+  const slack = AREA.y1 - AREA.y0 - (best.page[3] - best.page[1]);
+  const dx = snap((AREA.x0 + AREA.x1 - best.page[0] - best.page[2]) / 2), dy = snap(AREA.y0 - best.page[1] + Math.max(0, slack / 2));
+  for (const b of blocks) {
+    const h = homes.get(b);
+    if (!h) move(b, dx, dy);
+    else if (h.at) [place.get(b).x, place.get(b).y] = h.at;
+    else pose(place.get(b), ...h.centre, place.get(b).turn);
   }
   // something new among blocks placed by hand: the nearest free spot
   const boxOf = (p, m = 0) => {
@@ -277,7 +353,8 @@ export function arrange(nl, stored = {}) {
     if (fixed.includes(p)) continue;
     const home = [p.x, p.y];
     let best = null, bd = Infinity;
-    for (let yy = AREA.y0 + TITLE; yy + p.h <= AREA.y1; yy += G) for (let xx = AREA.x0 + 4; xx + p.w <= AREA.x1 - 4; xx += G) {
+    // on the page, or around it when it is full: the drawing is then made smaller
+    for (const m of [0, 60, 200]) for (let yy = AREA.y0 + TITLE - m; !(best && m) && yy + p.h <= AREA.y1 + m; yy += G) for (let xx = AREA.x0 + 4 - m; xx + p.w <= AREA.x1 - 4 + m; xx += G) {
       const d = Math.abs(xx - home[0]) + Math.abs(yy - home[1]);
       if (d >= bd) continue;
       [p.x, p.y] = [snap(xx), snap(yy)];
@@ -293,6 +370,18 @@ export function arrange(nl, stored = {}) {
 // what to keep in dryfit.json so that nothing moves by itself any more
 export const freeze = (plan) => Object.fromEntries([...plan].map(([k, p]) => [k, { at: [p.x, p.y], ...(p.block.sym ? { turn: p.turn } : { pins: [p.L, p.R] }) }]));
 
+// Everything arranged again: what to write in dryfit.json. The labels are not
+// touched, and a symbol a person stood up or laid down stays that way.
+export function tidied(nl, stored = {}) {
+  const free = arrange(nl, Object.fromEntries(Object.entries(stored).map(([k, { turn, ...rest }]) => [k, rest])));
+  const turns = {};
+  for (const [k, p] of free) {
+    const turn = stored[k]?.turn;
+    if (p.block.sym && turn !== undefined && (p.pins.length > 2 ? turn !== p.turn : (turn - p.turn) % 2)) turns[k] = { turn };
+  }
+  return freeze(arrange(nl, turns));
+}
+
 // { x, y, d } of every pin; d: the way its line leaves, an index of DIRS
 function pinSpots(plan) {
   const spots = new Map();
@@ -306,8 +395,9 @@ function pinSpots(plan) {
   }
   return spots;
 }
-function frameOf(plan, symbols) {
-  const on = [...plan.values()].filter((p) => p.block.onBoard);
+const tagsOf = (nl, spots) => [...spots].map(([key, s]) => ({ key, node: nl.nodeOf.get(key), ...s })).filter((s) => s.node?.apart).map((s) => ({ ...s, box: tagBox(s) }));
+function frameOf(plan, symbols, only = null) {
+  const on = [...plan.values()].filter((p) => p.block.onBoard && (!only || only.has(p.block)));
   if (!on.length) return null;
   const mine = new Set(on.flatMap((p) => p.pins)), tags = symbols.filter((s) => mine.has(s.key)).map((s) => s.box);
   const box = (p) => (p.block.sym ? extent(p) : [p.x, p.y - TITLE, p.x + p.w, p.y + p.h]);
@@ -325,11 +415,7 @@ function frameOf(plan, symbols) {
 export function route(nl, plan) {
   const spots = pinSpots(plan), all = [...plan.values()];
   // the pins that have no line: the ground, the supplies, the labels
-  const symbols = [];
-  for (const [key, s] of spots) {
-    const node = nl.nodeOf.get(key);
-    if (node?.apart) symbols.push({ key, node, ...s, box: tagBox({ ...s, node }) });
-  }
+  const symbols = tagsOf(nl, spots);
   const frame = frameOf(plan, symbols);
   const x0 = Math.min(AREA.x0, ...all.map((p) => p.x - 14)), x1 = Math.max(AREA.x1, ...all.map((p) => p.x + p.w + 14));
   const y0 = Math.min(AREA.y0, ...all.map((p) => p.y - TITLE - 6)), y1 = Math.max(AREA.y1, ...all.map((p) => p.y + p.h + 6));
@@ -504,7 +590,7 @@ export function svg(nl, plan, art, { theme = 'blueprint', info = {}, hand = them
       g.push(line(`M${at(0)}L${at(STUB)}M${at(STUB - 1.3, -1)}L${at(STUB)}L${at(STUB - 1.3, 1)}`, 'w pw'));
       word = vx ? text(s.x + vx * (STUB + 1.2), s.y + 1.1, n.title, { a: vx > 0 ? 'start' : 'end', cls: 'pwt' })
         : text(s.x, s.y + vy * (STUB + 1) + (vy > 0 ? 2.6 : 0), n.title, { a: 'middle', cls: 'pwt' });
-      end = vx ? STUB + textW(n.title, 3.3) + 1.2 : STUB + 3;
+      end = vx ? STUB + nameW(n.title) + 1.2 : STUB + 3;
     }
     const mine = `data-node="${esc(n.id)}" data-sym="${esc(s.key)}"`;
     lines.push(`<g ${mine}>${g.join('')}</g>`);
