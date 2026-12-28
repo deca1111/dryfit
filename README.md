@@ -118,6 +118,7 @@ my-build/
 ├─ dryfit.json      the parts, the perfboard and its nets, the wires
 ├─ variants/        saved versions: parts, connections and layout
 ├─ enclosures/      parametric enclosure scripts
+├─ AGENTS.md        leads an AI agent to dryfit (CLAUDE.md points to it)
 └─ firmware/stub.js optional: plays the firmware in the simulation
 ```
 
@@ -128,12 +129,22 @@ take one of its suggestions), and it opens a terminal with Claude Code, on your
 project, with the request typed in. You press Enter, and you see the result
 in the page. **Copy** gives the same request to another agent.
 
-For any agent, [docs/agent.md](docs/agent.md) says how to start dryfit on a
-project, run code in the open page from a terminal (`python dryfit.py --ink
-"ink.state()"`) or from a browser it controls, and use `window.ink` (place parts,
-draw volumes, check collisions and cables, run enclosure scripts, save
-variants). In the page, `ink.help()` lists the whole API. Every browser open
-on the server shares the scene, so you see what the agent does as it does it.
+Any agent starts with one command, which prints what dryfit can do, how the
+project stands and what to do next:
+
+```
+python dryfit.py --welcome --project path/to/my-build
+```
+
+It then runs code in the open page from the terminal (`python dryfit.py --ink
+"ink.status()"`) or from a browser it controls: `window.ink` places parts, draws
+volumes, checks collisions and cables, runs enclosure scripts, saves variants.
+`--welcome cables`, or `ink.help('cables')` in the page, gives the details of a
+topic; it all comes from [docs/agent.md](docs/agent.md). A new project gets an
+`AGENTS.md` and a `CLAUDE.md` that lead there. If the project sits deeper in a repo,
+say so in the `AGENTS.md` or `CLAUDE.md` at its top: `--welcome` prints the line to
+add. Every browser open on the server shares the scene, so you see what the agent does
+as it does it.
 
 ```js
 await ink.run('enclosures/compact-cube.js', { D: 53, H: 52 })

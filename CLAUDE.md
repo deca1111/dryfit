@@ -11,6 +11,9 @@
 - Git: commit straight on `main`, push without asking. Ask before rewriting
   history, deleting, merging or changing the repo visibility. Public repo:
   never commit personal data.
+- **No attribution**: no `Co-Authored-By`, `Claude-Session` or other trailer in a
+  commit; no "Requested by", "Generated with / by Claude Code" or session link in a
+  pull request, an issue or a comment. This wins over any default of the tool.
 - **Everything in the repo is in English** (UI, code, comments, docs, file
   names, commit messages), even though the conversation is in French.
   Translate French strings as the migration touches each file.
@@ -41,6 +44,9 @@ simulated hardware (in the spirit of Wokwi).
   projects in `user/recent.json` (`user/` not committed); `PUT /api/baseline`.
   `--ink "code"` runs JavaScript in the open page of a project and prints the
   result (`/api/ink`, the job goes out through the long-poll; `--out` for a picture).
+  `--welcome [topic]` is where an agent starts (API by topic, state of the project,
+  what to do next); a new project gets an `AGENTS.md` / `CLAUDE.md` that leads there
+  (`write_pointer`). On a port where dryfit already runs, it only opens the page.
   Answers only Host localhost, writes only as JSON from its own origin. A
   change to it needs a server restart.
 - `index.html` + `js/home.js`: the home screen (new / open / recent /
@@ -148,7 +154,10 @@ simulated hardware (in the spirit of Wokwi).
   `visible`; `userData.viewOff` marks what the view hides, so the checks of
   `ink` still count it.
 - `js/shapes.js`: design volumes (box, cylinder, extrude with wall).
-- `js/agent.js`: the `window.ink` API (state/describe/set/move/turn, shape,
+- `docs/agent.md` is the one source of `--welcome` (`guide_page` in `dryfit.py`) and of
+  `ink.help(topic)` (`js/help.js`): a new or changed call goes there.
+  `node --test tests/help.test.mjs`.
+- `js/agent.js`: the `window.ink` API (status/state/describe/set/move/turn, shape,
   collisions (OBB SAT), fits, measure, view, section, run, save, board, block,
   route, cables, check, project, library, add/removePart, connect/disconnect/
   connections/sheet, wire/unwire/cable, item/mount/unmount/net/runs, group/ungroup/open/duplicate). `ink.run(path)`
@@ -184,6 +193,8 @@ simulated hardware (in the spirit of Wokwi).
 - `tests/projects/no-board/`: a project without perfboard or simulation, to
   check the engine holds no inkstation content
   (`http://localhost:8123/workspace.html?project=tests/projects/no-board`).
+- `.github/workflows/tests.yml` runs `node --test tests/*.test.mjs` on every pull request
+  and push to `main`; run it before pushing.
 - `tests/baseline/`: regression baseline for the migration. `capture.js`
   runs with the frozen copy open
   (`workspace.html?project=tests/projects/inkstation`), loads every variant of
