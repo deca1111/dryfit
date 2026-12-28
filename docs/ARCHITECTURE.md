@@ -401,8 +401,10 @@ open a pull request. `CONTRIBUTING.md` will walk through it.
 
 A session working in another repo (say, a rocket) needs only:
 
-1. the path of the dryfit clone, and `docs/agent.md` there;
-2. `python <dryfit>/dryfit.py <project folder>`;
+1. the path of the dryfit clone;
+2. `python <dryfit>/dryfit.py --welcome --project <project folder>`: what dryfit can
+   do, how the project stands, what to do next (the `AGENTS.md` of a project leads
+   there; the text is `docs/agent.md`);
 3. the `window.ink` API: `ink.add(part, opts)`, `ink.move`, `ink.collisions()`,
    `ink.fits()`, `ink.cables()`, `ink.run(script, args)`…
 

@@ -82,7 +82,8 @@ A part is a folder `parts/<category>/<part-name>/`:
 - Keep it simple: plain ES modules, Three.js from a CDN, the Python standard
   library on the server. No build step, no framework.
 - Everything the UI does is also reachable from `window.ink`, so an AI agent
-  can do it too (`docs/agent.md`).
+  can do it too. A new call goes in `docs/agent.md`, which `--welcome` and
+  `ink.help()` print (`node --test tests/help.test.mjs`).
 - Before a pull request that touches the scene, the parts or the cable
   router, run the regression baseline: open
   `http://localhost:8123/workspace.html?project=tests/projects/inkstation`,

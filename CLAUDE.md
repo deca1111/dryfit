@@ -41,6 +41,9 @@ simulated hardware (in the spirit of Wokwi).
   projects in `user/recent.json` (`user/` not committed); `PUT /api/baseline`.
   `--ink "code"` runs JavaScript in the open page of a project and prints the
   result (`/api/ink`, the job goes out through the long-poll; `--out` for a picture).
+  `--welcome [topic]` is where an agent starts (API by topic, state of the project,
+  what to do next); a new project gets an `AGENTS.md` / `CLAUDE.md` that leads there
+  (`write_pointer`). On a port where dryfit already runs, it only opens the page.
   Answers only Host localhost, writes only as JSON from its own origin. A
   change to it needs a server restart.
 - `index.html` + `js/home.js`: the home screen (new / open / recent /
@@ -146,7 +149,10 @@ simulated hardware (in the spirit of Wokwi).
   `visible`; `userData.viewOff` marks what the view hides, so the checks of
   `ink` still count it.
 - `js/shapes.js`: design volumes (box, cylinder, extrude with wall).
-- `js/agent.js`: the `window.ink` API (state/describe/set/move/turn, shape,
+- `docs/agent.md` is the one source of `--welcome` (`guide_page` in `dryfit.py`) and of
+  `ink.help(topic)` (`js/help.js`): a new or changed call goes there.
+  `node --test tests/help.test.mjs`.
+- `js/agent.js`: the `window.ink` API (status/state/describe/set/move/turn, shape,
   collisions (OBB SAT), fits, measure, view, section, run, save, board, block,
   route, cables, check, project, library, add/removePart, connect/disconnect/
   connections/sheet, wire/unwire/cable, item/mount/unmount/net/runs, group/ungroup/open/duplicate). `ink.run(path)`
