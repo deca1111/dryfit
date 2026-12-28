@@ -1,5 +1,5 @@
 {
- "capturedAt": "2026-12-25",
+ "capturedAt": "2026-12-28",
  "configs": {
   "premier-essai.json": {
    "electronics": [
@@ -1777,7 +1777,7 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.8,
+     "length": 8.9,
      "buy": [
       10,
       1
@@ -1797,9 +1797,9 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 5.1,
+     "length": 4.9,
      "buy": [
-      7,
+      6,
       1
      ],
      "room": [
@@ -1817,7 +1817,7 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": true,
-     "length": 4.3,
+     "length": 4.4,
      "buy": [
       6,
       1
@@ -1837,7 +1837,7 @@
     {
      "name": "switch → board (BAT+)",
      "ok": true,
-     "length": 6.2,
+     "length": 6.3,
      "buy": [
       8,
       1
@@ -1876,7 +1876,7 @@
     },
     {
      "name": "button → GPIO5",
-     "ok": false,
+     "ok": true,
      "length": 9.5,
      "buy": [
       11,
@@ -1892,12 +1892,12 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "button → ground",
      "ok": true,
-     "length": 9.5,
+     "length": 9.6,
      "buy": [
       11,
       1
@@ -2282,7 +2282,7 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.8,
+     "length": 8.9,
      "buy": [
       10,
       1
@@ -2302,9 +2302,9 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 5.1,
+     "length": 4.9,
      "buy": [
-      7,
+      6,
       1
      ],
      "room": [
@@ -2322,7 +2322,7 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": true,
-     "length": 4.3,
+     "length": 4.4,
      "buy": [
       6,
       1
@@ -2342,7 +2342,7 @@
     {
      "name": "switch → board (BAT+)",
      "ok": true,
-     "length": 6.2,
+     "length": 6.3,
      "buy": [
       8,
       1
@@ -2381,7 +2381,7 @@
     },
     {
      "name": "button → GPIO5",
-     "ok": false,
+     "ok": true,
      "length": 9.5,
      "buy": [
       11,
@@ -2397,12 +2397,12 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "button → ground",
      "ok": true,
-     "length": 9.5,
+     "length": 9.6,
      "buy": [
       11,
       1
@@ -2790,7 +2790,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 4,
+     "length": 4.1,
      "buy": [
       6,
       1
@@ -2810,7 +2810,7 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": true,
-     "length": 4.6,
+     "length": 4.7,
      "buy": [
       6,
       1
@@ -3857,7 +3857,7 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 6.2,
+     "length": 6.3,
      "buy": [
       8,
       1
@@ -3937,7 +3937,7 @@
     {
      "name": "button → GPIO5",
      "ok": true,
-     "length": 6.6,
+     "length": 6.8,
      "buy": [
       8,
       1
@@ -3957,7 +3957,7 @@
     {
      "name": "button → ground",
      "ok": true,
-     "length": 7.9,
+     "length": 7.8,
      "buy": [
       9,
       1
@@ -4352,7 +4352,7 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 10,
+     "length": 10.1,
      "buy": [
       12,
       1
@@ -4451,8 +4451,8 @@
     },
     {
      "name": "button → GPIO5",
-     "ok": false,
-     "length": 11.7,
+     "ok": true,
+     "length": 11.6,
      "buy": [
       13,
       1
@@ -4467,12 +4467,12 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "button → ground",
      "ok": false,
-     "length": 11.5,
+     "length": 11.6,
      "buy": [
       13,
       1
@@ -4857,7 +4857,7 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.8,
+     "length": 8.9,
      "buy": [
       10,
       1
@@ -4877,9 +4877,9 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 5.1,
+     "length": 4.9,
      "buy": [
-      7,
+      6,
       1
      ],
      "room": [
@@ -4897,7 +4897,7 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": true,
-     "length": 4.3,
+     "length": 4.4,
      "buy": [
       6,
       1
@@ -4917,7 +4917,7 @@
     {
      "name": "switch → board (BAT+)",
      "ok": true,
-     "length": 6.2,
+     "length": 6.3,
      "buy": [
       8,
       1
@@ -4956,7 +4956,7 @@
     },
     {
      "name": "button → GPIO5",
-     "ok": false,
+     "ok": true,
      "length": 9.5,
      "buy": [
       11,
@@ -4972,12 +4972,12 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "button → ground",
      "ok": true,
-     "length": 9.5,
+     "length": 9.6,
      "buy": [
       11,
       1
@@ -5322,9 +5322,9 @@
     {
      "name": "E-paper screen · 8 wires",
      "ok": false,
-     "length": 10.9,
+     "length": 11,
      "buy": [
-      12,
+      13,
       1
      ],
      "room": [
@@ -5362,7 +5362,7 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.8,
+     "length": 8.9,
      "buy": [
       10,
       1
@@ -5382,9 +5382,9 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 5.1,
+     "length": 4.9,
      "buy": [
-      7,
+      6,
       1
      ],
      "room": [
@@ -5402,7 +5402,7 @@
     {
      "name": "TP4056 OUT+ → switch",
      "ok": true,
-     "length": 4.3,
+     "length": 4.4,
      "buy": [
       6,
       1
@@ -5422,7 +5422,7 @@
     {
      "name": "switch → board (BAT+)",
      "ok": true,
-     "length": 5.9,
+     "length": 6,
      "buy": [
       7,
       1
@@ -5442,7 +5442,7 @@
     {
      "name": "TP4056 OUT− → board ground",
      "ok": true,
-     "length": 4.3,
+     "length": 4.4,
      "buy": [
       6,
       1
@@ -5461,8 +5461,8 @@
     },
     {
      "name": "button → GPIO5",
-     "ok": false,
-     "length": 9.5,
+     "ok": true,
+     "length": 9.6,
      "buy": [
       11,
       1
@@ -5477,12 +5477,12 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "button → ground",
      "ok": true,
-     "length": 9.5,
+     "length": 9.6,
      "buy": [
       11,
       1
