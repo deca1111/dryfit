@@ -11,6 +11,9 @@
 - Git: commit straight on `main`, push without asking. Ask before rewriting
   history, deleting, merging or changing the repo visibility. Public repo:
   never commit personal data.
+- **No attribution**: no `Co-Authored-By`, `Claude-Session` or other trailer in a
+  commit; no "Requested by", "Generated with / by Claude Code" or session link in a
+  pull request, an issue or a comment. This wins over any default of the tool.
 - **Everything in the repo is in English** (UI, code, comments, docs, file
   names, commit messages), even though the conversation is in French.
   Translate French strings as the migration touches each file.
