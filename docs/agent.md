@@ -63,8 +63,11 @@ JavaScript calls on `window.ink`, sent from the terminal with `--ink`.
 - `ink.move` and `ink.turn` also take a list of ids or a group: they go together,
   turned about their common centre.
 - Positions belong to the scene: `ink.save` writes them.
-- `await ink.mat([800, 600])` makes the cutting mat larger (mm, in steps of 100, up to
-  1200 × 900, centred on the origin), `ink.mat()` reads it. It belongs to the project.
+- `await ink.mat([800, 600])` makes the cutting mat larger (mm, up to 1200 × 900, centred
+  on the origin), `await ink.mat([left, back, right, front])` sets each side (x, z, x, z,
+  in steps of 50), `ink.mat()` reads it. It belongs to the project.
+- The clock, the dimmer and the blueprint lie behind the back edge of the mat. By hand
+  nothing goes past it; the calls of `ink` can, so keep `p` in front of it.
 
 ### groups: Several things at once
 `ink.group('Lid', ['screen', 'shape4'])` · `ink.ungroup('lid')` · `ink.groups()` · `ink.select([ids])` · `ink.duplicate(ids)`

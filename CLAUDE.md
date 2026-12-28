@@ -70,7 +70,7 @@ simulated hardware (in the spirit of Wokwi).
   (`updateFootprint`), the desk clock (`js/desk-clock.js`) and the dimmer of the room
   (`js/room-light.js`, `N`, `ink.light`; halos on the lit LEDs in the dark; both shown with the
   Objects toggle of Show), help overlay, folding log (bottom right). Parts can leave
-  the mat for the desk around it (`DESK_X`, `DESK_Z`). The scene knows the
+  the mat for the desk around it (`deskX`, `deskZ`), but by hand not past its back edge (`holdBack`). The scene knows the
   variant it comes from (`setVariant`, `isScene` for the "edited" dot,
   `settleVariant` at opening: last visit, else `defaultVariant`). The
   places are tabs in the top bar (`goPlace`: Blueprint, Bench, Build; the perfboard
@@ -163,10 +163,10 @@ simulated hardware (in the spirit of Wokwi).
   perfboard alone: only through `refreshView()` / `placeInView()`, which set every
   `visible`; `userData.viewOff` marks what the view hides, so the checks of
   `ink` still count it.
-- The cutting mat: `js/mat-size.js` (its size, `mat` in `dryfit.json`, steps of 10 cm;
+- The cutting mat: `js/mat-size.js` (its four sides, `mat` in `dryfit.json`, steps of 5 cm;
   `node --test tests/mat.test.mjs`), `js/mat.js` (the desk and the mat, one repeated 5 cm
-  tile whatever the size), `placeMat()` in `main.js` (clock, blueprint, light, fog and
-  camera follow).
+  tile whatever the size), `placeMat()` in `main.js` (clock, dimmer, blueprint, light, fog
+  and camera follow), `pickMat` / `pullMat` (a click, then its sides and corners).
 - `js/shapes.js`: design volumes (box, cylinder, extrude with wall).
 - `docs/agent.md` is the one source of `--welcome` (`guide_page` in `dryfit.py`) and of
   `ink.help(topic)` (`js/help.js`): a new or changed call goes there.

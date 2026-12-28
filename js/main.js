@@ -17,7 +17,7 @@ import { libraryView, openPartSheet, closePartSheet } from './library-ui.js';
 import { deskClock as makeDeskClock } from './desk-clock.js';
 import { roomLight } from './room-light.js';
 import { cuttingMat } from './mat.js';
-import { matOf, setMat } from './mat-size.js';
+import { MAT_LIMITS, matOf, setMat, fitMat, sizeOf } from './mat-size.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -80,9 +80,10 @@ const firmwareFactory = await loadFirmware(store).catch((err) => { console.warn(
 let SIM = false;
 if (!BOARD_ID) document.body.classList.add('noboard');
 const D2R = Math.PI / 180;
-let matSize = matOf(project); // the cutting mat, in mm (js/mat-size.js)
-// parts can leave the mat for the desk around it, up to here (x, z)
-const deskX = () => matSize[0] / 2 + 360, deskZ = () => matSize[1] / 2 + 230;
+let matSides = matOf(project); // the cutting mat: left, back, right, front, in mm (js/mat-size.js)
+let matPicked = false; // clicked: it shows the frame its sides are pulled by
+// parts can leave the mat for the desk around it, up to here, but not at the back (see the wall)
+const deskX = () => [matSides[0] - 360, matSides[2] + 360], deskZ = () => [matSides[1], matSides[3] + 230];
 const $ = (id) => document.getElementById(id);
 const fr = (x, d = 1) => x.toFixed(d);
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -752,6 +753,15 @@ canvas.addEventListener('pointerdown', (e) => {
     drag = { dimmer: true, x: e.clientX, y: e.clientY, from: room.level };
     return;
   }
+  const sides = hit || adds(e) ? [] : matSidesAt(e);
+  if (sides.length) {
+    controls.enabled = false;
+    canvas.setPointerCapture(e.pointerId);
+    if (!matPicked) { select(null); pickMat(true, { see: false }); }
+    drag = { mat: sides, home: [...matSides], from: floorPoint(e), stop: backStop() };
+    litMat(sides);
+    return;
+  }
   if (!hit) {
     drag = { empty: true, x: e.clientX, y: e.clientY, add: adds(e) };
     if (mode === 'design' && e.shiftKey) { drag.box = true; controls.enabled = false; canvas.setPointerCapture(e.pointerId); }
@@ -774,10 +784,10 @@ canvas.addEventListener('pointerdown', (e) => {
   // everything that is picked moves together, and so does a group
   const roots = many ? pickedRoots() : pickedRoots([unit]);
   const home = roots.map((c) => c.group.position.clone());
-  const span = (k, max) => [Math.max(...home.map((h) => -max - h[k])), Math.min(...home.map((h) => max - h[k]))];
+  const span = (k, [lo, hi]) => [Math.min(0, Math.max(...home.map((h) => lo - h[k]))), Math.max(0, Math.min(...home.map((h) => hi - h[k])))]; // never pushed by the grab itself
   drag = {
     hit, roots, home, add: adds(e), x: e.clientX, y: e.clientY, moved: false,
-    from: (floorPoint(e) || hit.point).clone(), dx: span('x', deskX()), dz: span('z', deskZ()),
+    from: (floorPoint(e) || hit.point).clone(), dx: span('x', deskX()), dz: [Math.min(0, matSides[1] - backOf(roots)), span('z', deskZ())[1]],
   };
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -796,6 +806,7 @@ canvas.addEventListener('pointermove', (e) => {
     room.set(drag.from + by / 220);
     return;
   }
+  if (drag?.mat) { pullMat(drag, e); return; }
   if (drag && drag.block) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
     drag.moved = true;
@@ -828,7 +839,10 @@ canvas.addEventListener('pointermove', (e) => {
   if (drag) return;
   const hit = pick(e), knob = !hit && room.hit(raycaster);
   canvas.title = knob ? tr('The light of the room: click to switch it, drag to dim it (N)') : '';
-  canvas.style.cursor = !hit ? (knob || sheet?.hit(raycaster) ? 'pointer' : 'default')
+  const sides = hit || knob ? [] : matSidesAt(e);
+  litMat(sides);
+  if (sides.length) canvas.title = tr('Pull it to change the size of the mat');
+  canvas.style.cursor = sides.length ? matCursor(sides) : !hit ? (knob || sheet?.hit(raycaster) ? 'pointer' : 'default')
     : mode === 'design' && hit.object?.userData.blockId && flipT === 0 ? 'move'
     : hit.compId ? 'grab' : 'pointer';
   hoverWire(hit && hit.wireId !== undefined ? hit.wireId : null);
@@ -841,6 +855,7 @@ canvas.addEventListener('pointerup', (e) => {
   canvas.style.cursor = 'default';
   if (d.gizmo) return;
   if (d.dimmer) { setLight(d.moved ? room.level : undefined); return; }
+  if (d.mat) { litMat(); labelMat(); resizeMat(matSides); return; }
   if (d.bench) { bench.up(e); return; }
   if (d.tape) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) tools.tapeClick(e); return; }
   $('marquee').hidden = true;
@@ -848,7 +863,12 @@ canvas.addEventListener('pointerup', (e) => {
     if (d.box && Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4) { pickBox(d, e); return; }
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 4) return;
     pick(e);
-    if (sheet?.hit(raycaster)) sheet.setOpen(true); else if (!d.add) select(null);
+    if (sheet?.hit(raycaster)) sheet.setOpen(true);
+    else if (!d.add) { // the first click lets go of what is picked, the next one picks the mat
+      const free = mode === 'design' && !openId && !matPicked && !picked.length && $('info-body').matches(':empty'), p = free && floorPoint(e);
+      select(null);
+      if (p && p.x > matSides[0] && p.x < matSides[2] && p.z > matSides[1] && p.z < matSides[3]) pickMat(true);
+    }
     return;
   }
   if (d.wire !== undefined) { selectWire(d.wire); return; }
@@ -894,7 +914,9 @@ function placePivot() {
   pivot.updateMatrixWorld();
 }
 scene.add(pivot);
+let heldBack = 0; // how far back they were then: see the wall
 tc.addEventListener('mouseDown', () => {
+  heldBack = backOf(tc.object === pivot ? pickedRoots() : [gizmoRoot()].filter(Boolean));
   if (tc.object !== pivot) return;
   pivot.updateMatrix();
   hold = { inv: pivot.matrix.clone().invert(), from: pickedRoots().map((c) => { c.group.updateMatrix(); return [c, c.group.matrix.clone()]; }) };
@@ -906,6 +928,7 @@ tc.addEventListener('objectChange', () => {
     pivot.updateMatrix();
     const by = pivot.matrix.clone().multiply(hold.inv);
     for (const [c, m] of hold.from) setPose(c, by.clone().multiply(m));
+    pivot.position.z += holdBack(hold.from.map(([c]) => c), heldBack);
     rebuildWiresFor(null);
     updateFootprint();
     updateDesignUi();
@@ -914,6 +937,7 @@ tc.addEventListener('objectChange', () => {
   const root = gizmoRoot();
   if (!root) return;
   if (root.shape) root.live();
+  holdBack([root], heldBack);
   rebuildWiresFor(root.id);
   updateFootprint();
   updateDesignUi();
@@ -1039,6 +1063,7 @@ function select(what) {
   }
   if (!list.length && openId && openId === BOARD_ID) list = [BOARD_ID]; // on its bench: nothing else than the board
   if (list.length) $('toast').classList.add('hide');
+  pickMat(false);
   picked = list;
   selected = list.length === 1 && comps[list[0]] ? list[0] : null;
   bench?.pickBlock(null);
@@ -1165,6 +1190,8 @@ function refreshView() {
   const desk = !flipPose && !openIds && !guide?.open; // the guide shows the build, nothing around it
   deskClock.group.visible = room.group.visible = desk && showRefs;
   if (sheet) sheet.group.visible = desk;
+  if (!desk) pickMat(false);
+  litMat();
   for (const w of wires) {
     const on = showWires && wireInView(w);
     if (w.kind !== 'usb') w.mesh.visible = on;
@@ -1344,7 +1371,9 @@ $('info').addEventListener('change', (e) => {
   if (!k || !selected) return;
   const c = comps[selected], v = parseFloat(e.target.value);
   if (Number.isFinite(v)) {
+    const was = backOf([c]);
     if (k === 'p') c.group.position[a] = v; else c.group.rotation[a] = v * D2R;
+    if (holdBack([c], was)) e.target.blur(); // the field shows where it stopped
     settle([c]);
   } else { e.target.blur(); updatePose(); }
 });
@@ -1682,10 +1711,11 @@ $('info').addEventListener('keydown', (e) => {
 });
 function rotateSelected() {
   if (!picked.length || onBench()) return;
-  if (!selected) { turnAround(pickedRoots(), new THREE.Vector3(0, 1, 0), Math.PI / 2); return; }
-  const root = comps[comps[selected].dragRoot];
-  root.group.rotation.y += Math.PI / 2;
-  settle([root]);
+  const roots = selected ? [comps[comps[selected].dragRoot]] : pickedRoots(), was = backOf(roots);
+  if (selected) roots[0].group.rotation.y += Math.PI / 2;
+  else turnAround(roots, new THREE.Vector3(0, 1, 0), Math.PI / 2);
+  holdBack(roots, was);
+  settle(roots);
 }
 
 // ---------- toolbar ----------
@@ -1735,13 +1765,17 @@ $('show-menu').addEventListener('click', (e) => { // stays open: several can be 
 });
 
 // ---- the size of the cutting mat: what lies behind it, the light and the camera follow ----
-const matScale = () => Math.max(1, matSize[0] / 400, matSize[1] / 300);
-const wholeMat = (v) => ({ target: v.target, pos: v.target.clone().lerp(v.pos, matScale()) });
+const matSize = () => sizeOf(matSides);
+const matCentre = () => new THREE.Vector3((matSides[0] + matSides[2]) / 2, 0, (matSides[1] + matSides[3]) / 2);
+function wholeMat(v) {
+  const [w, d] = matSize(), k = Math.max(1, w / 400, d / 300), c = matCentre();
+  return { target: v.target.clone().add(c), pos: v.target.clone().lerp(v.pos, k).add(c) };
+}
 let matBack = 0; // how far the clock, the dimmer and the blueprint have moved with its back edge
-function placeMat() {
-  matSize = matOf(project);
-  mat.resize(matSize);
-  const k = matScale(), by = (300 - matSize[1]) / 2 - matBack;
+function placeMat(sides = matOf(project)) {
+  matSides = sides;
+  mat.resize(sides);
+  const k = Math.max(1, ...sides.map((v, i) => v / MAT_LIMITS.sides[i])), by = sides[1] - MAT_LIMITS.sides[1] - matBack; // k: from the origin to the farthest side
   matBack += by;
   deskClock.group.position.z += by;
   room.group.position.z += by;
@@ -1755,18 +1789,96 @@ function placeMat() {
   sun.position.set(140, 320, 180).multiplyScalar(k);
   Object.assign(sun.shadow.camera, { left: -420 * k, right: 420 * k, top: 330 * k, bottom: -330 * k, near: 50 * k, far: 1000 * k });
   sun.shadow.camera.updateProjectionMatrix();
-  $('mat-w').value = matSize[0] / 10;
-  $('mat-d').value = matSize[1] / 10;
+  if (matPicked) labelMat();
 }
 async function resizeMat(size) {
   const next = setMat({}, size);
-  if (next.some((v, i) => v !== matSize[i])) await editProject((pr) => { setMat(pr, next); });
-  return matSize;
+  if (String(next) !== String(matOf(project))) await editProject((pr) => { setMat(pr, next); });
+  return { size: matSize(), sides: [...matSides] };
 }
-for (const [id, k] of [['mat-w', 0], ['mat-d', 1]]) $(id).addEventListener('change', async (e) => {
-  await resizeMat(matSize.map((v, i) => (i === k ? Number(e.target.value) * 10 || v : v)));
-  placeMat(); // the field shows the size it got
-});
+// picked with a click on it: a frame, whose sides and corners are pulled
+const matEl = document.createElement('div');
+matEl.className = 'label dim';
+const matLabel = new CSS2DObject(matEl);
+matLabel.visible = false;
+scene.add(matLabel);
+function labelMat(sides = []) {
+  const [w, d] = matSize(), c = matCentre(), one = sides.length === 1 ? sides[0] : 3; // beside the side that moves, else the front one
+  matEl.textContent = `${w / 10} × ${d / 10} cm`;
+  matLabel.position.set(one % 2 ? c.x : matSides[one] + (one ? -45 : 45), 4, one % 2 ? matSides[one] + (one === 1 ? 25 : -25) : c.z);
+}
+// the sides can be pulled while building, whether the mat is picked or not
+const matFree = () => mode === 'design' && !openId && !flipPose && !guide?.open;
+function litMat(sides = []) { mat.frame(matPicked ? 'on' : matFree() ? 'rest' : 'off', sides); }
+let matTold = false;
+function pickMat(on, { see = true } = {}) {
+  if (on === matPicked) return;
+  matPicked = matLabel.visible = on;
+  litMat();
+  if (!on) return;
+  labelMat();
+  if (!matTold) flash(tr('Pull a side or a corner of the mat to change its size.'), 'ok');
+  matTold = true;
+  if (see) seeMat();
+}
+// step back until every corner shows between the panels: a side under one cannot be pulled
+function seeMat() {
+  const lo = Math.max(...['left', 'library'].map((id) => $(id).getBoundingClientRect().right)) + 24, hi = $('info').getBoundingClientRect().left - 24;
+  const top = $('topbar').getBoundingClientRect().bottom + 16, bottom = $('toolbar').getBoundingClientRect().top - 16;
+  const corners = [[0, 1], [2, 1], [2, 3], [0, 3]].map(([i, k]) => new THREE.Vector3(matSides[i], 0, matSides[k]));
+  const fits = (cam) => corners.every((c) => { const [x, y] = toScreen(c, cam); return x > lo && x < hi && y > top && y < bottom; });
+  if (hi - lo < 200 || fits(camera)) return; // the panels leave no room, or all of it shows
+  const target = matCentre(), by = camera.position.clone().sub(controls.target), cam = camera.clone();
+  for (; by.length() < controls.maxDistance; by.multiplyScalar(1.05)) {
+    cam.position.copy(target).add(by);
+    cam.lookAt(target);
+    cam.updateMatrixWorld();
+    if (fits(cam)) break;
+  }
+  goView({ target, pos: target.clone().add(by.clampLength(0, controls.maxDistance)) });
+}
+const toScreen = (v, cam = camera) => { const p = v.clone().project(cam); return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight]; };
+// the sides of the mat under the pointer: one, or two at a corner (0 left, 1 back, 2 right, 3 front)
+function matSidesAt(e) {
+  const p = matFree() && floorPoint(e);
+  if (!p) return [];
+  const clamp = THREE.MathUtils.clamp, [left, back, right, front] = matSides;
+  const on = matSides.map((v, i) => {
+    const [x, y] = toScreen(i % 2 ? new THREE.Vector3(clamp(p.x, left, right), 0, v) : new THREE.Vector3(v, 0, clamp(p.z, back, front)));
+    return Math.hypot(x - e.clientX, y - e.clientY);
+  });
+  return [on[0] < on[2] ? 0 : 2, on[1] < on[3] ? 1 : 3].filter((i) => on[i] < 11);
+}
+// the two-way arrow that follows the way these sides move on screen
+function matCursor(sides) {
+  const c = matCentre(), to = c.clone();
+  for (const i of sides) to[i % 2 ? 'z' : 'x'] += i < 2 ? -10 : 10;
+  const a = toScreen(c), b = toScreen(to), turn = Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) / (Math.PI / 4));
+  return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][(turn + 8) % 4];
+}
+function pullMat(d, e) {
+  const p = floorPoint(e);
+  if (!p) return;
+  const next = fitMat(d.home.map((v, i) => (d.mat.includes(i) ? v + (i % 2 ? p.z - d.from.z : p.x - d.from.x) : v)));
+  if (d.mat.includes(1)) next[1] = Math.min(next[1], d.stop); // the wall does not go over the parts
+  if (String(next) === String(matSides)) return;
+  placeMat(next);
+  labelMat(d.mat);
+}
+
+// ---- the wall: the back edge of the mat. By hand, nothing goes past it, onto the
+// clock, the dimmer or the blueprint. What is there already (an older project, a mat
+// made smaller by an undo, ink.set) stays, and can only come forward ----
+const onDesk = () => Object.values(comps).filter((c) => c.dragRoot === c.id && (c.group.visible || c.group.userData.viewOff));
+const backOf = (roots) => boxOf(roots).min.z;
+function holdBack(roots, was) { // was: how far back they were before → how far they are pushed forward
+  const past = Math.min(matSides[1], was) - backOf(roots);
+  if (!(past > 0.01 && Number.isFinite(past))) return 0;
+  for (const c of roots) c.group.position.z += past;
+  return past;
+}
+// the farthest forward the back edge can come: behind the parts that are on the mat
+const backStop = () => Math.floor(Math.min(matSides[3], ...onDesk().map((c) => backOf([c])).filter((z) => z > matSides[1] - 0.5)) / MAT_LIMITS.step) * MAT_LIMITS.step;
 
 // the camera on one side of the scene, or of what is open
 const SIDES = { top: [0, 1, 0.001], front: [0, 0.09, 1], back: [0, 0.09, -1], left: [-1, 0.09, 0], right: [1, 0.09, 0] };
@@ -1913,6 +2025,7 @@ function benchKey(e, k) {
 // Esc closes one thing at a time, the last one opened first
 function escape() {
   if (tools.escape()) return;
+  if (matPicked) { pickMat(false); return; }
   const onBoard = !!openId && openId === BOARD_ID;
   if (onBoard ? bench.block || $('board-card').hidden : picked.length || !$('info-body').matches(':empty')) select(null);
   else if (libOpen) setLibraryOpen(false);
@@ -2065,6 +2178,8 @@ let speedBeforeDesign = 60;
 function setMode(m) {
   if (m === mode) return;
   mode = m;
+  pickMat(false);
+  litMat();
   document.body.classList.toggle('design', m === 'design');
   renderer.toneMappingExposure = m === 'design' ? 1 : 0.88; // running: the room dims a little, the screens and LEDs stand out
   const run = $('run-btn'), running = m !== 'design';
@@ -2297,8 +2412,10 @@ $('gizmo-bar').addEventListener('click', (e) => {
   }
   if (!root) return;
   if (g === 'level') {
+    const was = backOf([root]);
     root.group.rotation.x = 0;
     root.group.rotation.z = 0;
+    holdBack([root], was);
     settle([root]);
   }
 });
@@ -2573,7 +2690,7 @@ function applyVariant(input) {
 // load a scene, or an old inkstation config (migrated on the fly): the parts stay the project's
 function applyConfig(input, { fromHistory = false, keepSelection = false } = {}) {
   const cfg = migrateConfig(input);
-  const keep = keepSelection ? picked : [];
+  const keep = keepSelection ? picked : [], onMat = keepSelection && matPicked;
   hist.restoring = true;
   try {
     select(null);
@@ -2606,6 +2723,7 @@ function applyConfig(input, { fromHistory = false, keepSelection = false } = {})
     hist.restoring = false;
   }
   if (keep.length) select(keep);
+  if (onMat) pickMat(true, { see: false });
   if (!fromHistory) recordHistory(true);
 }
 
@@ -2781,13 +2899,14 @@ function undo() {
 }
 function goToStep(idx) {
   hist.idx = idx;
-  const step = hist.list[idx];
+  const step = hist.list[idx], onMat = matPicked;
   const scene = JSON.parse(step.scene), edited = step.project !== JSON.stringify(project);
   if (edited) {
     hist.restoring = true;
     try { select(null); syncProject(JSON.parse(step.project), scene.board); } finally { hist.restoring = false; }
   }
   applyConfig(scene, { fromHistory: true });
+  if (onMat) pickMat(true, { see: false }); // the size of the mat is undone under the eye
   updateHistoryUi();
   if (edited) writeProject(); else liveBus.publishConfig();
 }
@@ -3232,15 +3351,15 @@ function sheetOptions(partId) {
 }
 // a free spot on the mat, as close as possible to what the camera looks at, whose
 // footprint does not overlap what is already there
+const boxFor = (partId) => new THREE.Box3().setFromObject(lib.build(partId, lib.meta(partId).category === 'prototyping' ? { layout: NEW_BOARD, items: {}, nets: [] } : {}).group);
 function freeSpot(partId) {
-  const probe = lib.build(partId, lib.meta(partId).category === 'prototyping' ? { layout: NEW_BOARD, items: {}, nets: [] } : {});
-  const size = new THREE.Box3().setFromObject(probe.group).getSize(new THREE.Vector3());
+  const size = boxFor(partId).getSize(new THREE.Vector3());
   const eye = sheet?.open || openBack ? { x: 0, z: 0 } : controls.target, spots = [];
   const taken = Object.values(comps).filter((c) => c.dragRoot === c.id && (c.group.visible || c.group.userData.viewOff))
     .map((c) => new THREE.Box3().setFromObject(c.group).expandByScalar(5));
-  const [matW, matD] = matSize;
-  for (let z = matD / 2 - 20 - size.z / 2; z > -matD / 2 + size.z / 2; z -= 10) {
-    for (let x = -matW / 2 + 20 + size.x / 2; x < matW / 2 - size.x / 2; x += 10) {
+  const [left, back, right, front] = matSides;
+  for (let z = front - 20 - size.z / 2; z > back + size.z / 2; z -= 10) {
+    for (let x = left + 20 + size.x / 2; x < right - size.x / 2; x += 10) {
       const b = new THREE.Box3(new THREE.Vector3(x - size.x / 2, 0, z - size.z / 2), new THREE.Vector3(x + size.x / 2, size.y, z + size.z / 2));
       if (!taken.some((t) => t.intersectsBox(b))) spots.push([x, 0, z]);
     }
@@ -3378,7 +3497,7 @@ function dropPoint(e) {
   raycaster.setFromCamera(pointer, camera);
   const p = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
   if (!p) return null;
-  return [THREE.MathUtils.clamp(p.x, -deskX(), deskX()), 0, THREE.MathUtils.clamp(p.z, -deskZ(), deskZ())].map((v) => Math.round(v));
+  return [THREE.MathUtils.clamp(p.x, ...deskX()), 0, THREE.MathUtils.clamp(p.z, ...deskZ())].map((v) => Math.round(v));
 }
 document.addEventListener('dragover', (e) => {
   if (!e.dataTransfer.types.includes(DND_TYPE) || !overScene(e)) return;
@@ -3399,7 +3518,9 @@ document.addEventListener('drop', (e) => {
     return;
   }
   const at = dropPoint(e);
-  if (at) addFromLibrary(partId, { at });
+  if (!at) return;
+  at[2] = Math.max(at[2], Math.ceil(matSides[1] - boxFor(partId).min.z)); // before the wall
+  addFromLibrary(partId, { at });
 });
 $('lib-search').addEventListener('input', filterLibrary);
 $('prj-recent').addEventListener('click', (e) => { const p = e.target.closest('[data-path]')?.dataset.path; if (p) goToProject(p); });
@@ -3691,7 +3812,7 @@ window.ink = installAgent({
   variantState: () => ({ name: currentVariant, edited: savedVariant ? !isScene(savedVariant) : !currentVariant && Object.values(comps).some((c) => c.dragRoot === c.id) }),
   getConfig, variantConfig, applyVariant, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   realPose, select, isGroup, leavesOf, makeGroup, ungroup, openThing, joinOpen, turnAround, settle, removeThings, duplicateThings, getGroups: () => groups, getPicked: () => picked, taken,
-  setMode, setShowWires, log, undo, redo, setLabels, setLight, light: () => room.level, resizeMat, matSize: () => [...matSize], frameView, refsShown: () => showRefs,
+  setMode, setShowWires, log, undo, redo, setLabels, setLight, light: () => room.level, resizeMat, matSize: () => ({ size: matSize(), sides: [...matSides] }), frameView, refsShown: () => showRefs,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },
 });
 let settled = false; // the scene and its variant are known
