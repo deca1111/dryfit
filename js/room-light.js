@@ -1,16 +1,17 @@
 // The light of the room, and the dimmer on the desk that sets it: turn it down to
-// see the LEDs glow. A click on the dimmer switches the light, dragging its knob
-// dims it. In the dark each lit LED gets a halo: a sprite, not a light, so the
+// see the LEDs glow. The knob has notches: a click on it goes one down (from off,
+// back to full), a drag or the wheel turns it from one to the other. In the dark each lit LED gets a halo: a sprite, not a light, so the
 // scene costs the same to draw. Decoration only, like the clock beside it.
 //
 //   const room = roomLight({ scene, sun, sky, anisotropy });  scene.add(room.group);
-//   room.set(0.3)                   // 0 (off) to 1; room.toggle() goes back to the last level
+//   room.set(0.3)                   // 0 (off) to 1, at the nearest notch; room.next() is a click,
+//                                 room.toggle() off, or back to the last level
 //   room.update(dt, groups, camera, lit)  // every frame; lit: full light whatever the dimmer says
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const W = 54, H = 15, D = 54; // mm, the box of the dimmer
-const LEAST = 0.05; // under this the knob clicks off
+const NOTCHES = 4; // above off: a quarter, half, three quarters, full
 const SWEEP = Math.PI * 1.5; // from off to full
 const mix = THREE.MathUtils.lerp;
 
@@ -20,7 +21,7 @@ export function roomLight({ scene, sun, sky, anisotropy = 4 }) {
   let level = 1, on = true; // the level is kept while the light is off
   let shown = 1; // what one sees, on its way to the level
 
-  const { group, knob, pilot } = dimmer(anisotropy);
+  const { group, knob, pilot, ring } = dimmer(anisotropy);
 
   function apply(k) {
     const dim = k ** 1.7; // the eye sees the low levels better
@@ -80,17 +81,20 @@ export function roomLight({ scene, sun, sky, anisotropy = 4 }) {
 
   const room = {
     group,
+    notch: 1 / NOTCHES,
     get level() { return on ? level : 0; },
     get kept() { return level; },
     set(v) {
-      const to = THREE.MathUtils.clamp(Number(v) || 0, 0, 1);
-      on = to >= LEAST;
+      const to = Math.round(THREE.MathUtils.clamp(Number(v) || 0, 0, 1) * NOTCHES) / NOTCHES;
+      on = to > 0;
       if (on) level = to;
       return room.level;
     },
+    next: () => room.set(on ? level - 1 / NOTCHES : 1),
     toggle() { on = !on; return room.level; },
     // as it was when the page was left: the level kept, and off or not
     restore(state) { room.set(state.level); on = !!state.on; },
+    lift(on) { ring.emissiveIntensity = on ? 1 : 0; }, // the mouse is over it: its ring lights up
     hit: (raycaster) => group.visible && raycaster.intersectObject(group, true).length > 0,
     update(dt, groups, camera, lit = false) {
       const to = lit ? 1 : room.level;
@@ -131,10 +135,10 @@ function dimmer(anisotropy) {
   const ctx = c.getContext('2d');
   ctx.translate(256, 256);
   ctx.fillStyle = '#4a443a';
-  for (let i = 0; i <= 10; i++) {
-    const a = -SWEEP / 2 + (SWEEP * i) / 10;
+  for (let i = 0; i <= NOTCHES; i++) { // a dot per notch
+    const a = -SWEEP / 2 + (SWEEP * i) / NOTCHES;
     ctx.beginPath();
-    ctx.arc(Math.sin(a) * 218, -Math.cos(a) * 218, 5 + i * 1.3, 0, Math.PI * 2);
+    ctx.arc(Math.sin(a) * 218, -Math.cos(a) * 218, 7 + i * 3, 0, Math.PI * 2);
     ctx.fill();
   }
   const map = new THREE.CanvasTexture(c);
@@ -150,7 +154,10 @@ function dimmer(anisotropy) {
   knob.position.y = H;
   knob.rotation.y = -SWEEP / 2;
   group.add(knob);
-  add(knob, new THREE.CylinderGeometry(16.5, 17, 2, 48), std(0xb9b4a8, 0.25, 0.9), 0, 1, 0);
+  const ring = std(0xb9b4a8, 0.25, 0.9);
+  ring.emissive.setHex(0xff8a20);
+  ring.emissiveIntensity = 0;
+  add(knob, new THREE.CylinderGeometry(16.5, 17, 2, 48), ring, 0, 1, 0);
   add(knob, new THREE.CylinderGeometry(14, 15.5, 11, 48), std(0x232428, 0.45), 0, 7.5, 0);
   for (let i = 0; i < 24; i++) { // the grip
     const a = (i / 24) * Math.PI * 2;
@@ -168,7 +175,7 @@ function dimmer(anisotropy) {
   const path = new THREE.CatmullRomCurve3([[0, 4, -D / 2 + 2], [2, 3, -D / 2 - 14], [16, 2, -D / 2 - 60], [-8, 2, -D / 2 - 140], [20, 2, -D / 2 - 320]].map((p) => new THREE.Vector3(...p)));
   add(group, new THREE.TubeGeometry(path, 60, 1.9, 8), std(0x2a2520, 0.8), 0, 0, 0);
   group.children.at(-1).raycast = () => {}; // only the box and its knob take the click
-  return { group, knob, pilot };
+  return { group, knob, pilot, ring };
 }
 
 function glowTexture() {

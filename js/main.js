@@ -16,6 +16,7 @@ import { openStorage, getSession, openProject, createProject, saveProjectAs, wri
 import { libraryView, openPartSheet, closePartSheet } from './library-ui.js';
 import { deskClock as makeDeskClock } from './desk-clock.js';
 import { roomLight } from './room-light.js';
+import { hintBubble } from './hint.js';
 import { cuttingMat } from './mat.js';
 import { matOf, setMat } from './mat-size.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
@@ -143,16 +144,44 @@ scene.add(mat.group);
 
 // a bedside clock on the desk, behind the mat: the time of the simulation
 const deskClock = makeDeskClock(renderer.capabilities.getMaxAnisotropy());
-deskClock.group.position.set(-172, -1, -190);
+deskClock.group.position.set(-200, -1, -204);
 deskClock.group.rotation.y = 0.3;
 scene.add(deskClock.group);
 
-// the dimmer of the room, beside it: a click switches the light, a drag dims it
+// the dimmer of the room, beside it: a click goes down a notch, a drag turns the knob
 const room = roomLight({ scene, sun, sky, anisotropy: renderer.capabilities.getMaxAnisotropy() });
-room.group.position.set(-97, -1, -180);
+room.group.position.set(-102, -1, -190);
 room.group.rotation.y = 0.12;
 room.group.scale.setScalar(0.8);
 scene.add(room.group);
+// its name, as the blueprint beside it has one: a click on it is a click on the knob
+const roomTag = document.createElement('div');
+roomTag.className = 'label';
+roomTag.textContent = tr('Light');
+roomTag.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.button === 0) setLight(room.next()); });
+const roomTagObj = new CSS2DObject(roomTag);
+roomTagObj.position.set(0, 0, 40);
+room.group.add(roomTagObj);
+// what the mouse does with what is under it (js/hint.js)
+const hint = hintBubble($('hint'));
+const _top = new THREE.Vector3();
+function hintRoom(on = true) {
+  room.lift(on);
+  if (!on) return;
+  const r = canvas.getBoundingClientRect(), p = room.group.localToWorld(_top.set(0, 30, 0)).project(camera);
+  hint.show({
+    title: room.level ? tr('Room light: {n} %', { n: Math.round(room.level * 100) }) : tr('Room light: off'),
+    lines: [room.level ? tr('<b>Click</b>: a notch less') : tr('<b>Click</b>: full light'), tr('<b>Drag</b> or <b>wheel</b>: turn the knob'), tr('<b>N</b>: on or off')],
+  }, { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height });
+}
+function hintFor(e, hit, knob) {
+  hintRoom(knob);
+  if (knob) return;
+  const at = { x: e.clientX, y: e.clientY - 6 };
+  if (!hit && sheet?.hit(raycaster)) hint.show({ title: tr('Blueprint'), lines: [tr('<b>Click</b>: open it, to connect the parts')] }, at);
+  else if (mode !== 'design' && SIM && hit?.compId && sim.parts[hit.compId]?.click) hint.show({ title: partLabel(hit.compId), lines: [tr('<b>Click</b>: use it')] }, at);
+  else hint.hide();
+}
 function setLight(v) {
   const level = v === undefined ? room.toggle() : room.set(v);
   litShow('light', level > 0);
@@ -749,6 +778,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!hit && room.hit(raycaster)) {
     controls.enabled = false;
     canvas.setPointerCapture(e.pointerId);
+    hintRoom();
     drag = { dimmer: true, x: e.clientX, y: e.clientY, from: room.level };
     return;
   }
@@ -794,6 +824,7 @@ canvas.addEventListener('pointermove', (e) => {
     drag.moved = true;
     canvas.style.cursor = 'grabbing';
     room.set(drag.from + by / 220);
+    hintRoom();
     return;
   }
   if (drag && drag.block) {
@@ -827,7 +858,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (drag?.box) { drawBox(drag, e); return; }
   if (drag) return;
   const hit = pick(e), knob = !hit && room.hit(raycaster);
-  canvas.title = knob ? tr('The light of the room: click to switch it, drag to dim it (N)') : '';
+  hintFor(e, hit, knob);
   canvas.style.cursor = !hit ? (knob || sheet?.hit(raycaster) ? 'pointer' : 'default')
     : mode === 'design' && hit.object?.userData.blockId && flipT === 0 ? 'move'
     : hit.compId ? 'grab' : 'pointer';
@@ -840,7 +871,8 @@ canvas.addEventListener('pointerup', (e) => {
   controls.enabled = true;
   canvas.style.cursor = 'default';
   if (d.gizmo) return;
-  if (d.dimmer) { setLight(d.moved ? room.level : undefined); return; }
+  if (d.dimmer) { setLight(d.moved ? room.level : room.next()); hintRoom(); return; }
+  hint.hide();
   if (d.bench) { bench.up(e); return; }
   if (d.tape) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) tools.tapeClick(e); return; }
   $('marquee').hidden = true;
@@ -861,6 +893,26 @@ canvas.addEventListener('pointerup', (e) => {
   if (mode === 'design' || !SIM) return;
   sim.parts[id]?.click?.(sim);
 });
+
+// the wheel turns the knob under the mouse; a zoom that brings the knob there goes on zooming
+let zoomedAt = -Infinity, wheeled = 0;
+function wheelRoom(e) {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (Math.sign(e.deltaY) !== Math.sign(wheeled)) wheeled = 0;
+  wheeled += e.deltaY * (e.deltaMode ? 33 : 1); // lines on some mice, pixels on the others
+  if (Math.abs(wheeled) < 60) return; // a touchpad sends many small steps
+  setLight(room.level - Math.sign(wheeled) * room.notch);
+  wheeled = 0;
+  hintRoom();
+}
+canvas.addEventListener('wheel', (e) => {
+  const free = !drag && !sheet?.open && !guide?.open && !tools?.measuring && !e.ctrlKey;
+  if (free && e.timeStamp - zoomedAt > 300 && !pick(e) && room.hit(raycaster)) wheelRoom(e);
+  else zoomedAt = e.timeStamp;
+}, { capture: true, passive: false }); // before the camera
+roomTag.addEventListener('wheel', wheelRoom, { passive: false });
+canvas.addEventListener('pointerleave', () => { if (!drag) { hint.hide(); room.lift(false); } });
 
 canvas.addEventListener('dblclick', (e) => {
   if (mode !== 'design' || sheet?.open || guide?.open || tools?.measuring || onBench()) return;
