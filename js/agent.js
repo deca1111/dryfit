@@ -786,6 +786,8 @@ export function installAgent(ctx) {
     open(id = null) { ctx.openThing(id); return id; },
     // copies beside the originals, without their connections; returns the new ids
     duplicate: (ids) => ctx.duplicateThings(units(ids)).then((l) => [...l]),
+    // the light of the room, 0 (off: the LEDs glow) to 1; light() reads it
+    light: (v) => (v === undefined ? ctx.light() : ctx.setLight(v)),
     mode: (m) => ctx.setMode({ build: 'design', simulate: 'proto', run: 'proto', stop: 'design' }[m] || m), wires: (on) => ctx.setShowWires(on),
     config: (name) => ctx.variantConfig(name),
     // run a script with `ink` and `args` in scope: a path of the project first

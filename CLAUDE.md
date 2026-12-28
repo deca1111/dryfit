@@ -67,7 +67,8 @@ simulated hardware (in the spirit of Wokwi).
   (`renderInspector`: options, the behaviour's controls through
   `mountPart` from `sim-panel.js`, actions, About; else the overview; board
   settings when the board is selected), the selection brackets
-  (`updateFootprint`), the desk clock (`js/desk-clock.js`, shown with the
+  (`updateFootprint`), the desk clock (`js/desk-clock.js`) and the dimmer of the room
+  (`js/room-light.js`, `N`, `ink.light`; halos on the lit LEDs in the dark; both shown with the
   Objects toggle of Show), help overlay, folding log (bottom right). Parts can leave
   the mat for the desk around it (`DESK_X`, `DESK_Z`). The scene knows the
   variant it comes from (`setVariant`, `isScene` for the "edited" dot,

@@ -15,6 +15,7 @@ import { installLive } from './live.js';
 import { openStorage, getSession, openProject, createProject, saveProjectAs, writeVariantIn } from './storage.js';
 import { libraryView, openPartSheet, closePartSheet } from './library-ui.js';
 import { deskClock as makeDeskClock } from './desk-clock.js';
+import { roomLight } from './room-light.js';
 import { cuttingMat } from './mat.js';
 import { matOf, setMat } from './mat-size.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
@@ -115,7 +116,8 @@ const VIEW_3D = { pos: new THREE.Vector3(30, 300, 330), target: new THREE.Vector
 const VIEW_TOP = { pos: new THREE.Vector3(0, 560, 0.01), target: new THREE.Vector3(0, 0, 0) };
 camera.position.copy(VIEW_3D.pos);
 
-scene.add(new THREE.HemisphereLight(0xfff6ea, 0x30343a, 0.7));
+const sky = new THREE.HemisphereLight(0xfff6ea, 0x30343a, 0.7);
+scene.add(sky);
 const sun = new THREE.DirectionalLight(0xfff0dd, 2.4);
 sun.position.set(140, 320, 180);
 sun.castShadow = true;
@@ -141,9 +143,22 @@ scene.add(mat.group);
 
 // a bedside clock on the desk, behind the mat: the time of the simulation
 const deskClock = makeDeskClock(renderer.capabilities.getMaxAnisotropy());
-deskClock.group.position.set(-150, -1, -190);
+deskClock.group.position.set(-172, -1, -190);
 deskClock.group.rotation.y = 0.3;
 scene.add(deskClock.group);
+
+// the dimmer of the room, beside it: a click switches the light, a drag dims it
+const room = roomLight({ scene, sun, sky, anisotropy: renderer.capabilities.getMaxAnisotropy() });
+room.group.position.set(-97, -1, -180);
+room.group.rotation.y = 0.12;
+room.group.scale.setScalar(0.8);
+scene.add(room.group);
+function setLight(v) {
+  const level = v === undefined ? room.toggle() : room.set(v);
+  litShow('light', level > 0);
+  savePrefs();
+  return level;
+}
 
 // =====================================================================
 // Parts
@@ -731,6 +746,12 @@ canvas.addEventListener('pointerdown', (e) => {
   if (bench?.down(e)) { controls.enabled = false; canvas.setPointerCapture(e.pointerId); drag = { bench: true }; return; }
   if (tc.object && tc.axis !== null) { controls.enabled = false; drag = { gizmo: true }; return; }
   const hit = pick(e);
+  if (!hit && room.hit(raycaster)) {
+    controls.enabled = false;
+    canvas.setPointerCapture(e.pointerId);
+    drag = { dimmer: true, x: e.clientX, y: e.clientY, from: room.level };
+    return;
+  }
   if (!hit) {
     drag = { empty: true, x: e.clientX, y: e.clientY, add: adds(e) };
     if (mode === 'design' && e.shiftKey) { drag.box = true; controls.enabled = false; canvas.setPointerCapture(e.pointerId); }
@@ -753,10 +774,10 @@ canvas.addEventListener('pointerdown', (e) => {
   // everything that is picked moves together, and so does a group
   const roots = many ? pickedRoots() : pickedRoots([unit]);
   const home = roots.map((c) => c.group.position.clone());
-  const room = (k, max) => [Math.max(...home.map((h) => -max - h[k])), Math.min(...home.map((h) => max - h[k]))];
+  const span = (k, max) => [Math.max(...home.map((h) => -max - h[k])), Math.min(...home.map((h) => max - h[k]))];
   drag = {
     hit, roots, home, add: adds(e), x: e.clientX, y: e.clientY, moved: false,
-    from: (floorPoint(e) || hit.point).clone(), dx: room('x', deskX()), dz: room('z', deskZ()),
+    from: (floorPoint(e) || hit.point).clone(), dx: span('x', deskX()), dz: span('z', deskZ()),
   };
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -766,6 +787,14 @@ canvas.addEventListener('pointermove', (e) => {
     const on = bench?.move(e);
     if (drag) return;
     if (on) { canvas.style.cursor = 'crosshair'; hoverWire(null); return; }
+  }
+  if (drag?.dimmer) { // right or up: more light
+    const by = e.clientX - drag.x - (e.clientY - drag.y);
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+    drag.moved = true;
+    canvas.style.cursor = 'grabbing';
+    room.set(drag.from + by / 220);
+    return;
   }
   if (drag && drag.block) {
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
@@ -797,8 +826,9 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (drag?.box) { drawBox(drag, e); return; }
   if (drag) return;
-  const hit = pick(e);
-  canvas.style.cursor = !hit ? (sheet?.hit(raycaster) ? 'pointer' : 'default')
+  const hit = pick(e), knob = !hit && room.hit(raycaster);
+  canvas.title = knob ? tr('The light of the room: click to switch it, drag to dim it (N)') : '';
+  canvas.style.cursor = !hit ? (knob || sheet?.hit(raycaster) ? 'pointer' : 'default')
     : mode === 'design' && hit.object?.userData.blockId && flipT === 0 ? 'move'
     : hit.compId ? 'grab' : 'pointer';
   hoverWire(hit && hit.wireId !== undefined ? hit.wireId : null);
@@ -810,6 +840,7 @@ canvas.addEventListener('pointerup', (e) => {
   controls.enabled = true;
   canvas.style.cursor = 'default';
   if (d.gizmo) return;
+  if (d.dimmer) { setLight(d.moved ? room.level : undefined); return; }
   if (d.bench) { bench.up(e); return; }
   if (d.tape) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) tools.tapeClick(e); return; }
   $('marquee').hidden = true;
@@ -1132,7 +1163,7 @@ function refreshView() {
   openIds = openId ? new Set(leavesOf(openId)) : null;
   for (const c of Object.values(comps)) placeInView(c);
   const desk = !flipPose && !openIds && !guide?.open; // the guide shows the build, nothing around it
-  deskClock.group.visible = desk && showRefs;
+  deskClock.group.visible = room.group.visible = desk && showRefs;
   if (sheet) sheet.group.visible = desk;
   for (const w of wires) {
     const on = showWires && wireInView(w);
@@ -1700,18 +1731,20 @@ $('show-menu').addEventListener('click', (e) => { // stays open: several can be 
   if (a === 'labels') setLabels(!labels);
   if (a === 'wires') setShowWires(!showWires);
   if (a === 'refs') showReference(!showRefs);
+  if (a === 'light') setLight();
 });
 
 // ---- the size of the cutting mat: what lies behind it, the light and the camera follow ----
 const matScale = () => Math.max(1, matSize[0] / 400, matSize[1] / 300);
 const wholeMat = (v) => ({ target: v.target, pos: v.target.clone().lerp(v.pos, matScale()) });
-let matBack = 0; // how far the clock and the blueprint have moved with its back edge
+let matBack = 0; // how far the clock, the dimmer and the blueprint have moved with its back edge
 function placeMat() {
   matSize = matOf(project);
   mat.resize(matSize);
   const k = matScale(), by = (300 - matSize[1]) / 2 - matBack;
   matBack += by;
   deskClock.group.position.z += by;
+  room.group.position.z += by;
   if (sheet) sheet.group.position.z += by;
   if (sheet?.open) { camera.position.z += by; controls.target.z += by; } // the page being read stays under the eye
   controls.maxDistance = 1100 * k;
@@ -1924,6 +1957,7 @@ addEventListener('keydown', (e) => {
   if (k === 'k') toggleCheck();
   if (k === 'g') goPlace('build');
   if (k === 'v') lookFrom('iso');
+  if (k === 'n' && !e.repeat) setLight();
   if (k === 'x') tools.setSection(!tools.cutting);
   if (k === 'd') tools.setTape(!tools.measuring);
   if (e.key === ' ' && mode !== 'design' && SIM && !e.target.closest('button')) { e.preventDefault(); setSpeed(speed === 0 ? lastSpeed : 0); }
@@ -3412,6 +3446,8 @@ function simFrame(now, dt) {
   for (const w of wires) if (w.kind === 'usb') w.mesh.visible = usbPlug.visible = !!sim.parts[w.from[0]]?.usb && showWires && wireInView(w);
 }
 
+function* partRoots() { for (const c of Object.values(comps)) if (!c.shape && c.dragRoot === c.id) yield c.group; }
+
 function frame(now) {
   const dt = Math.min(clock.getDelta(), 0.1);
   const time = clock.elapsedTime;
@@ -3444,6 +3480,8 @@ function frame(now) {
   bench.frame();
   if (arrived) { arrived.done?.(); savePrefs(); }
   if (SIM) updateUi(now);
+  // one reads the blueprint and the guide in full light
+  room.update(dt, partRoots(), camera, !!sheet?.open || !!guide?.open);
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -3552,7 +3590,7 @@ guide = buildGuide({
     const out = [[tr('From the front, above'), [0.7, 0.75, 1]], [tr('From the back, above'), [-0.7, 0.75, -1]], [tr('Front'), SIDES.front], [tr('Top'), SIDES.top]].map(([name, d]) => {
       cam.position.copy(ball.center).addScaledVector(new THREE.Vector3(...d).normalize(), (ball.radius * 0.86) / Math.sin(cam.fov * D2R / 2));
       cam.lookAt(ball.center);
-      renderer.render(scene, cam);
+      room.inFullLight(() => renderer.render(scene, cam));
       return { name, url: renderer.domElement.toDataURL('image/jpeg', 0.9) };
     });
     for (const o of hidden) o.visible = true;
@@ -3613,7 +3651,7 @@ function savePrefs() {
   document.querySelectorAll('#left details[data-sec]').forEach((d) => { open[d.dataset.sec] = d.open; });
   if (volumesOpen !== null) open.vols = volumesOpen;
   localStorage.setItem(PREFS_KEY, JSON.stringify({
-    mode, wires: showWires, mug: showRefs, labels, xray, log: !$('log').classList.contains('collapsed'),
+    mode, wires: showWires, mug: showRefs, light: { on: room.level > 0, level: room.kept }, labels, xray, log: !$('log').classList.contains('collapsed'),
     lib: libOpen,
     speed: mode === 'design' ? speedBeforeDesign : speed, open,
     camera: ((c) => ({ pos: c.pos.toArray(), target: c.target.toArray() }))(guideBack || sheet?.back || openBack || { pos: camera.position, target: controls.target }),
@@ -3630,6 +3668,7 @@ function savePrefs() {
     if (p.lib || p.tab === 'library') setLibraryOpen(true);
     if (p.wires !== undefined) setShowWires(p.wires);
     if (p.mug !== undefined) showReference(p.mug);
+    if (p.light) { room.restore(p.light); litShow('light', p.light.on); }
     if (p.log !== undefined) setLogOpen(p.log);
     if (p.labels !== undefined) setLabels(p.labels);
     if (p.xray && board) { xray = true; litShow('xray', true); board.setXray(true); }
@@ -3652,7 +3691,7 @@ window.ink = installAgent({
   variantState: () => ({ name: currentVariant, edited: savedVariant ? !isScene(savedVariant) : !currentVariant && Object.values(comps).some((c) => c.dragRoot === c.id) }),
   getConfig, variantConfig, applyVariant, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   realPose, select, isGroup, leavesOf, makeGroup, ungroup, openThing, joinOpen, turnAround, settle, removeThings, duplicateThings, getGroups: () => groups, getPicked: () => picked, taken,
-  setMode, setShowWires, log, undo, redo, setLabels, resizeMat, matSize: () => [...matSize], frameView, refsShown: () => showRefs,
+  setMode, setShowWires, log, undo, redo, setLabels, setLight, light: () => room.level, resizeMat, matSize: () => [...matSize], frameView, refsShown: () => showRefs,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },
 });
 let settled = false; // the scene and its variant are known

@@ -48,6 +48,7 @@ export function build() {
     const s = new THREE.Sprite(steamMat.clone());
     s.userData.phase = k / 5;
     g.add(s);
+    s.onBeforeRender = (_, scene) => s.material.color.setScalar(scene.userData.light ?? 1); // no light of its own (js/room-light.js)
     steam.push(s);
   }
   let temp = 85;
