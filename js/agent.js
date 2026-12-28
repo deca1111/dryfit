@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { patchBoard } from './project.js';
 import { tr } from './i18n.js';
+import { help } from './help.js';
 
 const D2R = Math.PI / 180;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -748,6 +749,16 @@ export function installAgent(ctx) {
   }
 
   const ink = {
+    // where things stand, in a few lines (printed by python dryfit.py --welcome)
+    status() {
+      const { name, edited } = ctx.variantState(), s = state();
+      return {
+        project: ctx.getProject().name, variant: name, unsavedChanges: edited,
+        parts: s.parts.map((p) => p.id), onBoard: Object.keys(ctx.getBoardDef()?.items || {}),
+        volumes: s.shapes.map((v) => `${v.id}: ${v.name}`), electronics_mm: s.parts.length ? s.electronics.size : null,
+        check: ctx.problems().map((p) => `${p.group}: ${p.text}`),
+      };
+    },
     state, describe: (id) => (ctx.isGroup(id) ? describeGroup(id) : describe(root(id))), set, move, turn, drop,
     shape, remove, clearShapes, measure, refreshCables,
     // of the build as it is, also while the board lies on its bench
@@ -981,50 +992,12 @@ export function installAgent(ctx) {
       return n;
     },
     three: { THREE, scene, camera, controls, comps },
-    help() {
-      return `ink — drive dryfit (units: mm and degrees)
-  state()                         parts, shapes, overall size of the electronics
-  set(id, {p:[x,y,z], r:[rx,ry,rz], ...options})   place a part, set its options (see library(part).options:
-       screen mount 'standoffs'|'screws', sensor header 'none'|'up'|'down', holder cell 'none'|'liitokala-34b'|…)
-  move(id,[dx,dy,dz]) · turn(id,'x'|'y'|'z',deg) · drop(id, y|idBelow)
-       move and turn also take a group, or a list of ids: they go together, turned about their common centre
-  group('Lid', ['screen', 'shape4']) · ungroup('lid') · groups()   named sets, saved with the variant
-  open('lid') · open(null)        a group alone on screen (the view only) · duplicate(ids)   copies, not connected
-  shape({type, dims:[x,y,z], p, r, name, color, opacity, radius, profile})
-        type: box | rbox | cylinder | extrude (profile = outline [[z,y],…] extruded along x)
-        wall: wall thickness in mm (shows the usable inside of the shell)
-  remove(id) · clearShapes()
-  check()                         everything that would go wrong: collisions, enclosure, perfboard, cables, connections
-  collisions({margin, shapes})    parts that go into each other (red zones)
-  fits(shapeId, {wall})           does each part fit in the volume (wall: the volume's own)?
-  guide()                         the build guide: what to gather, place, solder, test, and what is ticked
-                                  guide({open:'wires'|true|false}) · guide({done:[ids]}) · guide({undone:[ids]})
-  cables({show})                  length of each cable, Dupont to buy, room in front of the plugs, path
-  board({cols, rows, mm, pcb, standoff:{len, side:'under'|'over'}, items:{esp:{at:[c,r], mount}, screen:{conn}, …}})
-                                  pcb: true draws a made circuit board · mount 'socket'|'socket-low'|'solder'|'flush' · conn 'dupont'|'angle'|'solder'|'jst'
-  item(id, {at:[c,r], rot, mount, conn, value, pins, label, options:{color}})   read or change something on the board (rot: quarter turns)
-  add('r1', 'components/resistor', {at:[c,r], rot, value:'4.7k'})   put something in its holes (also modules, with at)
-  mount(id, [c,r]) · unmount(id)  a loose module onto the board, and back; its connections stay
-  net('3.3 V', ['esp.3V3', 'r1.A', '@header1.2'])   pins tied together · runs() · runs('Ground', [[pin|hole, pin|hole],…]|null)
-                                  the wires under the board: list them, draw them by hand, or automatic again
-  cable(i, {kind:'dupont'|'ribbon'|'solder', color})   change a cable (index in project().wires)
-  section('x'|'y'|'z', mm, {keep:'-'|'+'})   section view · section(null) to stop
-  measure([x,y,z],[x,y,z], {label}) · markBox(min, max, text) · clearMarks()
-  view('iso'|'iso2'|'front'|'back'|'left'|'right'|'top'|[x,y,z], {ids})
-  clean(true|false) · say('text') · select(id | [ids] | null) · mode('run'|'build') · wires(false)
-  config() (the scene as a variant) · load(variant) · undo() · redo()
-  project() · library(id?)       the project (parts, wires) · the parts library
-  sim() · sim('tp', {usb: true}) · sim({step: 3600})   the simulation: read it, act on a part, run it
-  add(id, part, {p, r, label}) · removePart(id)    add / remove a part (saved in dryfit.json)
-  standin({name, size:[W,D,H], pins:[…], pins2:[…]})   a part the library does not have: a block with its pins, for add()
-  swap(id, part, {pins:{old:new}})   another library part in its place, connections kept
-  starter() · starter('sensor')   a ready-made circuit on an empty project · reload()   the page, when the library has a new part
-  picture(from?, {ids})           the scene as a PNG data URL (dryfit.py --ink "ink.picture('iso')" --out scene.png)
-  connect('screen.BUSY', 'esp.GPIO10') · disconnect('screen.BUSY') · connections()   connections, pin to pin:
-       the cable, the board's connector and the wire under it follow · sheet(true|false|'svg')  the blueprint
-  wire(from, to, {kind, color, label}) · unwire(index|id) · unwire(partA, partB)   cables, ends as [part, anchor]
-  run('enclosures/desk.js', {D: 42})   run a script of the project (or of the app)
-  save('Name')                    save the scene, its parts and its connections as a variant of the project`;
+    // what the API can do: help() lists the topics, help('cables') one of them, help('swap')
+    // the one a call belongs to. The text is docs/agent.md (js/help.js)
+    async help(topic) {
+      const r = await fetch('docs/agent.md', { cache: 'no-store' });
+      if (!r.ok) throw new Error('docs/agent.md is missing');
+      return help(await r.text(), topic);
     },
   };
   return ink;

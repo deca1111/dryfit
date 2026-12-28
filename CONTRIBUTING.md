@@ -88,7 +88,10 @@ A part is a folder `parts/<category>/<part-name>/`:
   `node --test tests/i18n.test.mjs` tells what is missing. Another language is one
   more file in `lang/` and one line in `LANGS`.
 - Everything the UI does is also reachable from `window.ink`, so an AI agent
-  can do it too (`docs/agent.md`).
+  can do it too. A new call goes in `docs/agent.md`, which `--welcome` and
+  `ink.help()` print (`node --test tests/help.test.mjs`).
+- `node --test tests/*.test.mjs` runs the tests; GitHub runs them too, on every pull
+  request and every push to `main`.
 - Before a pull request that touches the scene, the parts or the cable
   router, run the regression baseline: open
   `http://localhost:8123/workspace.html?project=tests/projects/inkstation`,

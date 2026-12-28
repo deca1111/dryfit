@@ -1,8 +1,9 @@
 // Ask Claude: the panel at the top right. dryfit does not talk to Claude by
 // itself: it writes the request, with what an agent needs to find this project
 // and drive this page (docs/agent.md), and opens Claude Code on it, or copies
-// it for any other agent. Claude then works through `python dryfit.py --ink`
-// (or a browser of its own) and the page shows it live (js/live.js).
+// it for any other agent. Claude starts with `python dryfit.py --welcome`, works
+// through `python dryfit.py --ink` (or a browser of its own), and the page shows
+// it live (js/live.js).
 //
 //   const claude = claudePanel(ctx)   ctx: see the call in js/main.js
 //   claude.ask('propose' | 'model' | 'replace' | 'fix' | …, detail)   opens it with that request
@@ -36,8 +37,8 @@ export function claudePanel(ctx) {
 
 ---
 This is about my dryfit project "${ctx.project().name}", in ${ctx.folder()}. It is open in my browser (${page()}) and I watch what you do there.
-dryfit is in ${root}. Read ${root}${sep}docs${sep}agent.md first: it says how to read and change the open project. No browser tool needed, this runs in my page:
-python "${root}${sep}dryfit.py"${port} --project "${ctx.folder()}" --ink "ink.state()"`;
+dryfit is in ${root}. Run this first: it says what dryfit can do, how this project stands and how to change it in my page (no browser tool needed, no need to read the docs or the source):
+python "${root}${sep}dryfit.py"${port} --welcome --project "${ctx.folder()}"`;
   }
 
   function ask(kind = null, detail = '') {
