@@ -113,7 +113,8 @@ toggle that is on stays down with its LED lit.
   everything; a selected volume also lights its edges. Several things can be
   selected at once and made a group; a group, or the perfboard, opens alone on
   screen (`docs/CONSTRUCTION.md`).
-- **The desk**: the mat (40 × 30 cm) lies on a wider desk; parts can be
+- **The desk**: the mat (40 × 30 cm, up to 120 × 90: *Cutting mat* in the
+  overview, `mat` in `dryfit.json`) lies on a wider desk; parts can be
   dragged off it. A bedside alarm clock behind the mat shows the simulated
   time (the real time without a simulation). It and the reference objects
   are *Objects on the desk* in the Show menu.

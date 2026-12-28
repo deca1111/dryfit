@@ -163,6 +163,10 @@ simulated hardware (in the spirit of Wokwi).
   perfboard alone: only through `refreshView()` / `placeInView()`, which set every
   `visible`; `userData.viewOff` marks what the view hides, so the checks of
   `ink` still count it.
+- The cutting mat: `js/mat-size.js` (its size, `mat` in `dryfit.json`, steps of 10 cm;
+  `node --test tests/mat.test.mjs`), `js/mat.js` (the desk and the mat, one repeated 5 cm
+  tile whatever the size), `placeMat()` in `main.js` (clock, blueprint, light, fog and
+  camera follow).
 - `js/shapes.js`: design volumes (box, cylinder, extrude with wall).
 - `docs/agent.md` is the one source of `--welcome` (`guide_page` in `dryfit.py`) and of
   `ink.help(topic)` (`js/help.js`): a new or changed call goes there.

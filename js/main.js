@@ -16,6 +16,8 @@ import { openStorage, getSession, openProject, createProject, saveProjectAs, wri
 import { libraryView, openPartSheet, closePartSheet } from './library-ui.js';
 import { deskClock as makeDeskClock } from './desk-clock.js';
 import { roomLight } from './room-light.js';
+import { cuttingMat } from './mat.js';
+import { matOf, setMat } from './mat-size.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -78,9 +80,9 @@ const firmwareFactory = await loadFirmware(store).catch((err) => { console.warn(
 let SIM = false;
 if (!BOARD_ID) document.body.classList.add('noboard');
 const D2R = Math.PI / 180;
-const MAT_W = 400, MAT_D = 300;
+let matSize = matOf(project); // the cutting mat, in mm (js/mat-size.js)
 // parts can leave the mat for the desk around it, up to here (x, z)
-const DESK_X = 560, DESK_Z = 380;
+const deskX = () => matSize[0] / 2 + 360, deskZ = () => matSize[1] / 2 + 230;
 const $ = (id) => document.getElementById(id);
 const fr = (x, d = 1) => x.toFixed(d);
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -136,47 +138,8 @@ function canvasTex(w, h, draw, repeat) {
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); }
   return t;
 }
-const woodTex = canvasTex(1024, 1024, (ctx, w, h) => {
-  ctx.fillStyle = '#5c3f28';
-  ctx.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 2) {
-    const v = Math.sin(y * 0.05) * 10 + Math.sin(y * 0.013) * 14 + Math.random() * 8;
-    ctx.fillStyle = `rgba(${v > 0 ? '255,220,180' : '20,10,5'},${Math.abs(v) / 120})`;
-    ctx.fillRect(0, y, w, 2);
-  }
-}, 3);
-const table = new THREE.Mesh(new THREE.PlaneGeometry(2400, 1800), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.75 }));
-table.rotation.x = -Math.PI / 2;
-table.position.y = -1;
-table.receiveShadow = true;
-scene.add(table);
-
-const matTex = canvasTex(2000, 1500, (ctx, w, h) => {
-  const s = w / MAT_W;
-  ctx.fillStyle = '#2a5a4a';
-  ctx.fillRect(0, 0, w, h);
-  for (let x = 0; x <= MAT_W; x += 10) {
-    ctx.fillStyle = x % 50 === 0 ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.13)';
-    ctx.fillRect(x * s - (x % 50 === 0 ? 1.5 : 0.75), 0, x % 50 === 0 ? 3 : 1.5, h);
-  }
-  for (let z = 0; z <= MAT_D; z += 10) {
-    ctx.fillStyle = z % 50 === 0 ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.13)';
-    ctx.fillRect(0, z * s - (z % 50 === 0 ? 1.5 : 0.75), w, z % 50 === 0 ? 3 : 1.5);
-  }
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
-  ctx.font = 'bold 22px system-ui, Arial';
-  for (let x = 50; x < MAT_W; x += 50) ctx.fillText(`${x / 10}`, x * s + 6, 26);
-  ctx.font = 'bold 26px system-ui, Arial';
-  ctx.fillText(`${project.name} · ${tr('1 square = 1 cm')}`, 24, h - 24);
-});
-const mat = new THREE.Mesh(new THREE.BoxGeometry(MAT_W, 1, MAT_D), [
-  ...Array(2).fill(new THREE.MeshStandardMaterial({ color: 0x1f4337 })),
-  new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.85 }),
-  ...Array(3).fill(new THREE.MeshStandardMaterial({ color: 0x1f4337 })),
-]);
-mat.position.y = -0.5;
-mat.receiveShadow = true;
-scene.add(mat);
+const mat = cuttingMat({ canvasTex, title: `${project.name} · ${tr('1 square = 1 cm')}` });
+scene.add(mat.group);
 
 // a bedside clock on the desk, behind the mat: the time of the simulation
 const deskClock = makeDeskClock(renderer.capabilities.getMaxAnisotropy());
@@ -814,7 +777,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const span = (k, max) => [Math.max(...home.map((h) => -max - h[k])), Math.min(...home.map((h) => max - h[k]))];
   drag = {
     hit, roots, home, add: adds(e), x: e.clientX, y: e.clientY, moved: false,
-    from: (floorPoint(e) || hit.point).clone(), dx: span('x', DESK_X), dz: span('z', DESK_Z),
+    from: (floorPoint(e) || hit.point).clone(), dx: span('x', deskX()), dz: span('z', deskZ()),
   };
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -1771,12 +1734,46 @@ $('show-menu').addEventListener('click', (e) => { // stays open: several can be 
   if (a === 'light') setLight();
 });
 
+// ---- the size of the cutting mat: what lies behind it, the light and the camera follow ----
+const matScale = () => Math.max(1, matSize[0] / 400, matSize[1] / 300);
+const wholeMat = (v) => ({ target: v.target, pos: v.target.clone().lerp(v.pos, matScale()) });
+let matBack = 0; // how far the clock, the dimmer and the blueprint have moved with its back edge
+function placeMat() {
+  matSize = matOf(project);
+  mat.resize(matSize);
+  const k = matScale(), by = (300 - matSize[1]) / 2 - matBack;
+  matBack += by;
+  deskClock.group.position.z += by;
+  room.group.position.z += by;
+  if (sheet) sheet.group.position.z += by;
+  if (sheet?.open) { camera.position.z += by; controls.target.z += by; } // the page being read stays under the eye
+  controls.maxDistance = 1100 * k;
+  scene.fog.near = 900 * k;
+  scene.fog.far = 1800 * k;
+  camera.far = 4000 * k;
+  camera.updateProjectionMatrix();
+  sun.position.set(140, 320, 180).multiplyScalar(k);
+  Object.assign(sun.shadow.camera, { left: -420 * k, right: 420 * k, top: 330 * k, bottom: -330 * k, near: 50 * k, far: 1000 * k });
+  sun.shadow.camera.updateProjectionMatrix();
+  $('mat-w').value = matSize[0] / 10;
+  $('mat-d').value = matSize[1] / 10;
+}
+async function resizeMat(size) {
+  const next = setMat({}, size);
+  if (next.some((v, i) => v !== matSize[i])) await editProject((pr) => { setMat(pr, next); });
+  return matSize;
+}
+for (const [id, k] of [['mat-w', 0], ['mat-d', 1]]) $(id).addEventListener('change', async (e) => {
+  await resizeMat(matSize.map((v, i) => (i === k ? Number(e.target.value) * 10 || v : v)));
+  placeMat(); // the field shows the size it got
+});
+
 // the camera on one side of the scene, or of what is open
 const SIDES = { top: [0, 1, 0.001], front: [0, 0.09, 1], back: [0, 0.09, -1], left: [-1, 0.09, 0], right: [1, 0.09, 0] };
 function lookFrom(side) {
   const alone = openId ? pickedRoots([openId]) : null;
-  if (!alone && side === 'iso') { goView(VIEW_3D); return; }
-  if (!alone && side === 'top') { goView(VIEW_TOP); return; }
+  if (!alone && side === 'iso') { goView(wholeMat(VIEW_3D)); return; }
+  if (!alone && side === 'top') { goView(wholeMat(VIEW_TOP)); return; }
   const roots = alone || Object.values(comps).filter((c) => c.dragRoot === c.id && !c.reference && c.group.visible);
   if (!roots.length) return;
   goView(frameOf(roots, side === 'iso' ? VIEW_3D.pos.clone().sub(VIEW_3D.target) : new THREE.Vector3(...SIDES[side])));
@@ -2630,6 +2627,7 @@ function syncProject(next, board = null) {
     if (!n || n.part !== prev.parts[id].part || JSON.stringify(n.params) !== JSON.stringify(prev.parts[id].params) || remade(n.part)) removePart(id);
   }
   project = next;
+  placeMat();
   clearWires();
   if (!BOARD_ID && boardIn(next)) { // a perfboard joins the project
     BOARD_ID = boardIn(next);
@@ -3240,8 +3238,9 @@ function freeSpot(partId) {
   const eye = sheet?.open || openBack ? { x: 0, z: 0 } : controls.target, spots = [];
   const taken = Object.values(comps).filter((c) => c.dragRoot === c.id && (c.group.visible || c.group.userData.viewOff))
     .map((c) => new THREE.Box3().setFromObject(c.group).expandByScalar(5));
-  for (let z = MAT_D / 2 - 20 - size.z / 2; z > -MAT_D / 2 + size.z / 2; z -= 10) {
-    for (let x = -MAT_W / 2 + 20 + size.x / 2; x < MAT_W / 2 - size.x / 2; x += 10) {
+  const [matW, matD] = matSize;
+  for (let z = matD / 2 - 20 - size.z / 2; z > -matD / 2 + size.z / 2; z -= 10) {
+    for (let x = -matW / 2 + 20 + size.x / 2; x < matW / 2 - size.x / 2; x += 10) {
       const b = new THREE.Box3(new THREE.Vector3(x - size.x / 2, 0, z - size.z / 2), new THREE.Vector3(x + size.x / 2, size.y, z + size.z / 2));
       if (!taken.some((t) => t.intersectsBox(b))) spots.push([x, 0, z]);
     }
@@ -3379,7 +3378,7 @@ function dropPoint(e) {
   raycaster.setFromCamera(pointer, camera);
   const p = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
   if (!p) return null;
-  return [THREE.MathUtils.clamp(p.x, -DESK_X, DESK_X), 0, THREE.MathUtils.clamp(p.z, -DESK_Z, DESK_Z)].map((v) => Math.round(v));
+  return [THREE.MathUtils.clamp(p.x, -deskX(), deskX()), 0, THREE.MathUtils.clamp(p.z, -deskZ(), deskZ())].map((v) => Math.round(v));
 }
 document.addEventListener('dragover', (e) => {
   if (!e.dataTransfer.types.includes(DND_TYPE) || !overScene(e)) return;
@@ -3692,7 +3691,7 @@ window.ink = installAgent({
   variantState: () => ({ name: currentVariant, edited: savedVariant ? !isScene(savedVariant) : !currentVariant && Object.values(comps).some((c) => c.dragRoot === c.id) }),
   getConfig, variantConfig, applyVariant, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   realPose, select, isGroup, leavesOf, makeGroup, ungroup, openThing, joinOpen, turnAround, settle, removeThings, duplicateThings, getGroups: () => groups, getPicked: () => picked, taken,
-  setMode, setShowWires, log, undo, redo, setLabels, setLight, light: () => room.level, frameView, refsShown: () => showRefs,
+  setMode, setShowWires, log, undo, redo, setLabels, setLight, light: () => room.level, resizeMat, matSize: () => [...matSize], frameView, refsShown: () => showRefs,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },
 });
 let settled = false; // the scene and its variant are known
@@ -3723,6 +3722,7 @@ window.ink.live = installLive({
     if (!sheet.open) goView({ pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target) });
   },
 }); // handy for poking around in the console
+placeMat();
 sheet.refresh();
 updateSteps();
 // a new project starts on its blueprint, which offers ways to begin

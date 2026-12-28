@@ -15,7 +15,8 @@ const SWEEP = Math.PI * 1.5; // from off to full
 const mix = THREE.MathUtils.lerp;
 
 export function roomLight({ scene, sun, sky, anisotropy = 4 }) {
-  const full = { sun: sun.intensity, sky: sky.intensity, env: scene.environmentIntensity, back: scene.background.clone(), fog: scene.fog.color.clone() };
+  const { background, fog } = scene; // a picture for the paper takes them out of the scene
+  const full = { sun: sun.intensity, sky: sky.intensity, env: scene.environmentIntensity, back: background.clone(), fog: fog.color.clone() };
   let level = 1, on = true; // the level is kept while the light is off
   let shown = 1; // what one sees, on its way to the level
 
@@ -26,8 +27,8 @@ export function roomLight({ scene, sun, sky, anisotropy = 4 }) {
     sun.intensity = full.sun * mix(0.012, 1, dim);
     sky.intensity = full.sky * mix(0.1, 1, dim);
     scene.environmentIntensity = full.env * mix(0.07, 1, dim);
-    scene.background.copy(full.back).multiplyScalar(mix(0.15, 1, dim));
-    scene.fog.color.copy(full.fog).multiplyScalar(mix(0.15, 1, dim));
+    background.copy(full.back).multiplyScalar(mix(0.15, 1, dim));
+    fog.color.copy(full.fog).multiplyScalar(mix(0.15, 1, dim));
     scene.userData.light = mix(0.04, 1, dim); // for what only reflects light but is drawn as if it glowed (the e-paper)
   }
 
