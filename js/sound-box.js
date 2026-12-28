@@ -12,7 +12,7 @@ import { KINDS, readSound, samplesOf } from './sounds.js';
 const GAP = 40; // ms between two short noises of a part: the clock may run at a day a second
 
 export function soundBox() {
-  let audio = null, out = null, on = true, waking = false;
+  let audio = null, out = null, crisp = null, on = true, waking = false;
   const made = new Map(); // short noises already computed
   const voices = new Map(); // id -> the noise that lasts, being played
   const playing = new Set(); // the parts that sound now, heard or not
@@ -24,6 +24,10 @@ export function soundBox() {
       audio = new AudioContext();
       out = audio.createDynamicsCompressor(); // several parts at once do not saturate
       out.connect(audio.destination);
+      // the hits go through a limiter that lets their attack through: it is what makes them hard
+      crisp = audio.createDynamicsCompressor();
+      Object.entries({ threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.05 }).forEach(([k, v]) => { crisp[k].value = v; });
+      crisp.connect(audio.destination);
     }
     if (audio.state !== 'running' && !waking) { waking = true; audio.resume().catch(() => {}).finally(() => { waking = false; }); }
     return audio;
@@ -42,25 +46,39 @@ export function soundBox() {
     }
     const src = audio.createBufferSource();
     src.buffer = made.get(key);
-    src.connect(out);
+    const { loud } = KINDS[sound.kind];
+    if (loud) src.playbackRate.value = 0.97 + Math.random() * 0.06; // never twice quite the same
+    src.connect(loud ? crisp : out);
     src.start(wait ? audio.currentTime + wait : 0);
   }
+  const bright = ({ tone }, hz) => Math.min(12000, hz * (tone.cut || 4));
   function start(sound, hz) {
-    const { tone } = KINDS[sound.kind], osc = audio.createOscillator(), soft = audio.createBiquadFilter(), gain = audio.createGain();
-    osc.type = tone.wave;
-    osc.frequency.value = hz;
+    const kind = KINDS[sound.kind], { tone } = kind, now = audio.currentTime, all = [];
+    const osc = (type, f) => { const o = audio.createOscillator(); o.type = type; o.frequency.value = f; all.push(o); return o; };
+    const soft = audio.createBiquadFilter(), gate = audio.createGain(), gain = audio.createGain();
+    const notes = [1, ...(tone.second ? [tone.second] : [])].map((times) => ({ times, osc: osc(tone.wave, hz * times) }));
+    for (const n of notes) n.osc.connect(soft);
     soft.type = 'lowpass';
-    soft.frequency.value = Math.min(12000, hz * 4);
+    soft.frequency.value = bright(kind, hz);
     gain.gain.value = 0;
-    gain.gain.setTargetAtTime(tone.level * sound.volume, audio.currentTime, tone.fade / 1000);
-    osc.connect(soft).connect(gain).connect(out);
-    osc.start();
-    return { osc, soft, gain, hz, sound };
+    gain.gain.setTargetAtTime(tone.level * sound.volume, now, tone.fade / 1000);
+    soft.connect(gate).connect(gain).connect(out);
+    const by = (o, amount, to) => { const g = audio.createGain(); g.gain.value = amount; o.connect(g).connect(to); return g; };
+    if (tone.beat) { gate.gain.value = 0.5; by(osc('square', tone.beat), 0.5, gate.gain); }
+    const sweeps = tone.sweep ? notes.map((n) => by(osc('triangle', tone.sweep.hz), hz * tone.sweep.by, n.osc.frequency)) : [];
+    for (const o of all) o.start();
+    const glide = (param, v) => param.setTargetAtTime(v, audio.currentTime, 0.005);
+    return { all, gain, hz, sound, tune(to) {
+      for (const n of notes) glide(n.osc.frequency, to * n.times);
+      for (const s of sweeps) glide(s.gain, to * tone.sweep.by);
+      glide(soft.frequency, bright(kind, to));
+      this.hz = to;
+    } };
   }
   function stop(v, at = audio.currentTime) {
     const fade = KINDS[v.sound.kind].tone.fade / 1000;
     v.gain.gain.setTargetAtTime(0, at, fade);
-    v.osc.stop(at + fade * 6);
+    for (const o of v.all) o.stop(at + fade * 6);
   }
   function silence() { for (const v of voices.values()) stop(v); voices.clear(); }
 
@@ -82,7 +100,7 @@ export function soundBox() {
         if (!playing.has(id)) { playing.add(id); note(id, 'sounding'); }
         const v = voices.get(id);
         if (v && v.sound === inst.sound) {
-          if (v.hz !== hz) { v.hz = hz; v.osc.frequency.setTargetAtTime(hz, audio.currentTime, 0.005); v.soft.frequency.setTargetAtTime(Math.min(12000, hz * 4), audio.currentTime, 0.005); }
+          if (v.hz !== hz) v.tune(hz);
         } else if (ready()) { if (v) stop(v); voices.set(id, start(inst.sound, hz)); }
       }
       for (const id of playing) if (!sim.parts[id]) playing.delete(id); // it left the project
@@ -93,9 +111,9 @@ export function soundBox() {
       if (error) throw new Error(error);
       if (!sound || !ready()) return;
       const { hits, tone } = KINDS[sound.kind];
-      if (tone) stop(start(sound, sound.hz), audio.currentTime + 0.1 + tone.fade / 250);
+      if (tone) stop(start(sound, sound.hz), audio.currentTime + (tone.beat || tone.sweep ? 1.2 : 0.4) + tone.fade / 250);
       else if (hits.press) hit(sound, 'press');
-      else { hit(sound, 'on'); hit(sound, 'off', 0.45); }
+      else { hit(sound, 'on'); hit(sound, 'off', 0.6); }
     },
     // heard: false until someone has clicked in the page
     state: () => ({ on, heard: on && audio?.state === 'running', playing: [...playing], last: [...last] }),

@@ -234,12 +234,15 @@ my-project/
   reads what sounds and the last noises (`heard` is false until the user has clicked in
   the page: the browser keeps it silent).
 - Which sound a part makes is `sound` in its `part.json`, or in a stand-in
-  (`ink.standin('own/fan', {sound: 'motor'})`): `'button'`, `'switch'`, `'knob'`, `'relay'`,
-  `'buzzer'`, `'motor'`, or tuned: `{kind: 'buzzer', hz: 2300, volume: 0.6}`. Nothing else
+  (`ink.standin('own/fan', {sound: 'motor'})`): `'button'`, `'push'` (a big
+  one), `'switch'` (a rocker), `'toggle'` (a heavy lever), `'key'`, `'estop'`, `'knob'`,
+  `'relay'`, `'motor'`, and four buzzers: `'buzzer'` (steady), `'beeper'`, `'siren'`,
+  `'buzz'` (harsh), or tuned: `{kind: 'buzzer', hz: 2300, volume: 0.6}`. Nothing else
   to write: the part gets its control in the simulation.
 - `firmware/stub.js` drives such a part: `sim.parts.relay1.set(true)`, and for a buzzer or
   a motor `.set(true)`, `.tone(440)` (Hz, 0 to stop), `.beep(200)` (ms of real time,
-  whatever the speed of the clock). Relay, buzzer and motor are still when nothing is powered.
+  whatever the speed of the clock), `.play('siren')`. Which one the 12 mm buzzer is:
+  `ink.set('bz', {sound: 'siren'})`. Relay, buzzer and motor are still when nothing is powered.
 
 ### page: Running code in the page
 `--ink "code"` · `--ink -` (from the standard input) · `--out scene.png` · `ink.help('topic')`

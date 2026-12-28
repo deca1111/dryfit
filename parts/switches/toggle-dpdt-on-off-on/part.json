@@ -11,7 +11,7 @@
   ],
   "description": "Two-pole toggle switch with a centre off, for a 12 mm panel hole, six lugs. Each pole (P1, P2) joins COM to its A lug, on the left, or to its B lug, on the right; as in any toggle the lugs in contact are on the side opposite the lever. Pole 2 is the front row.",
   "behavior": true,
-  "sound": { "kind": "switch", "hz": 1300 },
+  "sound": "toggle",
   "pins": {
     "P1 COM": {
       "role": "switch"

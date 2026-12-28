@@ -20,6 +20,6 @@ export function build() {
   const ring = mesh(new THREE.TorusGeometry(8, 0.6, 8, 36), MAT.silver, 0, 62, 15);
   ring.rotation.set(0.5, 0.5, 0);
   lock.add(ring);
-  const setOn = (v) => { lock.rotation.y = v ? -Math.PI / 2 : 0; };
+  const setOn = (v) => { lock.rotation.y = -v * Math.PI / 2; };
   return { group: g, anchors, setOn };
 }

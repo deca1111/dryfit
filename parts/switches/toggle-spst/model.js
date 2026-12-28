@@ -17,7 +17,7 @@ export function build() {
   lever.position.set(0, 29, 0);
   lever.add(mesh(new THREE.CylinderGeometry(2.7, 1.7, 13, 20), MAT.silver, 0, 6.5, 0), mesh(new THREE.SphereGeometry(2.7, 20, 12), MAT.silver, 0, 13, 0));
   g.add(lever);
-  const setOn = (v) => { lever.rotation.x = v ? -0.4 : 0.4; }; // on: towards the back
+  const setOn = (v) => { lever.rotation.x = 0.4 - 0.8 * v; }; // on: towards the back
   setOn(false);
   return { group: g, anchors, setOn };
 }

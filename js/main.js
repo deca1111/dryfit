@@ -391,11 +391,11 @@ mountBoard();
 // a part's behaviour in the simulation, if its library part has one; kept when
 // the part is only built again with the same options (it keeps its state)
 function attachBehavior(id, partId, def = {}) {
-  const { sound, error } = readSound(lib.meta(partId).sound);
-  if (error) console.warn(`${partId}: ${error}`);
-  const mod = lib.behavior(partId) || (sound && partWithSound(sound));
   const declared = lib.meta(partId).options || {};
   const options = { ...Object.fromEntries(Object.entries(declared).map(([k, o]) => [k, o.default])), ...optionsOf(id) };
+  const { sound, error } = readSound(options.sound ?? lib.meta(partId).sound);
+  if (error) console.warn(`${partId}: ${error}`);
+  const mod = lib.behavior(partId) || (sound && partWithSound(sound));
   const key = JSON.stringify([partId, options, def.params || {}, sound]);
   const old = sim.parts[id];
   if (old && old.key === key) return old;

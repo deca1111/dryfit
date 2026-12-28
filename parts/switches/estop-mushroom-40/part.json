@@ -13,7 +13,7 @@
   ],
   "description": "Red latching mushroom button for a 22 mm panel hole, twist to release, with two normally closed contact blocks (red-brown) on screw terminals.",
   "behavior": true,
-  "sound": { "kind": "switch", "hz": 800 },
+  "sound": "estop",
   "pins": {
     "1a": {
       "role": "switch"

@@ -15,7 +15,7 @@ export function build() {
   off.rotation.x = Math.PI / 2;
   rocker.add(on, off);
   g.add(rocker);
-  const setOn = (v) => { rocker.rotation.z = v ? -0.2 : 0.2; };
+  const setOn = (v) => { rocker.rotation.z = 0.2 - 0.4 * v; };
   setOn(true);
   const anchors = { 1: anchor(-3.5, 1.5, 0, -1, 0, 0), 2: anchor(3.5, 1.5, 0, 1, 0, 0) };
   return { group: g, anchors, setOn };

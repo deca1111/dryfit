@@ -379,7 +379,7 @@ open a pull request. `CONTRIBUTING.md` will walk through it.
   battery side, every other part behind the switches. It integrates each
   part's current between events. Reading the netlist instead is a later step.
 - A part's sound is data too: `"sound"` in its `part.json` or in a stand-in names a kind
-  (`js/sounds.js`: button, switch, knob, relay, buzzer, motor), its pitch and its volume. The
+  (`js/sounds.js`: button, switch, toggle, key, estop, relay, buzzer…), its pitch and its volume. The
   behaviour says when; a part with a sound and no `behavior.js` gets a small one. The
   sounds are computed (Web Audio, `js/sound-box.js`), no sound file.
 - A project's `firmware/stub.js` (one file, no imports) plays the firmware:

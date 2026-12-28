@@ -193,7 +193,8 @@ simulated hardware (in the spirit of Wokwi).
   built from the behaviours' readouts and controls. `ink.sim()` reads and
   drives it. Sounds: `js/sounds.js` (pure logic: the kinds a `part.json` names in `sound`,
   the behaviour of a part that has only that; `node --test tests/sounds.test.mjs`),
-  `js/sound-box.js` (plays them; `ink.sound`, Show menu). The info texts of a project's parts are `info` in its
+  `js/sound-box.js` (plays them; `ink.sound`, Show menu), `parts/switches/motion.js` (how a
+  control snaps over, in time with its sound). The info texts of a project's parts are `info` in its
   `dryfit.json`.
 - The inkstation project lives in its own repo, `../inkstation/hardware/dryfit/`
   (`python dryfit.py ../inkstation/hardware/dryfit`; commit it there, in that
