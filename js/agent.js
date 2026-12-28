@@ -9,6 +9,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { patchBoard } from './project.js';
 import { tr } from './i18n.js';
 import { help } from './help.js';
+import { findPath } from './cable-router.js';
 
 const D2R = Math.PI / 180;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -403,17 +404,20 @@ export function installAgent(ctx) {
     const solid = roots({ shapes: true }).filter((c) => c.shape && !c.shape.wall && !HOLE.test(c.shape.name));
     const obs = [...roots(), ...solid].flatMap((c) => obbs(c, 0.9));
     const p = new THREE.Vector3(), d = new THREE.Vector3();
-    for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) {
-      p.set(box.min.x + (i + 0.5) * CELL, box.min.y + (j + 0.5) * CELL, box.min.z + (k + 0.5) * CELL);
-      if (!inside(p)) continue;
-      let blocked = false;
-      for (const b of obs) {
-        if (!b.aabb.containsPoint(p)) continue;
+    const put = (i, j, k) => p.set(box.min.x + (i + 0.5) * CELL, box.min.y + (j + 0.5) * CELL, box.min.z + (k + 0.5) * CELL);
+    // each obstacle fills the cells around it, rather than each cell trying every obstacle
+    const taken = new Uint8Array(free.length);
+    for (const b of obs) {
+      const lo = [0, 1, 2].map((a) => Math.max(0, Math.floor((b.aabb.min.getComponent(a) - box.min.getComponent(a)) / CELL - 0.5)));
+      const hi = [0, 1, 2].map((a) => Math.min(n[a] - 1, Math.ceil((b.aabb.max.getComponent(a) - box.min.getComponent(a)) / CELL - 0.5)));
+      for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) {
+        const c = (i * n[1] + j) * n[2] + k;
+        if (taken[c] || !b.aabb.containsPoint(put(i, j, k))) continue;
         d.subVectors(p, b.center);
-        if (b.axes.every((a, ai) => Math.abs(d.dot(a)) <= b.half[ai])) { blocked = true; break; }
+        if (b.axes.every((a, ai) => Math.abs(d.dot(a)) <= b.half[ai])) taken[c] = 1;
       }
-      if (!blocked) free[(i * n[1] + j) * n[2] + k] = 1;
     }
+    for (let i = 0, c = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++, c++) if (!taken[c] && inside(put(i, j, k))) free[c] = 1;
     const idx = (v) => [0, 1, 2].map((a) => Math.floor((v.getComponent(a) - box.min.getComponent(a)) / CELL));
     const at = (i, j, k) => (i >= 0 && j >= 0 && k >= 0 && i < n[0] && j < n[1] && k < n[2] ? free[(i * n[1] + j) * n[2] + k] : 0);
     const center = (i, j, k) => new THREE.Vector3(box.min.x + (i + 0.5) * CELL, box.min.y + (j + 0.5) * CELL, box.min.z + (k + 0.5) * CELL);
@@ -430,34 +434,18 @@ export function installAgent(ctx) {
     }
     return best;
   }
-  function astar(G, s, g) {
-    const [nx, ny, nz] = G.n, id = (i, j, k) => (i * ny + j) * nz + k;
-    const start = id(...s), goal = id(...g);
-    const cost = new Float32Array(nx * ny * nz).fill(Infinity), from = new Int32Array(nx * ny * nz).fill(-1);
-    const h = (c) => { const k = c % nz, j = ((c - k) / nz) % ny, i = (c - k - j * nz) / (nz * ny); return Math.hypot(i - g[0], j - g[1], k - g[2]); };
-    const heap = [[h(start), start]];
-    cost[start] = 0;
-    const push = (e) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-    while (heap.length) {
-      const [, c] = pop();
-      if (c === goal) break;
-      const k = c % nz, j = ((c - k) / nz) % ny, i = (c - k - j * nz) / (nz * ny);
-      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (let dk = -1; dk <= 1; dk++) {
-        if (!di && !dj && !dk) continue;
-        if (!G.at(i + di, j + dj, k + dk)) continue;
-        const nc = id(i + di, j + dj, k + dk), nd = cost[c] + Math.hypot(di, dj, dk);
-        if (nd < cost[nc]) { cost[nc] = nd; from[nc] = c; push([nd + h(nc), nc]); }
-      }
+  // The list of cables and the blueprint both ask for the routes after each change:
+  // while the free room is the same, a path already found is still the one.
+  let known = null; // { G, key, free, paths }: the last grid, its paths by their two ends
+  function pathIn(G, s, g) {
+    const key = [G.n, G.center(0, 0, 0).toArray()].join('|');
+    if (known?.G !== G) {
+      const same = known?.key === key && G.free.every((v, i) => v === known.free[i]);
+      known = { G, key, free: G.free, paths: same ? known.paths : new Map() };
     }
-    if (from[goal] < 0 && start !== goal) return null;
-    const path = [];
-    for (let c = goal; c >= 0; c = from[c]) {
-      const k = c % nz, j = ((c - k) / nz) % ny, i = (c - k - j * nz) / (nz * ny);
-      path.unshift(G.center(i, j, k));
-      if (c === start) break;
-    }
-    return path;
+    const ends = `${s}|${g}`;
+    if (!known.paths.has(ends)) known.paths.set(ends, findPath(G, s, g));
+    return known.paths.get(ends)?.map((c) => G.center(...c)) ?? null;
   }
   // straighten the grid path: keep a point only when the next one can't be seen
   function pull(G, pts) {
@@ -485,7 +473,7 @@ export function installAgent(ctx) {
     let n = 0;
     for (const w of ws) {
       const s = nearestFree(G, w.ends.a1), g = nearestFree(G, w.ends.b1);
-      const path = s && g ? astar(G, s, g) : null;
+      const path = s && g ? pathIn(G, s, g) : null;
       w.blocked = !path;
       if (!path) { w.route = null; continue; }
       const pts = pull(G, path);

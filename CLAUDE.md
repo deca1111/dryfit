@@ -175,7 +175,8 @@ simulated hardware (in the spirit of Wokwi).
   route, cables, check, project, library, add/removePart, connect/disconnect/
   connections/sheet, wire/unwire/cable, item/mount/unmount/net/runs, group/ungroup/open/duplicate). `ink.run(path)`
   looks in the project first, then in the app. Cable router: 2.5 mm voxel grid
-  inside the thickest-walled volume, A* on 26 neighbours, then string pulling.
+  inside the thickest-walled volume, A* on 26 neighbours, then string pulling;
+  the search is `js/cable-router.js` (pure logic, `node --test tests/cable-router.test.mjs`).
 - `js/live.js`: client side of the live sync (ignores the scenes of other
   projects; reloads `dryfit.json` when another browser changed it).
 - `js/sim.js`: the simulation engine (clock, room, one-battery power model:
