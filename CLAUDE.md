@@ -188,6 +188,8 @@ simulated hardware (in the spirit of Wokwi).
 - `tests/projects/no-board/`: a project without perfboard or simulation, to
   check the engine holds no inkstation content
   (`http://localhost:8123/workspace.html?project=tests/projects/no-board`).
+- `.github/workflows/tests.yml` runs `node --test tests/*.test.mjs` on every pull request
+  and push to `main`; run it before pushing.
 - `tests/baseline/`: regression baseline for the migration. `capture.js`
   runs with the frozen copy open
   (`workspace.html?project=tests/projects/inkstation`), loads every variant of
