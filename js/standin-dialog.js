@@ -1,18 +1,19 @@
 // "My part is not here": the dialog that makes a stand-in (js/standin-plan.js),
 // with its picture drawn as one types.
 //
-//   await standinDialog({ def, name, claude }) → { def } | { claude: text } | null
+//   await standinDialog({ def, name, claude, listen }) → { def } | { claude: text } | null
 //      def: a stand-in to change; name: what was searched for; claude: true
-//      offers to ask Claude for the real model instead
+//      offers to ask Claude for the real model instead; listen(sound) plays one
 import { checkStandin, PITCH } from './standin-plan.js';
 import { buildStandin } from './standin.js';
 import { renderGroup, THUMB_PX_PER_MM } from './thumbs.js';
+import { KINDS } from './sounds.js';
 import { esc } from './library-ui.js';
 import { tr, listText } from './i18n.js';
 
-export function standinDialog({ def = null, name = '', claude = false } = {}) {
+export function standinDialog({ def = null, name = '', claude = false, listen = () => {} } = {}) {
   return new Promise((resolve) => {
-    const dlg = document.createElement('dialog'), [w, d, h] = def?.size || ['', '', ''];
+    const dlg = document.createElement('dialog'), [w, d, h] = def?.size || ['', '', ''], kind = def?.sound?.kind || def?.sound || '';
     dlg.className = 'panel project-dialog standin';
     const num = (k, label, v, hint) => `<label class="num"><span>${label}</span><input name="${k}" type="number" min="0.1" max="400" step="0.1" value="${v}" placeholder="${hint}" required><em>mm</em></label>`;
     dlg.innerHTML = `<form method="dialog">
@@ -24,13 +25,14 @@ export function standinDialog({ def = null, name = '', claude = false } = {}) {
           <label>${tr('Pins along the front, left to right')}<input name="pins" class="text" spellcheck="false" autocomplete="off" value="${esc((def?.pins || []).join(' '))}" placeholder="${tr('VCC GND SCL SDA')}"></label>
           <label>${tr('Pins along the back, if it has two rows')}<input name="pins2" class="text" spellcheck="false" autocomplete="off" value="${esc((def?.pins2 || []).join(' '))}"></label>
           <label class="check"><input type="checkbox" name="grid" ${def && !def.grid && def.pins.length ? '' : 'checked'}><span>${tr('Its pins fit the holes of a perfboard ({PITCH} mm apart)', { PITCH })}</span></label>
+          <label>${tr('The sound it makes in the simulation')}<select name="sound"><option value="">${tr('None')}</option>${Object.entries(KINDS).map(([k, s]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${tr(s.label)}</option>`).join('')}</select></label>
         </div><div class="standin-pic" aria-hidden="true"></div></div>
         <p class="error" role="status"></p>
         <div class="dlg-actions">${claude ? `<button type="button" class="ask" title="${tr('Claude models the real part from its datasheet or your photos, for the library')}"><svg class="ico"><use href="#i-spark"/></svg><span>${tr('Ask Claude for the real one')}</span></button>` : ''}<button type="button" class="cancel">${tr('Cancel')}</button><button class="primary" type="submit">${def ? tr('Change it') : tr('Add it')}</button></div>
       </form>`;
     document.body.appendChild(dlg);
     const f = dlg.querySelector('form'), v = (k) => f.elements[k].value.trim(), pic = dlg.querySelector('.standin-pic'), err = dlg.querySelector('.error');
-    const read = () => checkStandin({ name: v('name'), size: [v('w'), v('d'), v('h')], pins: v('pins'), pins2: v('pins2'), grid: f.elements.grid.checked });
+    const read = () => checkStandin({ name: v('name'), size: [v('w'), v('d'), v('h')], pins: v('pins'), pins2: v('pins2'), grid: f.elements.grid.checked, sound: v('sound') === kind ? def?.sound : v('sound') }); // kept as it was tuned
     const sized = () => v('w') && v('d') && v('h');
     const done = (r) => { dlg.close(); dlg.remove(); resolve(r); };
     function update() {
@@ -41,6 +43,7 @@ export function standinDialog({ def = null, name = '', claude = false } = {}) {
       pic.innerHTML = `<img src="${t.url}" alt="" width="${Math.round(t.w * k)}">`;
     }
     f.addEventListener('input', update);
+    f.elements.sound.addEventListener('change', () => listen(v('sound')));
     f.addEventListener('submit', (e) => { e.preventDefault(); const r = read(); if (r.error) err.textContent = r.error; else done({ def: r.def }); });
     dlg.querySelector('.cancel').addEventListener('click', () => done(null));
     dlg.querySelector('.ask')?.addEventListener('click', () => {

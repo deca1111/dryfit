@@ -101,7 +101,7 @@ and **Build** (making it for real; its light is green once Check finds nothing).
   Ctrl+D duplicates, Delete removes.
 - **Run** (when the project has a simulation): the bench is powered (a green
   glow runs around it), the clock and the firmware stub run, click a switch
-  or a button to use it; the left panel shows what each part does, and the
+  or a button to use it (it clicks, a buzzer sounds; **Show** mutes them); the left panel shows what each part does, and the
   alarm clock on the desk follows the simulated time. **Stop** goes back to
   building.
 - **View** and **Show**, at the bottom: where you look from, and what is drawn

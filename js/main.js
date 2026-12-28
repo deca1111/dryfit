@@ -16,6 +16,8 @@ import { openStorage, getSession, openProject, createProject, saveProjectAs, wri
 import { libraryView, openPartSheet, closePartSheet } from './library-ui.js';
 import { deskClock as makeDeskClock } from './desk-clock.js';
 import { roomLight } from './room-light.js';
+import { readSound, partWithSound } from './sounds.js';
+import { soundBox } from './sound-box.js';
 import { cuttingMat } from './mat.js';
 import { matOf, setMat } from './mat-size.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
@@ -164,6 +166,13 @@ function setLight(v) {
 // Parts
 // =====================================================================
 const sim = new Simulation({ log: (msg, kind) => log(tr(msg), kind) });
+const sounds = soundBox();
+sim.on((type, d) => { if (type === 'sound') sounds.play(d.id, sim.parts[d.id]?.sound, d.what); });
+function setSound(on) {
+  sounds.on = on;
+  litShow('sound', sounds.on);
+  savePrefs();
+}
 let panel = null; // the simulation panel, built once the firmware is in place
 
 const comps = {};
@@ -353,16 +362,19 @@ mountBoard();
 // a part's behaviour in the simulation, if its library part has one; kept when
 // the part is only built again with the same options (it keeps its state)
 function attachBehavior(id, partId, def = {}) {
-  const mod = lib.behavior(partId);
+  const { sound, error } = readSound(lib.meta(partId).sound);
+  if (error) console.warn(`${partId}: ${error}`);
+  const mod = lib.behavior(partId) || (sound && partWithSound(sound));
   const declared = lib.meta(partId).options || {};
   const options = { ...Object.fromEntries(Object.entries(declared).map(([k, o]) => [k, o.default])), ...optionsOf(id) };
-  const key = JSON.stringify([partId, options, def.params || {}]);
+  const key = JSON.stringify([partId, options, def.params || {}, sound]);
   const old = sim.parts[id];
   if (old && old.key === key) return old;
   if (!mod) { if (old) sim.remove(id); return null; }
   const inst = mod.create({ id, part: partId, options, params: def.params || {}, sim, label: def.label ?? lib.meta(partId).name, comp: () => comps[id] });
   if (!inst) { if (old) sim.remove(id); return null; }
   inst.key = key;
+  inst.sound = sound;
   sim.add(id, inst);
   return inst;
 }
@@ -1732,6 +1744,7 @@ $('show-menu').addEventListener('click', (e) => { // stays open: several can be 
   if (a === 'wires') setShowWires(!showWires);
   if (a === 'refs') showReference(!showRefs);
   if (a === 'light') setLight();
+  if (a === 'sound') setSound(!sounds.on);
 });
 
 // ---- the size of the cutting mat: what lies behind it, the light and the camera follow ----
@@ -3058,7 +3071,7 @@ function libraryCards() {
 }
 // a part the library does not have: a stand-in, or Claude for the real model
 async function newStandin(name = $('lib-search').value.trim()) {
-  const r = await standinDialog({ name, claude: true });
+  const r = await standinDialog({ name, claude: true, listen: sounds.listen });
   if (r?.claude) claude.ask('model', r.claude);
   if (!r?.def) return;
   const id = ownId(r.def.name, lib.parts);
@@ -3068,7 +3081,7 @@ async function newStandin(name = $('lib-search').value.trim()) {
   } catch (err) { flash(tr('Cannot make it: {error}.', { error: err.message })); }
 }
 async function changeStandin(id) {
-  const r = await standinDialog({ def: project.library[id] });
+  const r = await standinDialog({ def: project.library[id], listen: sounds.listen });
   if (r?.def) try { await setStandin(id, r.def); flash(tr('{name} is changed, wherever it is used.', { name: r.def.name }), 'ok'); } catch (err) { flash(tr('Cannot change it: {error}.', { error: err.message })); }
 }
 const usesOf = (pr, part) => [...Object.entries(pr.parts), ...Object.values(pr.parts).flatMap((p) => Object.entries(p.items || {}))].filter(([, d]) => d.part === part).map(([id]) => id);
@@ -3453,6 +3466,7 @@ function frame(now) {
   const time = clock.elapsedTime;
 
   if (SIM) simFrame(now, dt);
+  sounds.frame(sim);
   if (deskClock.group.visible) deskClock.update(SIM ? new Date(sim.t * 1000) : new Date(), SIM ? mode !== 'design' && speed > 0 : true);
 
   if (flipT !== flipTarget) {
@@ -3651,7 +3665,7 @@ function savePrefs() {
   document.querySelectorAll('#left details[data-sec]').forEach((d) => { open[d.dataset.sec] = d.open; });
   if (volumesOpen !== null) open.vols = volumesOpen;
   localStorage.setItem(PREFS_KEY, JSON.stringify({
-    mode, wires: showWires, mug: showRefs, light: { on: room.level > 0, level: room.kept }, labels, xray, log: !$('log').classList.contains('collapsed'),
+    mode, wires: showWires, mug: showRefs, light: { on: room.level > 0, level: room.kept }, sound: sounds.on, labels, xray, log: !$('log').classList.contains('collapsed'),
     lib: libOpen,
     speed: mode === 'design' ? speedBeforeDesign : speed, open,
     camera: ((c) => ({ pos: c.pos.toArray(), target: c.target.toArray() }))(guideBack || sheet?.back || openBack || { pos: camera.position, target: controls.target }),
@@ -3669,6 +3683,7 @@ function savePrefs() {
     if (p.wires !== undefined) setShowWires(p.wires);
     if (p.mug !== undefined) showReference(p.mug);
     if (p.light) { room.restore(p.light); litShow('light', p.light.on); }
+    if (p.sound !== undefined) setSound(p.sound);
     if (p.log !== undefined) setLogOpen(p.log);
     if (p.labels !== undefined) setLabels(p.labels);
     if (p.xray && board) { xray = true; litShow('xray', true); board.setXray(true); }
@@ -3691,7 +3706,7 @@ window.ink = installAgent({
   variantState: () => ({ name: currentVariant, edited: savedVariant ? !isScene(savedVariant) : !currentVariant && Object.values(comps).some((c) => c.dragRoot === c.id) }),
   getConfig, variantConfig, applyVariant, addShape, removeShape, saveShapes, saveLayout, rebuildWiresFor, updateFootprint, updateDesignUi,
   realPose, select, isGroup, leavesOf, makeGroup, ungroup, openThing, joinOpen, turnAround, settle, removeThings, duplicateThings, getGroups: () => groups, getPicked: () => picked, taken,
-  setMode, setShowWires, log, undo, redo, setLabels, setLight, light: () => room.level, resizeMat, matSize: () => [...matSize], frameView, refsShown: () => showRefs,
+  setMode, setShowWires, log, undo, redo, setLabels, setLight, light: () => room.level, sounds, setSound, resizeMat, matSize: () => [...matSize], frameView, refsShown: () => showRefs,
   setCamera(pos, target) { camAnim = null; camera.position.copy(pos); controls.target.copy(target); controls.update(); savePrefs(); },
 });
 let settled = false; // the scene and its variant are known

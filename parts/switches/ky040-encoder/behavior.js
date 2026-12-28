@@ -5,8 +5,9 @@ export function create({ id, comp, sim, label }) {
   let until = 0;
   const self = {
     steps: 0,
-    turn(n) { self.steps += n; },
+    turn(n) { self.steps += n; sim.sound(id, 'step'); },
     press() {
+      sim.sound(id, 'press');
       until = performance.now() + 180;
       sim.log(tr('{name}: pressed', { name: label }));
       sim.firmware?.press?.(id);

@@ -12,6 +12,7 @@
   ],
   "description": "Momentary push button with a 33 mm square bezel and a green lens, held by a round nut under the panel. The contact and lamp holder underneath is simplified: it was off in the photos.",
   "behavior": true,
+  "sound": { "kind": "button", "hz": 1700 },
   "pins": {
     "1": {
       "role": "switch"

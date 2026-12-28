@@ -12,6 +12,7 @@
   ],
   "description": "Rotary encoder with a push button on a small black board, bare metal D shaft and its nut; a 5-pin header.",
   "behavior": true,
+  "sound": "knob",
   "pins": {
     "CLK": {
       "role": "gpio"

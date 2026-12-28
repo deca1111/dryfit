@@ -9,6 +9,7 @@
     "sound"
   ],
   "description": "Round black buzzer, 12 mm across, on two pins 7.6 mm apart.",
+  "sound": "buzzer",
   "pins": {
     "+": {
       "role": "power"

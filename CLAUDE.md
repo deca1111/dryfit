@@ -188,7 +188,9 @@ simulated hardware (in the spirit of Wokwi).
   `firmware/stub.js` (one file, no imports) plays the firmware: inkstation's
   wake cycle and e-paper drawing. `js/sim-panel.js`: the simulation panel,
   built from the behaviours' readouts and controls. `ink.sim()` reads and
-  drives it. The info texts of a project's parts are `info` in its
+  drives it. Sounds: `js/sounds.js` (pure logic: the kinds a `part.json` names in `sound`,
+  the behaviour of a part that has only that; `node --test tests/sounds.test.mjs`),
+  `js/sound-box.js` (plays them; `ink.sound`, Show menu). The info texts of a project's parts are `info` in its
   `dryfit.json`.
 - The inkstation project lives in its own repo, `../inkstation/hardware/dryfit/`
   (`python dryfit.py ../inkstation/hardware/dryfit`; commit it there, in that

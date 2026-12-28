@@ -11,6 +11,7 @@
     "screw-terminals"
   ],
   "description": "One-channel relay board (IDUINO, blue Songle relay): S, + and - on a 3-pin header, a 3-way screw terminal on the other side: COM in the middle, NO on the side of the - pin. The maker's example drives it with a high level: check yours before relying on it.",
+  "sound": "relay",
   "pins": {
     "S": {
       "role": "gpio"

@@ -823,6 +823,12 @@ export function installAgent(ctx) {
       if (s.firmware) out.firmware = text(s.firmware);
       return out;
     },
+    // the sounds of the parts: sound() reads them (what sounds, the last noises), sound(false)
+    // mutes them, sound('relay') or sound({ kind: 'buzzer', hz: 2300 }) lets the user hear one
+    sound(v) {
+      if (typeof v === 'boolean') ctx.setSound(v); else if (v !== undefined) ctx.sounds.listen(v);
+      return ctx.sounds.state();
+    },
     // the parts library: ids, or one part's metadata (pins, description)
     library: (id) => (id ? ctx.lib.meta(id) : ctx.lib.ids),
     // add a library part to the project (saved in dryfit.json):

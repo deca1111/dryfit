@@ -4,12 +4,13 @@
 import { tr } from '../../../js/i18n.js';
 const NOTCHES = ['a', 'off', 'b'];
 
-export function create({ comp, sim, label }) {
+export function create({ id, comp, sim, label }) {
   let way = 1;
   const self = {
     position: 'off',
     set(p) {
       if (!NOTCHES.includes(p)) return;
+      if (p !== self.position) sim.sound(id, p === 'off' ? 'off' : 'on');
       self.position = p;
       sim.log(p === 'off' ? tr('{name}: off (centre)', { name: label }) : `${label}: ${p.toUpperCase()}`);
     },

@@ -1,10 +1,11 @@
 // A two-position toggle: each click flips the lever.
 // The firmware stub reads its state: sim.parts.<id>.on.
 import { tr } from '../../../js/i18n.js';
-export function create({ comp, sim, label }) {
+export function create({ id, comp, sim, label }) {
   const self = {
     on: false,
     set(v) {
+      if (!!v !== self.on) sim.sound(id, v ? 'on' : 'off');
       self.on = !!v;
       sim.log(self.on ? tr('{name}: on', { name: label }) : tr('{name}: off', { name: label }));
     },

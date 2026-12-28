@@ -10,6 +10,7 @@ export function create({ id, comp, sim, label }) {
     level: 0,
     light(v) { self.level = Math.min(1, Math.max(0, Number(v) || 0)); },
     press() {
+      sim.sound(id, 'press');
       until = performance.now() + 180;
       sim.firmware?.press?.(id);
     },

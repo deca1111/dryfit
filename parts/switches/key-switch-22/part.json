@@ -11,6 +11,7 @@
   ],
   "description": "Two-position key switch for a 22 mm panel hole, with a normally open contact block (green plunger). The second block, red-brown, is not wired.",
   "behavior": true,
+  "sound": { "kind": "switch", "hz": 1700, "volume": 0.7 },
   "pins": {
     "1": {
       "role": "switch"

@@ -85,7 +85,8 @@ JavaScript calls on `window.ink`, sent from the terminal with `--ink`.
 - A part the library does not have: `ink.standin({name, size: [W, D, H], pins:
   ['VCC', …], pins2: […]})` returns its `id` for `ink.add`: a block with its pins,
   saved in the project. `ink.standin(partId, {…})` changes it, `ink.standin(partId,
-  null)` removes it. That is enough to connect it and to see whether it fits.
+  null)` removes it. That is enough to connect it and to see whether it fits. `sound:
+  'relay'` gives it a noise (topic `sim`).
 - `ink.swap(id, 'sensors/…', {pins: {old: new}})`: another part in its place,
   connections kept.
 - To model the real part, add it to the dryfit library (`CONTRIBUTING.md`), from
@@ -221,13 +222,24 @@ my-project/
   `false`.
 
 ### sim: Simulation
-`ink.mode('run')` · `ink.mode('build')` · `ink.sim()` · `ink.sim('switch', {on: false})` · `ink.sim({step: 3600})` · `ink.light(0.2)`
+`ink.mode('run')` · `ink.mode('build')` · `ink.sim()` · `ink.sim('switch', {on: false})` · `ink.sim({step: 3600})` · `ink.light(0.2)` · `ink.sound('relay')`
 
 - `ink.sim()` reads the clock, the current drawn and what each part shows; with a part
   id it uses its controls; `{step: 3600}` runs an hour at once.
 - `ink.light(0)` puts the light of the room out, to see the LEDs glow (0 to 1, the dimmer
   on the desk); `ink.light()` reads it. `ink.picture()` shows the room as it is lit: put
   the light back to 1 to look at the parts.
+- Buttons, switches, relays and buzzers make their noise while the simulation runs.
+  `ink.sound('buzzer')` lets the user hear one, `ink.sound(false)` mutes them, `ink.sound()`
+  reads what sounds and the last noises (`heard` is false until the user has clicked in
+  the page: the browser keeps it silent).
+- Which sound a part makes is `sound` in its `part.json`, or in a stand-in
+  (`ink.standin('own/fan', {sound: 'motor'})`): `'button'`, `'switch'`, `'knob'`, `'relay'`,
+  `'buzzer'`, `'motor'`, or tuned: `{kind: 'buzzer', hz: 2300, volume: 0.6}`. Nothing else
+  to write: the part gets its control in the simulation.
+- `firmware/stub.js` drives such a part: `sim.parts.relay1.set(true)`, and for a buzzer or
+  a motor `.set(true)`, `.tone(440)` (Hz, 0 to stop), `.beep(200)` (ms of real time,
+  whatever the speed of the clock). Relay, buzzer and motor are still when nothing is powered.
 
 ### page: Running code in the page
 `--ink "code"` · `--ink -` (from the standard input) · `--out scene.png` · `ink.help('topic')`

@@ -3,6 +3,7 @@ import { tr } from '../../../js/i18n.js';
 export function create({ id, comp, sim, label }) {
   const self = {
     press() {
+      sim.sound(id, 'press');
       const c = comp();
       if (c?.cap) {
         c.capY ??= c.cap.position.y;

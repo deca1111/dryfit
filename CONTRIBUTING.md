@@ -59,6 +59,10 @@ A part is a folder `parts/<category>/<part-name>/`:
    port"`), so Check lists an opening to make, not a problem. A component that only
    exists on a board has `"mounts": "perfboard"` and an `item` instead of pins
    (see `components/resistor`).
+   A part that makes a noise says which one: `"sound": "relay"` (or `button`, `switch`,
+   `knob`, `buzzer`, `motor`), tuned if needed: `{ "kind": "buzzer", "hz": 2300, "volume": 0.6 }`.
+   That is enough to use it in the simulation, without a `behavior.js`; one that has its own
+   calls `sim.sound(id, 'press')` (see `js/sounds.js`). `ink.sound('relay')` plays one.
 5. **Register it**: add its id to `parts/index.json`. Write its texts in English;
    their French in `lang/fr.json` is welcome but optional (a missing one shows in
    English).
