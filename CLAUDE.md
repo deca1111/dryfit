@@ -168,7 +168,9 @@ simulated hardware (in the spirit of Wokwi).
   tile whatever the size), `placeMat()` in `main.js` (clock, blueprint, light, fog and
   camera follow).
 - `js/hint.js`: the bubble that says what the mouse does with the thing under it (`hintFor`
-  in `main.js`): the dimmer, the blueprint, a switch or a button while running. An object of
+  in `main.js`): the dimmer, the blueprint, a switch or a button while running,
+  and a part the mouse rests on, with the gestures one has not used twice yet
+  (`knownGestures`, `node --test tests/hint.test.mjs`): no permanent help line. An object of
   the scene that takes a click or a drag gets its lines there.
 - `js/shapes.js`: design volumes (box, cylinder, extrude with wall).
 - `docs/agent.md` is the one source of `--welcome` (`guide_page` in `dryfit.py`) and of
