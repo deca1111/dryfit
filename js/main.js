@@ -16,7 +16,7 @@ import { openStorage, getSession, openProject, createProject, saveProjectAs, wri
 import { libraryView, openPartSheet, closePartSheet } from './library-ui.js';
 import { deskClock as makeDeskClock } from './desk-clock.js';
 import { roomLight } from './room-light.js';
-import { hintBubble } from './hint.js';
+import { hintBubble, knownGestures } from './hint.js';
 import { cuttingMat } from './mat.js';
 import { MAT_LIMITS, matOf, setMat, fitMat, sizeOf } from './mat-size.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
@@ -165,6 +165,8 @@ roomTagObj.position.set(0, 0, 40);
 room.group.add(roomTagObj);
 // what the mouse does with what is under it (js/hint.js)
 const hint = hintBubble($('hint'));
+const gestures = knownGestures(localStorage);
+let resting = null; // { timer, id, x, y }: the mouse stays on a part
 const _top = new THREE.Vector3();
 function hintRoom(on = true) {
   room.lift(on);
@@ -175,13 +177,32 @@ function hintRoom(on = true) {
     lines: [room.level ? tr('<b>Click</b>: a notch less') : tr('<b>Click</b>: full light'), tr('<b>Drag</b> or <b>wheel</b>: turn the knob'), tr('<b>N</b>: on or off')],
   }, { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height });
 }
+// building: a part says how it is handled once the mouse rests on it, and only what
+// one has not done yet (two lines at most)
+function hintPart(id, at) {
+  const unit = unitOf(id), group = isGroup(unit), boards = !!BOARD_ID && comps[id].dragRoot === BOARD_ID;
+  const lines = [
+    ['move', tr('<b>Drag</b>: move it')],
+    ...(group || boards ? [['open', group ? tr('<b>Double-click</b>: the group alone on screen') : tr('<b>Double-click</b>: open the perfboard')]] : []),
+    ['many', tr('<b>Shift + click</b>: select several')],
+  ].filter(([g]) => !gestures.knows(g)).slice(0, 2).map(([, text]) => text);
+  if (lines.length) hint.show({ title: group ? nameOf(unit) : partLabel(id), lines }, at);
+}
+function restOn(id = null, at = null) {
+  if (id && resting?.id === id && Math.hypot(at.x - resting.x, at.y - resting.y) < 5) return;
+  clearTimeout(resting?.timer);
+  hint.hide();
+  resting = id && { id, ...at, timer: setTimeout(() => { if (comps[id] && !drag && mode === 'design') hintPart(id, at); }, 900) };
+}
 function hintFor(e, hit, knob, sides) {
+  if (knob || sides.length || !hit?.compId || mode !== 'design' || comps[hit.compId].shape || onBench()) { clearTimeout(resting?.timer); resting = null; }
   hintRoom(knob);
   if (knob) return;
   const at = { x: e.clientX, y: e.clientY - 6 };
   if (sides.length) hint.show({ title: tr('Cutting mat, {size} cm', { size: matSize().map((v) => v / 10).join(' × ') }), lines: [tr('<b>Drag</b>: change its size')] }, at);
   else if (!hit && sheet?.hit(raycaster)) hint.show({ title: tr('Blueprint'), lines: [tr('<b>Click</b>: open it, to connect the parts')] }, at);
   else if (mode !== 'design' && SIM && hit?.compId && sim.parts[hit.compId]?.click) hint.show({ title: partLabel(hit.compId), lines: [tr('<b>Click</b>: use it')] }, at);
+  else if (mode === 'design' && hit?.compId && !comps[hit.compId].shape && !onBench()) restOn(hit.compId, at);
   else hint.hide();
 }
 function setLight(v) {
@@ -906,10 +927,11 @@ canvas.addEventListener('pointerup', (e) => {
   }
   if (d.wire !== undefined) { selectWire(d.wire); return; }
   if (d.block && d.moved) { saveBoard(); if (onBench()) selectBlock(d.block); return; }
-  if (d.moved) { saveMoved(d.roots); return; }
+  if (d.moved) { gestures.did('move'); saveMoved(d.roots); return; }
   if (d.hit.object.userData.underside) { selectUnderside(d.hit.object); return; }
   if (onBench()) { const b = d.block || d.hit.object.userData.blockId; if (b) selectBlock(b); else select(BOARD_ID); return; }
   const id = d.hit.compId;
+  if (d.add) gestures.did('many');
   clickThing(id, d.add);
   if (mode === 'design' || !SIM) return;
   sim.parts[id]?.click?.(sim);
@@ -933,7 +955,8 @@ canvas.addEventListener('wheel', (e) => {
   else zoomedAt = e.timeStamp;
 }, { capture: true, passive: false }); // before the camera
 roomTag.addEventListener('wheel', wheelRoom, { passive: false });
-canvas.addEventListener('pointerleave', () => { if (!drag) { hint.hide(); room.lift(false); litMat(); } });
+for (const type of ['pointerdown', 'wheel']) canvas.addEventListener(type, () => restOn(), { capture: true, passive: true });
+canvas.addEventListener('pointerleave', () => { if (!drag) { restOn(); room.lift(false); litMat(); } });
 
 canvas.addEventListener('dblclick', (e) => {
   if (mode !== 'design' || sheet?.open || guide?.open || tools?.measuring || onBench()) return;
@@ -1279,6 +1302,8 @@ function openFrom(id) {
   const u = unitOf(id);
   if (isGroup(u)) openThing(u);
   else if (BOARD_ID && comps[id].dragRoot === BOARD_ID) openThing(BOARD_ID);
+  else return;
+  gestures.did('open');
 }
 // a new part or volume goes in the group that is open
 function joinOpen(id) {
