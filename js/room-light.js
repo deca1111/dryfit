@@ -1,16 +1,17 @@
 // The light of the room, and the dimmer on the desk that sets it: turn it down to
-// see the LEDs glow. A click on the dimmer switches the light, dragging its knob
-// dims it. In the dark each lit LED gets a halo: a sprite, not a light, so the
+// see the LEDs glow. The knob has notches: a click on it goes one down (from off,
+// back to full), a drag turns it from one to the other. In the dark each lit LED gets a halo: a sprite, not a light, so the
 // scene costs the same to draw. Decoration only, like the clock beside it.
 //
 //   const room = roomLight({ scene, sun, sky, anisotropy });  scene.add(room.group);
-//   room.set(0.3)                   // 0 (off) to 1; room.toggle() goes back to the last level
+//   room.set(0.3)                   // 0 (off) to 1, at the nearest notch; room.next() is a click,
+//                                 room.toggle() off, or back to the last level
 //   room.update(dt, groups, camera, lit)  // every frame; lit: full light whatever the dimmer says
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const W = 54, H = 15, D = 54; // mm, the box of the dimmer
-const LEAST = 0.05; // under this the knob clicks off
+const NOTCHES = 4; // above off: a quarter, half, three quarters, full
 const SWEEP = Math.PI * 1.5; // from off to full
 const mix = THREE.MathUtils.lerp;
 
@@ -83,11 +84,12 @@ export function roomLight({ scene, sun, sky, anisotropy = 4 }) {
     get level() { return on ? level : 0; },
     get kept() { return level; },
     set(v) {
-      const to = THREE.MathUtils.clamp(Number(v) || 0, 0, 1);
-      on = to >= LEAST;
+      const to = Math.round(THREE.MathUtils.clamp(Number(v) || 0, 0, 1) * NOTCHES) / NOTCHES;
+      on = to > 0;
       if (on) level = to;
       return room.level;
     },
+    next: () => room.set(on ? level - 1 / NOTCHES : 1),
     toggle() { on = !on; return room.level; },
     // as it was when the page was left: the level kept, and off or not
     restore(state) { room.set(state.level); on = !!state.on; },
@@ -131,10 +133,10 @@ function dimmer(anisotropy) {
   const ctx = c.getContext('2d');
   ctx.translate(256, 256);
   ctx.fillStyle = '#4a443a';
-  for (let i = 0; i <= 10; i++) {
-    const a = -SWEEP / 2 + (SWEEP * i) / 10;
+  for (let i = 0; i <= NOTCHES; i++) { // a dot per notch
+    const a = -SWEEP / 2 + (SWEEP * i) / NOTCHES;
     ctx.beginPath();
-    ctx.arc(Math.sin(a) * 218, -Math.cos(a) * 218, 5 + i * 1.3, 0, Math.PI * 2);
+    ctx.arc(Math.sin(a) * 218, -Math.cos(a) * 218, 7 + i * 3, 0, Math.PI * 2);
     ctx.fill();
   }
   const map = new THREE.CanvasTexture(c);

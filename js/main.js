@@ -143,13 +143,13 @@ scene.add(mat.group);
 
 // a bedside clock on the desk, behind the mat: the time of the simulation
 const deskClock = makeDeskClock(renderer.capabilities.getMaxAnisotropy());
-deskClock.group.position.set(-172, -1, -190);
+deskClock.group.position.set(-200, -1, -204);
 deskClock.group.rotation.y = 0.3;
 scene.add(deskClock.group);
 
-// the dimmer of the room, beside it: a click switches the light, a drag dims it
+// the dimmer of the room, beside it: a click goes down a notch, a drag turns the knob
 const room = roomLight({ scene, sun, sky, anisotropy: renderer.capabilities.getMaxAnisotropy() });
-room.group.position.set(-97, -1, -180);
+room.group.position.set(-102, -1, -190);
 room.group.rotation.y = 0.12;
 room.group.scale.setScalar(0.8);
 scene.add(room.group);
@@ -827,7 +827,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (drag?.box) { drawBox(drag, e); return; }
   if (drag) return;
   const hit = pick(e), knob = !hit && room.hit(raycaster);
-  canvas.title = knob ? tr('The light of the room: click to switch it, drag to dim it (N)') : '';
+  canvas.title = knob ? tr('The light of the room: click for a notch less, drag to turn the knob (N: on or off)') : '';
   canvas.style.cursor = !hit ? (knob || sheet?.hit(raycaster) ? 'pointer' : 'default')
     : mode === 'design' && hit.object?.userData.blockId && flipT === 0 ? 'move'
     : hit.compId ? 'grab' : 'pointer';
@@ -840,7 +840,7 @@ canvas.addEventListener('pointerup', (e) => {
   controls.enabled = true;
   canvas.style.cursor = 'default';
   if (d.gizmo) return;
-  if (d.dimmer) { setLight(d.moved ? room.level : undefined); return; }
+  if (d.dimmer) { setLight(d.moved ? room.level : room.next()); return; }
   if (d.bench) { bench.up(e); return; }
   if (d.tape) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) tools.tapeClick(e); return; }
   $('marquee').hidden = true;
