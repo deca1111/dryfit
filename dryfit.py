@@ -1,12 +1,18 @@
 """dryfit: local server and launcher (Python standard library only).
 
     python dryfit.py [folder] [--port 8123] [--no-browser]
+    python dryfit.py --welcome [topic] [--project folder]
     python dryfit.py --ink "ink.state()" [--project folder] [--out picture.png]
 
 Opens the browser on the home screen (index.html). With a folder, straight on
 that project (workspace.html): a folder holding a dryfit.json, or a new or
 empty folder, which becomes a new project (dryfit.json, variants/,
-enclosures/, firmware/).
+enclosures/, firmware/, AGENTS.md). When dryfit already runs on that port, it
+only opens the page.
+
+--welcome is where an AI agent starts: what dryfit can do, how the project
+stands, what to do next. With a topic (cables, board…), the details. The text is
+docs/agent.md, that ink.help() prints too.
 
 --ink runs JavaScript in the page of a project that is open in a browser, and
 prints what it gives: how an agent without a browser drives the workspace
@@ -128,6 +134,44 @@ def usable_new(folder):
         raise ValueError("the folder is not empty: " + folder)
 
 
+def clone_from(folder):
+    """The way from a project to this clone (../../dryfit) when they are neighbours, else
+    None: a file that gets committed must not hold a path that is only true here."""
+    try:
+        rel = os.path.relpath(os.path.realpath(ROOT), folder).replace(os.sep, "/")
+    except ValueError:  # another drive
+        return None
+    ups = rel.split("/")
+    return rel if ups[0] == ".." and set(ups[:-1]) == {".."} else None
+
+
+def write_pointer(folder):
+    """What leads an AI agent from a project to --welcome; never over an existing file."""
+    near = clone_from(folder)
+    texts = {
+        "AGENTS.md": """# For AI agents
+
+This folder is a [dryfit](https://github.com/deca1111/dryfit) project: the parts of
+the build at real size, their wiring and the enclosure, in 3D. Before you work on it,
+run this from this folder:
+
+    python %s/dryfit.py --welcome --project .
+
+%s
+
+It prints what dryfit can do, how this project stands and what to do next: no need to
+read the source of dryfit.
+""" % (near or "<dryfit>", "(`%s` is the clone of dryfit: if it is not there, ask the user where it is.)" % near
+            if near else "`<dryfit>` is the clone of dryfit on this computer: ask the user where it is."),
+        "CLAUDE.md": "@AGENTS.md\n",
+    }
+    for name, text in texts.items():
+        path = os.path.join(folder, name)
+        if not os.path.exists(path):
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+
+
 def create_project(folder, name, description=""):
     usable_new(folder)
     os.makedirs(os.path.join(folder, "variants"), exist_ok=True)
@@ -138,6 +182,7 @@ def create_project(folder, name, description=""):
         "description": description, "parts": {}, "wires": [],
     })
     write_json(os.path.join(folder, "variants", "index.json"), [])
+    write_pointer(folder)
 
 
 def copy_project(src, dest, name):
@@ -153,6 +198,7 @@ def copy_project(src, dest, name):
         data = read_json_file(os.path.join(dest, "dryfit.json"), {})
         data["name"] = name
         write_json(os.path.join(dest, "dryfit.json"), data)
+    write_pointer(dest)
 
 
 def remember(folder):
@@ -473,21 +519,42 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_json({"file": "tests/baseline/baseline.json"})
 
 
+def running(port):
+    """The session of the dryfit that runs on this port, None if there is none."""
+    try:
+        with urllib.request.urlopen("http://localhost:%d/api/session" % port, timeout=3) as r:
+            session = json.load(r)
+        return session if "recent" in session else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def ask_page(code, project, port):
+    """Run code in the open page of a project: {result} or {error}, None when no
+    server runs, {closed: True, error} when the project is not open in a browser."""
+    req = urllib.request.Request("http://localhost:%d/api/ink" % port, json.dumps({"code": code, "project": project}).encode(), {"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=INK_CLAIM + INK_WAIT + 10) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as err:
+        answer = json.loads(err.read() or b"{}")
+        answer.setdefault("error", str(err))
+        if err.code == 409:
+            answer["closed"] = True
+        return answer
+    except OSError:
+        return None
+
+
 def ink_command(code, project, port, out):
     """python dryfit.py --ink: ask the server that is running, print the answer."""
     if code == "-":
         code = sys.stdin.read()
-    body = {"code": code, "project": os.path.realpath(os.path.expanduser(project)) if project else None}
+    folder = os.path.realpath(os.path.expanduser(project)) if project else None
     if not project and os.path.isfile("dryfit.json"):
-        body["project"] = os.getcwd()
-    req = urllib.request.Request("http://localhost:%d/api/ink" % port, json.dumps(body).encode(), {"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=INK_CLAIM + INK_WAIT + 10) as r:
-            answer = json.load(r)
-    except urllib.error.HTTPError as err:
-        answer = json.loads(err.read() or b"{}")
-        answer.setdefault("error", str(err))
-    except OSError:
+        folder = os.getcwd()
+    answer = ask_page(code, folder, port)
+    if answer is None:
         sys.exit("dryfit is not running on port %d: python dryfit.py <project folder>" % port)
     if "error" in answer:
         sys.exit("error: " + answer["error"])
@@ -503,6 +570,142 @@ def ink_command(code, project, port, out):
     print(result if isinstance(result, str) else pretty_json(result))
 
 
+# ---------------------------------------------------------------- the welcome of an AI agent
+def guide_page():
+    """docs/agent.md: (the short part, the topics [{id, title, line, text}]).
+    js/help.js reads it the same way for ink.help()."""
+    with open(os.path.join(ROOT, "docs", "agent.md"), encoding="utf-8") as f:
+        md = f.read()
+    short, _, rest = md.partition("\n## Topics\n")
+    topics = []
+    for t in re.split(r"^### ", rest, flags=re.M)[1:]:
+        head, line, *more = t.strip().split("\n")
+        tid, _, title = head.partition(":")
+        topics.append({"id": tid, "title": title.strip(), "line": line, "text": "\n".join([line] + more)})
+    return short[short.index("## In short"):].strip(), topics
+
+
+def find_projects(start, depth=4, most=3000):
+    """The dryfit projects in a folder and below it."""
+    out, base = [], start.rstrip(os.sep).count(os.sep)
+    for n, (folder, dirs, files) in enumerate(os.walk(start)):
+        if "dryfit.json" in files:
+            out.append(folder)
+            dirs[:] = []
+        elif folder.count(os.sep) - base >= depth:
+            dirs[:] = []
+        dirs[:] = sorted(d for d in dirs if d[0] != "." and d not in ("node_modules", "venv", "__pycache__"))
+        if n >= most:
+            break
+    return out
+
+
+def missing_pointer(folder):
+    """The line to add to the instructions of the repo a project is in, when they do not
+    name dryfit; None when they do, or when there is no repo."""
+    top = folder
+    while not os.path.exists(os.path.join(top, ".git")):
+        if os.path.dirname(top) == top:
+            return None
+        top = os.path.dirname(top)
+    if top == os.path.realpath(ROOT):
+        return None
+    for name in ("AGENTS.md", "CLAUDE.md"):
+        try:
+            with open(os.path.join(top, name), encoding="utf-8", errors="replace") as f:
+                if "dryfit" in f.read().lower():
+                    return None
+        except OSError:
+            pass
+    rel = os.path.relpath(folder, top).replace(os.sep, "/")
+    return ("No AGENTS.md or CLAUDE.md at the top of the repo leads to this project. Offer the user to add this line there, for the next session:\n"
+            "  The 3D layout, wiring and enclosure are a dryfit project, in `%s`: before working on it, run `python <dryfit>/dryfit.py --welcome --project %s` (<dryfit>: %s)."
+            % (rel, rel, "`%s` from the top of the repo" % clone_from(top) if clone_from(top) else "the clone of dryfit, ask the user where it is"))
+
+
+def welcome(topic, project, port):
+    """python dryfit.py --welcome: what an AI agent needs to begin, in one call."""
+    sys.stdout.reconfigure(encoding="utf-8")
+    short, topics = guide_page()
+    if topic:
+        found = next((t for t in topics if t["id"] == topic), None)
+        if found:
+            return print(found["title"] + "\n" + found["text"])
+        if project or not os.path.isdir(os.path.expanduser(topic)):
+            sys.exit("no topic %s (topics: %s)" % (topic, ", ".join(t["id"] for t in topics)))
+        project = topic  # --welcome <folder>
+
+    python = "python" if shutil.which("python") else "python3"
+    me = '%s "%s"%s' % (python, os.path.join(os.path.realpath(ROOT), "dryfit.py"), "" if port == PORT else " --port %d" % port)
+    here = os.path.realpath(os.path.expanduser(project or "."))
+    if os.path.isfile(os.path.join(here, "dryfit.json")):
+        found = [here]
+    else:
+        found = [] if here == os.path.realpath(ROOT) else find_projects(here)
+    print("# dryfit\n\n" + short + "\n\n## Calls, by topic\n")
+    for t in topics:
+        print("- %s: %s" % (t["id"], t["line"]))
+    print("\nDetails of a topic: %s --welcome <topic>. No need to read the source or the docs of dryfit." % me)
+
+    session = running(port)
+    if len(found) != 1:
+        print("\n## Next\n")
+        if found:
+            print("Several projects here: run --welcome again with --project and one of them.")
+            return print("\n".join("- %s (%s)" % (project_name(p), p) for p in found))
+        print("No dryfit project in %s." % here)
+        recent = recent_projects()
+        if recent:
+            print("The user's recent ones, if they mean one of them (--welcome --project <folder>):")
+            print("\n".join("- %s (%s)" % (r["name"], r["path"]) for r in recent))
+        return print('To start one, in a new or empty folder (in a repo, usually hardware/dryfit):\n  %s "<folder>"\n%s' % (
+            me, "It opens in the user's browser." if session else "It opens in the user's browser and keeps running: put it in the background."))
+
+    folder = found[0]
+    data = read_json_file(os.path.join(folder, "dryfit.json"), {})
+    ink = '%s --project "%s" --ink' % (me, folder)
+    print("\n## This project: %s\n\nFolder: %s" % (project_name(folder), folder))
+    if data.get("description"):
+        print("What it is: %s" % data["description"])
+    variants = [str(v.get("name")) for v in read_json_file(os.path.join(folder, "variants", "index.json"), []) if isinstance(v, dict)]
+    print("Variants: %s" % (", ".join(variants) or "none saved"))
+    parts = data.get("parts") if isinstance(data.get("parts"), dict) else {}
+    print("Parts: %s" % (", ".join("%s (%s)" % (k, v.get("part")) for k, v in parts.items() if isinstance(v, dict)) or "none yet"))
+    answer = ask_page("ink.status()", folder, port) if session else None
+    if answer and "result" in answer:
+        st = answer["result"]
+        print("Open in the user's browser: yes, on %s%s" % ("the variant “%s”" % st["variant"] if st["variant"] else "a layout without a name",
+                                                         ", with unsaved changes" if st["unsavedChanges"] else ""))
+        if st["onBoard"]:
+            print("On the perfboard: %s" % ", ".join(st["onBoard"]))
+        if st["volumes"]:
+            more = len(st["volumes"]) - 8
+            print("Volumes: %s" % ", ".join(st["volumes"][:8] + (["… %d more (ink.status())" % more] if more > 0 else [])))
+        if st["electronics_mm"]:
+            print("Size of the electronics: %s mm" % " × ".join("%g" % v for v in st["electronics_mm"]))
+        shown = st["check"][:12]
+        print("Check: %s" % ("nothing goes wrong" if not shown else "%d to look at" % len(st["check"])))
+        for c in shown:
+            print("  - " + c)
+        if len(shown) < len(st["check"]):
+            print("  - … (ink.check())")
+    elif answer and not answer.get("closed"):
+        print("Open in the user's browser, but it did not say how it stands: %s (an old page? ask the user to reload it)" % answer["error"])
+    else:
+        print("Open in the user's browser: no (%s), so Check cannot say anything yet" % ("dryfit runs" if session else "dryfit is not running"))
+    pointer = missing_pointer(folder)
+    if pointer:
+        print("\n" + pointer)
+    print("\n## Next\n")
+    if not answer or answer.get("closed"):
+        print('Open it, then wait a few seconds:\n  %s "%s"' % (me, folder))
+        if not session:
+            print("That one keeps running: put it in the background.")
+        print("Then see how it stands:\n  %s \"ink.status()\"" % ink)
+    print('Make your calls like this, straight away:\n  %s "ink.describe(\'%s\')"' % (ink, next(iter(parts), "esp")) if parts
+          else 'Nothing in it yet: ask the user what they are building, then add parts:\n  %s "ink.library()"' % ink)
+
+
 def main():
     global CURRENT, PORT
     ap = argparse.ArgumentParser(description="dryfit: dry-fit real hardware in an enclosure, in the browser.")
@@ -510,9 +713,12 @@ def main():
     ap.add_argument("--port", type=int, default=8123)
     ap.add_argument("--no-browser", action="store_true", help="do not open the browser")
     ap.add_argument("--ink", metavar="CODE", help="run JavaScript in the open page of a project and print the result (- : from the standard input)")
-    ap.add_argument("--project", help="with --ink: the project folder (default: the current folder, else the one the server was started on)")
+    ap.add_argument("--welcome", metavar="TOPIC", nargs="?", const="", help="where an AI agent starts: what dryfit can do, how the project stands, what to do next; with a topic, its details")
+    ap.add_argument("--project", help="with --ink and --welcome: the project folder (default: the current folder, else the one the server was started on)")
     ap.add_argument("--out", metavar="FILE", help="with --ink: write the picture it gives to a file")
     args = ap.parse_args()
+    if args.welcome is not None:
+        return welcome(args.welcome, args.project or args.folder, args.port)
     if args.ink is not None:
         return ink_command(args.ink, args.project, args.port, args.out)
     PORT = args.port
@@ -528,6 +734,11 @@ def main():
         CURRENT = folder
         remember(folder)
         url += "workspace.html?project=" + quote(folder)
+    if running(PORT):  # a second server is of no use: the page is enough
+        print(f"dryfit already runs: {url}")
+        if not args.no_browser:
+            webbrowser.open(url)
+        return
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     server.daemon_threads = True
     print(f"dryfit: {url}  (Ctrl+C to stop)")
