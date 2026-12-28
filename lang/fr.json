@@ -841,6 +841,8 @@
  "Mounting": "Montage des blocs",
  "Ready-made layouts": "Dispositions toutes prêtes",
  "Sizes": "Dimensions",
+ "Its size belongs to the project. In steps of 10 cm, up to 120 × 90 cm": "Sa taille appartient au projet. Par pas de 10 cm, jusqu'à 120 × 90 cm",
+ "Cutting mat": "Tapis de découpe",
  "Board and connectors (W × D × H)": "Plaque et connecteurs (L × P × H)",
  "Wiring under the board": "Câblage sous la plaque",
  "The whole build, seen from above": "Tout le montage, vu de dessus",
