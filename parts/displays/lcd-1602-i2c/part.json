@@ -11,6 +11,7 @@
     "i2c"
   ],
   "description": "16×2 character LCD, blue backlight, 71 × 24 mm frame on an 80 × 36 mm board, with the I2C adapter soldered behind; its 4-pin header is on the left.",
+  "behavior": true,
   "pins": {
     "GND": {
       "role": "ground"

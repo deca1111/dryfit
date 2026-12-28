@@ -10,6 +10,7 @@
     "tm1637"
   ],
   "description": "Four red 7-segment digits of 0.56\" with a colon, on a black board marked \"4-Digit LED Display\". The driver (a TM1637 is assumed) and the order of the four pins are on the back: check them.",
+  "behavior": true,
   "pins": {
     "CLK": {
       "role": "gpio"
