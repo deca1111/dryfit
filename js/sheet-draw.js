@@ -11,6 +11,8 @@
 // person placed (project.sheet.blocks in dryfit.json); the rest is automatic.
 // A component drawn as its symbol has { at, turn } instead: quarter turns.
 
+import { tr } from './i18n.js';
+
 export const PAGE = { w: 297, h: 210 };
 const AREA = { x0: 15, y0: 15, x1: 282, y1: 155 }; // the drawing; the boxes are below
 const G = 2; // everything sits on a 2 mm grid
@@ -514,10 +516,10 @@ export function svg(nl, plan, art, { theme = 'blueprint', info = {}, hand = them
   if (art.frame) {
     const r = art.frame;
     shapes.push(`<rect class="frame" x="${f(r.x0)}" y="${f(r.y0)}" width="${f(r.x1 - r.x0)}" height="${f(r.y1 - r.y0)}"/>`);
-    words.push(text(r.x0 + 2.5, r.y0 + 4.6, info.board || 'Perfboard', { size: 2.9, cls: 'soft' }));
+    words.push(text(r.x0 + 2.5, r.y0 + 4.6, info.board || tr('Perfboard'), { size: 2.9, cls: 'soft' }));
     if (live) { // the way in, on screen only
-      const x = r.x1 - 30.5, y = r.y0 + 1.6;
-      hits.push(`<g class="openboard" data-open-board tabindex="0" role="button" aria-label="Open the perfboard"><rect x="${f(x)}" y="${f(y)}" width="29" height="5.4" rx="1.4"/><text x="${f(x + 14.5)}" y="${f(y + 3.7)}" text-anchor="middle" font-size="2.7">Open the perfboard</text></g>`);
+      const t = tr('Open the perfboard'), wide = Math.max(29, textW(t, 2.7) + 2), x = r.x1 - wide - 1.5, y = r.y0 + 1.6;
+      hits.push(`<g class="openboard" data-open-board tabindex="0" role="button" aria-label="${esc(t)}"><rect x="${f(x)}" y="${f(y)}" width="${f(wide)}" height="5.4" rx="1.4"/><text x="${f(x + wide / 2)}" y="${f(y + 3.7)}" text-anchor="middle" font-size="2.7">${esc(t)}</text></g>`);
     }
     const plugs = [];
     for (const w of art.wires) for (const x of w.cross) { const l = nl.plugOf.get(x.key); if (l) plugs.push({ ...x, item: l.slice(1).split('.')[0] }); }
@@ -541,7 +543,7 @@ export function svg(nl, plan, art, { theme = 'blueprint', info = {}, hand = them
     const s = art.spots.get(k), pin = nl.pins.get(k), on = wired(k);
     if (live && pin.role !== 'usb-c') {
       const goes = on ? nl.nodeOf.get(k).pins.filter((x) => x !== k).map((x) => `${nl.pins.get(x).block.label} ${nl.pins.get(x).pin}`).slice(0, 3).join(', ') : '';
-      hits.push(`<circle class="hit pinhit" data-pin="${esc(k)}"${end ? ` data-tip="${esc(pin.pin)}"` : ''} cx="${f(s.x)}" cy="${f(s.y)}" r="${end ? 2.4 : 2.8}" tabindex="0" role="button" aria-label="${esc(`${pin.block.label} ${pin.pin}${goes ? `, connected to ${goes}` : ', not connected'}`)}"/>`);
+      hits.push(`<circle class="hit pinhit" data-pin="${esc(k)}"${end ? ` data-tip="${esc(pin.pin)}"` : ''} cx="${f(s.x)}" cy="${f(s.y)}" r="${end ? 2.4 : 2.8}" tabindex="0" role="button" aria-label="${esc(goes ? tr('{pin}, connected to {g}', { pin: `${pin.block.label} ${pin.pin}`, g: goes }) : tr('{pin}, not connected', { pin: `${pin.block.label} ${pin.pin}` }))}"/>`);
     }
     return `<circle class="pin${on ? ' on' : ''}${end ? ' end' : ''}" data-dot="${esc(k)}" cx="${f(s.x)}" cy="${f(s.y)}" r="${on ? 0.95 : 0.8}"/>`;
   }
@@ -637,13 +639,13 @@ function titleBlock(info, text, f, nl) {
     out.push(text(x + 3, T + 5.4, title, { size: 3.3, cls: 'soft' }));
     const shown = rows.length > max ? rows.slice(0, max - 1) : rows;
     shown.forEach((r, i) => out.push(text(x + 3, T + 11.4 + i * 5.2, r.text, { size: 3.4, cls: r.ok === false ? 'bad' : '' })));
-    if (shown.length < rows.length) out.push(text(x + 3, T + 11.4 + shown.length * 5.2, `and ${rows.length - shown.length} more`, { size: 3.4, cls: 'soft' }));
+    if (shown.length < rows.length) out.push(text(x + 3, T + 11.4 + shown.length * 5.2, tr('and {n} more', { n: rows.length - shown.length }), { size: 3.4, cls: 'soft' }));
   };
   const cables = (info.cables || []).map((c) => ({ ok: c.ok, text: cut(`${c.n}   ${c.name}, ${c.text}`, 66) }));
-  list(X0, 'Cables', cables.length ? cables : [{ text: 'None yet' }], 6);
-  list(A, 'Checks', (info.checks || []).map((c) => ({ ok: c.ok, text: cut(c.text, 45) })), 6);
+  list(X0, tr('Cables'), cables.length ? cables : [{ text: tr('None yet') }], 6);
+  list(A, tr('Checks'), (info.checks || []).map((c) => ({ ok: c.ok, text: cut(c.text, 45) })), 6);
   out.push(text(B + 3, T + 8, cut(info.title || '', 32), { size: 4.8 }));
-  [['Variant', info.variant || 'Not saved yet'], ['Sheet', 'Wiring'], ['Connections', String(nl.nodes.filter((n) => n.pins.length > 1).length)]].forEach(([a, b], i) => {
+  [[tr('Variant'), info.variant || tr('Not saved yet')], [tr('Sheet'), tr('Wiring')], [tr('Connections'), String(nl.nodes.filter((n) => n.pins.length > 1).length)]].forEach(([a, b], i) => {
     const y = T + 18 + i * 9.6;
     out.push(text(B + 3, y, a, { cls: 'soft' }), text(B + 26, y, cut(b, 30), { size: 3.5 }));
   });

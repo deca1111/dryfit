@@ -28,6 +28,7 @@
 // The firmware stub (<project>/firmware/stub.js) exports default
 // firmware(sim) → { name, nextEvent(), tick(), update(h), power(on), press(id),
 // readouts(), controls }: it plays what the real firmware would do.
+import { tr } from './i18n.js';
 
 export const T0 = new Date(2026, 11, 19, 8, 0, 0).getTime() / 1000;
 
@@ -160,8 +161,8 @@ export function current(mA) { return mA < 1 ? `${fr(mA * 1000, 0)} µA` : `${fr(
 export function duration(h) {
   if (!isFinite(h)) return '∞';
   if (h < 48) return `${fr(h, 0)} h`;
-  if (h < 24 * 60) return `${fr(h / 24, 0)} days`;
-  return `${fr(h / 24 / 30.4, 1)} months`;
+  if (h < 24 * 60) return tr('{n} days', { n: fr(h / 24, 0) });
+  return tr('{n} months', { n: fr(h / 24 / 30.4, 1) });
 }
 
 // loads the project's firmware stub, if it has one (a single file: no imports)

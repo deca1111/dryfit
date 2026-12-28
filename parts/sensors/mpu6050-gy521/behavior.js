@@ -2,6 +2,7 @@
 // The power LED of the module is always on, even with the chip asleep: on a
 // battery, it is what counts (people unsolder it).
 import { current } from '../../../js/sim.js';
+import { tr } from '../../../js/i18n.js';
 
 const I_ACTIVE = 3.8; // mA: gyroscope + accelerometer (datasheet)
 const I_SLEEP = 0.005; // mA: asleep (datasheet)
@@ -15,7 +16,7 @@ export function create({ comp, sim }) {
       const c = comp();
       if (c?.ledPower) c.ledPower.material.emissiveIntensity = sim.supplied && sim.battery.voltage() > 2.6 ? 2.2 : 0;
     },
-    readouts: () => [{ label: 'Draws', text: sim.supplied ? `${current(self.current())}, power LED included` : 'off' }],
+    readouts: () => [{ label: 'Draws', text: sim.supplied ? tr('{current}, power LED included', { current: current(self.current()) }) : 'off' }],
   };
   self.controls = [{ key: 'awake', label: 'Measuring (off: asleep)', type: 'toggle', get: () => self.awake, set: (v) => { self.awake = !!v; } }];
   return self;

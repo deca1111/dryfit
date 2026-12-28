@@ -2,6 +2,7 @@
 // here. The perfboard is drawn in millimetres, so the same drawing prints at its
 // real size. Colours are classes, set in guide.css (on screen and on paper).
 import { holeName } from './guide-plan.js';
+import { tr } from './i18n.js';
 
 const P = 2.54;
 const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -20,7 +21,7 @@ export function boardSvg(b, { side = 'top', focus = {}, done = new Set(), placed
   // names stay readable on a big board shown whole
   const fs = Math.max(1.5, Math.min(2.4, b.w / 48)), step = fs > P * 0.8 ? 2 : 1;
   const lit = [...(focus.holes || []).map((h) => h.h), ...(focus.lit || [])], litC = new Set(lit.map((h) => h[0])), litR = new Set(lit.map((h) => h[1]));
-  const out = [`<svg class="g-board ${side}" viewBox="${-m} ${-m} ${f(b.w + 2 * m)} ${f(b.d + 2 * m)}" ${bare ? `style="width:${f(b.w + 2 * m)}mm;height:${f(b.d + 2 * m)}mm"` : ''} role="img" aria-label="${esc(title || (under ? `The ${b.pcb ? 'circuit board' : 'perfboard'}, solder side` : `The ${b.pcb ? 'circuit board' : 'perfboard'}, component side`))}">`];
+  const out = [`<svg class="g-board ${side}" viewBox="${-m} ${-m} ${f(b.w + 2 * m)} ${f(b.d + 2 * m)}" ${bare ? `style="width:${f(b.w + 2 * m)}mm;height:${f(b.d + 2 * m)}mm"` : ''} role="img" aria-label="${esc(title || (b.pcb ? (under ? tr('The circuit board, solder side') : tr('The circuit board, component side')) : under ? tr('The perfboard, solder side') : tr('The perfboard, component side')))}">`];
   out.push(`<rect class="pcb" x="0" y="0" width="${f(b.w)}" height="${f(b.d)}" rx="1"/>`);
   if (!bare) {
     const names = [];
@@ -108,8 +109,7 @@ export function boardSvg(b, { side = 'top', focus = {}, done = new Set(), placed
   function target({ h, tone = '', color, name: named }) {
     const x = X(h[0]), y = Y(h[1]), text = holeName(h), w = text.length * 1.15 + 1.1, up = h[1] > 0;
     const ty = up ? y - 3.1 : y + 3.1, tx = Math.min(Math.max(x, w / 2 + 0.2), b.w - w / 2 - 0.2);
-    return `<g class="target ${tone}"><circle class="halo" cx="${x}" cy="${y}" r="1.45"/><circle class="ring" cx="${x}" cy="${y}" r="1.45" ${color ? `style="stroke:${esc(color)}"` : ''}/>${
-      named ? `<rect class="tag" x="${f(tx - w / 2)}" y="${f(ty - 1.15)}" width="${f(w)}" height="2.3" rx="0.6"/><text class="tag-t" x="${f(tx)}" y="${f(ty + 0.66)}" font-size="1.85" text-anchor="middle">${text}</text>` : ''}</g>`;
+    return `<g class="target ${tone}"><circle class="halo" cx="${x}" cy="${y}" r="1.45"/><circle class="ring" cx="${x}" cy="${y}" r="1.45" ${color ? `style="stroke:${esc(color)}"` : ''}/>${named ? `<rect class="tag" x="${f(tx - w / 2)}" y="${f(ty - 1.15)}" width="${f(w)}" height="2.3" rx="0.6"/><text class="tag-t" x="${f(tx)}" y="${f(ty + 0.66)}" font-size="1.85" text-anchor="middle">${text}</text>` : ''}</g>`;
   }
 }
 
@@ -117,7 +117,7 @@ export function boardSvg(b, { side = 'top', focus = {}, done = new Set(), placed
 export function wiresSvg(wires) {
   const rh = 30, w = 420, h = wires.length * rh, room = 112;
   const txt = (e) => (e.hole ? holeName(e.hole) : e.pin || e.text);
-  return `<svg class="g-wires" viewBox="0 0 ${w} ${h}" style="max-height:${h * 1.35}px" role="img" aria-label="${esc(wires.map((x) => `${x.a.text} to ${x.b.text}`).join(', '))}">${wires.map((x, k) => {
+  return `<svg class="g-wires" viewBox="0 0 ${w} ${h}" style="max-height:${h * 1.35}px" role="img" aria-label="${esc(wires.map((x) => tr('{a} to {b}', { a: x.a.text, b: x.b.text })).join(', '))}">${wires.map((x, k) => {
     const y = k * rh + rh / 2;
     return `<text x="${room - 12}" y="${y + 5.5}" text-anchor="end">${esc(txt(x.a))}</text><text x="${w - room + 12}" y="${y + 5.5}">${esc(txt(x.b))}${x.b.hole && x.b.pin ? `<tspan class="soft" dx="7">${esc(x.b.pin)}</tspan>` : ''}</text>
       <line class="edge" x1="${room}" y1="${y}" x2="${w - room}" y2="${y}"/><line x1="${room}" y1="${y}" x2="${w - room}" y2="${y}" stroke="${esc(x.color)}" stroke-width="5" stroke-linecap="round"/>`;

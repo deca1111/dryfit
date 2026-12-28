@@ -34,6 +34,7 @@
 //
 // Wire anchors are named '<itemId>.<pin>' (e.g. 'screen.BUSY', 'power.VIN').
 import { THREE, MAT, PITCH, std, mesh, box, cyl, anchor, solderBlob, textPlane } from '../../common.js';
+import { tr, inText, atStart } from '../../../js/i18n.js';
 import { describeItems, mountOf, seatOf, pinHoles, turned, wiresUnder, bandsOf, netOfHole, wireKind } from './layout.js';
 export * from './layout.js';
 
@@ -53,7 +54,6 @@ export function holeAt(l, x, z) {
   const G = grid(l);
   return [Math.round((x - G.x0) / PITCH), Math.round((z - G.z0) / PITCH)];
 }
-const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
 const pinLabel = (key) => { const k = key.indexOf('.'); return `${key.slice(k + 1)} (${key.slice(0, k)})`; };
 
@@ -66,7 +66,7 @@ export function validate(l, info) {
     const [i, j] = at;
     if (i < 0 || j < 0 || i + it.w > l.cols || j + it.h > l.rows) {
       bad.add(id);
-      warnings.push(`${it.name} sticks out of the board.`);
+      warnings.push(tr('{name} sticks out of the board.', { name: atStart(it.name) }));
     }
     for (let a = i; a < i + it.w; a++) for (let b = j; b < j + it.h; b++) {
       const k = `${a},${b}`, other = occ.get(k);
@@ -76,16 +76,16 @@ export function validate(l, info) {
   }
   for (const p of pairs) {
     const [a, b] = p.split('|');
-    warnings.push(`${info[a].name} overlaps ${lower(info[b].name)}.`);
+    warnings.push(tr('{a} overlaps {b}.', { a: atStart(info[a].name), b: inText(info[b].name) }));
   }
   for (const [id, it] of Object.entries(info)) {
     const at = l.items?.[id]?.at;
     if (it.kind !== 'header' || !at) continue;
     const { conn } = l.items[id];
-    if (conn === 'jst' && !l.pcb) warnings.push(`${it.name} is a JST PH: its pins are 2 mm apart, it needs a made circuit board.`);
-    if (conn === 'jst' && edgeOut(l, at, it.dir).gap > 1) warnings.push(`${it.name} opens toward the board, not over its edge: its plug may not go in.`);
+    if (conn === 'jst' && !l.pcb) warnings.push(tr('{name} is a JST PH: its pins are 2 mm apart, it needs a made circuit board.', { name: atStart(it.name) }));
+    if (conn === 'jst' && edgeOut(l, at, it.dir).gap > 1) warnings.push(tr('{name} opens toward the board, not over its edge: its plug may not go in.', { name: atStart(it.name) }));
     if (conn === 'angle' && edgeOut(l, at, it.dir).gap > 0) {
-      warnings.push(`${it.name} is right-angled but not at the board edge: its plugs pass over the board.`);
+      warnings.push(tr('{name} is right-angled but not at the board edge: its plugs pass over the board.', { name: atStart(it.name) }));
     }
   }
   return { warnings, bad };
@@ -301,8 +301,8 @@ function buildUnderside(l, G, H, nets, netColors) {
       m = mesh(new THREE.TubeGeometry(curve, 48, 0.42, 8, false), netMat[n?.net] || tin);
       length += curve.getLength();
     }
-    const label = (end) => (Array.isArray(end) ? 'a bare hole' : pinLabel(end));
-    m.userData.underside = `${n?.name || 'Wire'}: ${label(wire.a)} ↔ ${label(wire.b)}`;
+    const label = (end) => (Array.isArray(end) ? tr('a bare hole') : pinLabel(end));
+    m.userData.underside = `${n?.name || tr('Wire')}: ${label(wire.a)} ↔ ${label(wire.b)}`;
     m.userData.net = n?.net;
     m.userData.bare = clear;
     m.userData.run = wire;

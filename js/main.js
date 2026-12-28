@@ -32,6 +32,7 @@ import { checkStandin, ownId, isOwn } from './standin-plan.js';
 import { STARTERS, partsOf } from './starters.js';
 import * as G from './groups.js';
 import { placeMissing, freeHoles, connect, setLabel, carryLabels, disconnect, disconnectPart, removeItem, setPins, mountPart as mountOnBoard, unmountPart, resolvePin, resolveEnd, netlist, checks as wiringChecks } from './wiring.js';
+import { tr, trn, mark, inText, locale } from './i18n.js';
 
 const lib = await loadLibrary();
 const PB = lib.module('prototyping/perfboard');
@@ -44,7 +45,7 @@ if (!store) { // no project to open: the home screen
 }
 const PROJECT_DIR = store.path; // its absolute folder: also its identity in the live sync
 let project = await store.readProject();
-if (project.format !== 'dryfit-project') throw new Error(`${PROJECT_DIR}: dryfit.json is not a dryfit project`);
+if (project.format !== 'dryfit-project') throw new Error(tr('{folder}: dryfit.json is not a dryfit project', { folder: PROJECT_DIR }));
 document.title = `${project.name} · dryfit`;
 registerStandins(lib, project); // the parts of the project that are not in the library
 // browser storage is per project: dryfit-<name>@<project folder>. Older keys
@@ -164,7 +165,7 @@ const matTex = canvasTex(2000, 1500, (ctx, w, h) => {
   ctx.font = 'bold 22px system-ui, Arial';
   for (let x = 50; x < MAT_W; x += 50) ctx.fillText(`${x / 10}`, x * s + 6, 26);
   ctx.font = 'bold 26px system-ui, Arial';
-  ctx.fillText(`${project.name} · 1 square = 1 cm`, 24, h - 24);
+  ctx.fillText(`${project.name} · ${tr('1 square = 1 cm')}`, 24, h - 24);
 });
 const mat = new THREE.Mesh(new THREE.BoxGeometry(MAT_W, 1, MAT_D), [
   ...Array(2).fill(new THREE.MeshStandardMaterial({ color: 0x1f4337 })),
@@ -184,7 +185,7 @@ scene.add(deskClock.group);
 // =====================================================================
 // Parts
 // =====================================================================
-const sim = new Simulation({ log: (msg, kind) => log(msg, kind) });
+const sim = new Simulation({ log: (msg, kind) => log(tr(msg), kind) });
 let panel = null; // the simulation panel, built once the firmware is in place
 
 const comps = {};
@@ -316,7 +317,7 @@ function mountBoard() {
   if (!BOARD_ID) return;
   // connectors dryfit made after this layout was saved: they get a place on it
   const full = placeMissing(BOARD_DEF, layout, describeItems);
-  if (full.length && ready) flash(`No free holes left on the perfboard for ${full.map((id) => `${itemName(id).replace(/^The/, 'the')}`).join(', ')}: make it bigger, or move its blocks.`);
+  if (full.length && ready) { const names = full.map((id) => inText(itemName(id))).join(', '); flash(tr('No free holes left on the perfboard for {names}: make it bigger, or move its blocks.', { names })); }
   let prev = null;
   if (board) {
     const g = board.group;
@@ -961,6 +962,7 @@ function hoverWire(id) {
 let speed = 60;
 const logItems = [];
 
+const stamp = () => new Date().toLocaleString('sv-SE').slice(0, 16); // 2026-12-28 10:30
 function simClock(t, withDate = true) {
   const d = new Date(t * 1000);
   const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -982,7 +984,7 @@ function log(msg, kind = '') {
 // UI panels
 // =====================================================================
 // the speed of the clock while running (simulated seconds per second); 0 = paused
-const SPEEDS = [[1, '×1', 'Real time'], [60, '1 min/s', 'One minute per second'], [3600, '1 h/s', 'One hour per second'], [86400, '1 day/s', 'One day per second']];
+const SPEEDS = [[1, '×1', tr('Real time')], [60, '1 min/s', tr('One minute per second')], [3600, '1 h/s', tr('One hour per second')], [86400, tr('1 day/s'), tr('One day per second')]];
 $('speed').innerHTML = SPEEDS.map(([s, l, t]) => `<option value="${s}" title="${t}">${l}</option>`).join('');
 let lastSpeed = 60; // the speed a pause comes back to
 function setSpeed(s) {
@@ -992,8 +994,8 @@ function setSpeed(s) {
   if (mode !== 'design') $('speed').value = lastSpeed;
   const paused = s === 0;
   $('sim-pause').querySelector('use').setAttribute('href', paused ? '#i-play' : '#i-pause');
-  $('sim-pause').title = paused ? 'Resume (Space)' : 'Pause (Space)';
-  $('sim-pause').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  $('sim-pause').title = paused ? tr('Resume (Space)') : tr('Pause (Space)');
+  $('sim-pause').setAttribute('aria-label', paused ? tr('Resume') : tr('Pause'));
   document.body.classList.toggle('paused', paused && mode !== 'design');
   savePrefs();
 }
@@ -1101,24 +1103,24 @@ function renderMany() {
   const size = boxOf(roots).getSize(new THREE.Vector3());
   const ico = (u) => (isGroup(u) ? 'group' : comps[u]?.shape ? 'cube' : CATEGORY_ICON[(comps[u]?.part && lib.meta(comps[u].part).category) || 'prototyping'] || 'chip');
   const rows = (g ? g.members : picked).filter((u) => comps[u] || isGroup(u)).map((u) => `<li data-pick="${esc(u)}" tabindex="0"><svg class="ico"><use href="#i-${ico(u)}"/></svg><span>${esc(nameOf(u))}</span>
-      <button class="del" data-out="${esc(u)}" title="${g ? 'Take it out of the group (it stays where it is)' : 'Leave it out of the selection'}" aria-label="Leave out ${esc(nameOf(u))}"><svg class="ico"><use href="#i-close"/></svg></button></li>`);
+      <button class="del" data-out="${esc(u)}" title="${g ? tr('Take it out of the group (it stays where it is)') : tr('Leave it out of the selection')}" aria-label="${tr('Leave out {name}', { name: esc(nameOf(u)) })}"><svg class="ico"><use href="#i-close"/></svg></button></li>`);
   const act = (a, icon, text, title, key = '') => `<button data-act="${a}" title="${title}"><svg class="ico"><use href="#i-${icon}"/></svg><span>${text}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`;
   const host = picked.filter(isGroup);
   $('info-body').innerHTML = `
     <header class="insp-head">
       <span class="sec-ico groups"><svg class="ico"><use href="#i-group"/></svg></span>
-      <div>${g ? `<input class="title-input" data-group-name value="${esc(g.name)}" aria-label="Name of the group" spellcheck="false">` : `<h2>${picked.length} things</h2>`}
-        <p class="sub">${g ? 'Group of ' : ''}${count}</p></div>
+      <div>${g ? `<input class="title-input" data-group-name value="${esc(g.name)}" aria-label="${tr('Name of the group')}" spellcheck="false">` : `<h2>${trn(picked.length, '{n} thing', '{n} things')}</h2>`}
+        <p class="sub">${g ? tr('Group of {count}', { count }) : count}</p></div>
     </header>
     <ul class="tree many">${rows.join('')}</ul>
-    <dl><dt>Size together (W × D × H)</dt><dd class="num-t">${mm(size.x)} × ${mm(size.z)} × ${mm(size.y)} mm</dd></dl>
-    <div class="actions">${g ? act('open', 'alone', 'Open', 'Alone on screen, to work on what is inside (Enter, or a double-click)', 'Enter')
-      : act('group', 'group', 'Group', 'Make them one thing, with a name', 'Ctrl+G')}
-      ${!g && host.length === 1 ? act('add-to', 'plus', `Add to ${esc(nameOf(host[0]))}`, 'Put the others in this group') : ''}
-      ${act('rotate', 'turn', 'Turn 90°', 'Turn them together, a quarter turn')}
-      ${act('duplicate', 'copy', 'Duplicate', 'A copy beside it, without its connections (Ctrl+D)')}
-      ${g ? act('ungroup', 'ungroup', 'Ungroup', 'Its members stay where they are (Ctrl+Shift+G)') : ''}
-      ${act('remove', 'trash', 'Remove', 'Take them out of the project (Delete)')}</div>`;
+    <dl><dt>${tr('Size together (W × D × H)')}</dt><dd class="num-t">${mm(size.x)} × ${mm(size.z)} × ${mm(size.y)} mm</dd></dl>
+    <div class="actions">${g ? act('open', 'alone', tr('Open'), tr('Alone on screen, to work on what is inside (Enter, or a double-click)'), 'Enter')
+      : act('group', 'group', tr('Group'), tr('Make them one thing, with a name'), 'Ctrl+G')}
+      ${!g && host.length === 1 ? act('add-to', 'plus', tr('Add to {name}', { name: esc(nameOf(host[0])) }), tr('Put the others in this group')) : ''}
+      ${act('rotate', 'turn', tr('Turn 90°'), tr('Turn them together, a quarter turn'))}
+      ${act('duplicate', 'copy', tr('Duplicate'), tr('A copy beside it, without its connections (Ctrl+D)'))}
+      ${g ? act('ungroup', 'ungroup', tr('Ungroup'), tr('Its members stay where they are (Ctrl+Shift+G)')) : ''}
+      ${act('remove', 'trash', tr('Remove'), tr('Take them out of the project (Delete)'))}</div>`;
 }
 const taken = (id) => !!comps[id] || !!project.parts[id] || !!G.find(groups, id);
 const GROUPS_KEY = skey('groups-v1');
@@ -1133,11 +1135,11 @@ function putGroups(next) { // checks them too: a part or a volume may be gone
 }
 function makeGroup(units = picked, name = null) {
   units = [...new Set(units.map((u) => comps[u]?.dragRoot ?? u))];
-  if (units.length < 2) throw new Error('pick at least two things first: Shift + click them, or Shift + drag around them');
+  if (units.length < 2) throw new Error(tr('pick at least two things first: Shift + click them, or Shift + drag around them'));
   let n = 1;
-  while (taken(`group-${n}`) || groups.some((g) => g.name === `Group ${n}`)) n++;
-  const id = G.freshId(name || `Group ${n}`, taken);
-  setGroups(G.make(groups, id, name || `Group ${n}`, units));
+  while (taken(`group-${n}`) || groups.some((g) => g.name === tr('Group {n}', { n }))) n++;
+  const id = G.freshId(name || tr('Group {n}', { n }), taken);
+  setGroups(G.make(groups, id, name || tr('Group {n}', { n }), units));
   select(id);
   return id;
 }
@@ -1221,9 +1223,7 @@ function renderCrumb() {
   if (!openId) return;
   const path = isGroup(openId) ? G.pathTo(groups, openId) : [...G.pathTo(groups, G.parentOf(groups, openId)?.id), { id: openId, name: partLabel(openId) }];
   const chev = '<svg class="ico"><use href="#i-chev-down"/></svg>';
-  $('crumb').innerHTML = `<button data-open="" title="Back to the whole scene">${esc(project.name)}</button>${
-    path.map((g, i) => chev + (i < path.length - 1 ? `<button data-open="${esc(g.id)}">${esc(g.name)}</button>` : `<b>${esc(g.name)}</b>`)).join('')
-  }<button class="cap-icon" data-open="${esc(path.at(-2)?.id || '')}" title="Close it (Esc)" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>`;
+  $('crumb').innerHTML = `<button data-open="" title="${tr('Back to the whole scene')}">${esc(project.name)}</button>${path.map((g, i) => chev + (i < path.length - 1 ? `<button data-open="${esc(g.id)}">${esc(g.name)}</button>` : `<b>${esc(g.name)}</b>`)).join('')}<button class="cap-icon" data-open="${esc(path.at(-2)?.id || '')}" title="${tr('Close it (Esc)')}" aria-label="${tr('Close')}"><svg class="ico"><use href="#i-close"/></svg></button>`;
 }
 $('crumb').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) openThing(b.dataset.open); });
 
@@ -1258,21 +1258,21 @@ async function removeThings(units = picked) {
   if (!parts.length && !volumes.length) return;
   if (parts.includes(BOARD_ID) && Object.keys(BOARD_DEF.items).length) {
     const n = Object.keys(BOARD_DEF.items).length;
-    if (await confirmDialog({ title: 'Remove the perfboard?', text: `What is mounted on it goes too (${n} block${n > 1 ? 's' : ''}), with the connections that go through it.`, actions: [{ id: 'yes', label: 'Remove it', primary: true }] }) !== 'yes') return;
+    if (await confirmDialog({ title: tr('Remove the perfboard?'), text: trn(n, 'What is mounted on it goes too ({n} block), with the connections that go through it.', 'What is mounted on it goes too ({n} blocks), with the connections that go through it.'), actions: [{ id: 'yes', label: tr('Remove it'), primary: true }] }) !== 'yes') return;
   }
-  const what = units.length === 1 ? nameOf(units[0]) : `${parts.length + volumes.length} things`;
+  const what = units.length === 1 ? nameOf(units[0]) : trn(parts.length + volumes.length, '{n} thing', '{n} things');
   const drop = () => { volumes.forEach(dropShape); setGroups(groups); if (volumes.length) saveShapes(); };
   select(null);
   try {
     if (parts.length) await editProject((pr) => { for (const id of parts) removeFrom(pr, id); }, drop);
     else drop();
-  } catch (err) { flash(`Cannot remove ${what}: ${err.message}.`); return; }
+  } catch (err) { flash(tr('Cannot remove {what}: {error}.', { what, error: err.message })); return; }
   const one = parts.length + volumes.length === 1;
-  flash(`${what} removed. Ctrl+Z brings ${one ? 'it' : 'them'} back.`, 'ok');
+  flash(one ? tr('{what} removed. Ctrl+Z brings it back.', { what }) : tr('{what} removed. Ctrl+Z brings them back.', { what }), 'ok');
 }
 async function duplicateThings(units = picked) {
   const roots = pickedRoots(units).filter((c) => c.id !== BOARD_ID);
-  if (!roots.length) { if (units.length) flash(units.length === 1 && units[0] !== BOARD_ID ? 'What is mounted on the perfboard is not duplicated: add another one from the library (A).' : 'A project has one perfboard at most: it cannot be duplicated.'); return []; }
+  if (!roots.length) { if (units.length) flash(units.length === 1 && units[0] !== BOARD_ID ? tr('What is mounted on the perfboard is not duplicated: add another one from the library (A).') : tr('A project has one perfboard at most: it cannot be duplicated.')); return []; }
   const ids = new Map(), used = new Set(), labels = new Set(Object.keys(project.parts).map(partLabel));
   const parts = roots.filter((c) => !c.shape), volumes = roots.filter((c) => c.shape), by = [15, 0, 15];
   for (const c of parts) {
@@ -1300,7 +1300,7 @@ async function duplicateThings(units = picked) {
     const all = shapesData();
     for (const c of volumes) {
       const { id, ...def } = structuredClone(all.find((d) => d.id === c.id));
-      ids.set(id, addShape({ ...def, name: `${def.name} (copy)`, p: def.p.map((v, i) => v + by[i]) }).id);
+      ids.set(id, addShape({ ...def, name: tr('{name} (copy)', { name: def.name }), p: def.p.map((v, i) => v + by[i]) }).id);
     }
     let next = groups;
     for (const u of units) {
@@ -1323,17 +1323,18 @@ async function duplicateThings(units = picked) {
         }
       }, () => { place(); select(units.map((u) => ids.get(comps[u]?.dragRoot ?? u))); });
     } else { place(); select(units.map((u) => ids.get(u))); }
-  } catch (err) { flash(`Cannot duplicate: ${err.message}.`); return []; }
-  log(`${picked.map((u) => esc(nameOf(u))).join(', ')} added${parts.length ? ', without connections' : ''}.`, 'ok');
+  } catch (err) { flash(tr('Cannot duplicate: {error}.', { error: err.message })); return []; }
+  const added = picked.map((u) => esc(nameOf(u))).join(', ');
+  log(parts.length ? tr('{added} added, without connections.', { added }) : tr('{added} added.', { added }), 'ok');
   return picked;
 }
 
 // ---- the pose, typed: millimetres and degrees, on the axes of the handle ----
 function poseHtml(id) {
   if (mode !== 'design' || comps[id].dragRoot !== id || flipPose) return '';
-  const row = (k, name, step, unit) => `<span>${name}</span>${['x', 'y', 'z'].map((a) => `<input type="number" step="${step}" data-pose="${k}${a}" aria-label="${name} ${a.toUpperCase()}, in ${unit}">`).join('')}`;
-  return `<section class="insp-sec pose"><h3 title="Y is up, the mat is at 0. The point measured is the origin of the part, not always its centre.">Pose <small>mm and degrees</small></h3>
-    <div class="pose-grid"><span></span><b class="ax-x">X</b><b class="ax-y">Y</b><b class="ax-z">Z</b>${row('p', 'Position', 1, 'mm')}${row('r', 'Angle', 15, 'degrees')}</div></section>`;
+  const row = (k, name, step, unit) => `<span>${name}</span>${['x', 'y', 'z'].map((a) => `<input type="number" step="${step}" data-pose="${k}${a}" aria-label="${name} ${a.toUpperCase()} (${unit})">`).join('')}`;
+  return `<section class="insp-sec pose"><h3 title="${tr('Y is up, the mat is at 0. The point measured is the origin of the part, not always its centre.')}">${tr('Pose')} <small>${tr('mm and degrees')}</small></h3>
+    <div class="pose-grid"><span></span><b class="ax-x">X</b><b class="ax-y">Y</b><b class="ax-z">Z</b>${row('p', tr('Position'), 1, 'mm')}${row('r', tr('Angle'), 15, '°')}</div></section>`;
 }
 function updatePose() {
   const g = selected && comps[selected]?.group;
@@ -1356,7 +1357,7 @@ $('info').addEventListener('change', (e) => {
 // which group it is in, for a single part or volume
 function groupLine(id) {
   const g = mode === 'design' && G.parentOf(groups, id);
-  return g ? `<p class="in-group"><svg class="ico"><use href="#i-group"/></svg><button class="link" data-act="pick-group" title="Pick the whole group">${esc(g.name)}</button><button class="link" data-act="leave" title="It stays where it is">Take it out</button></p>` : '';
+  return g ? `<p class="in-group"><svg class="ico"><use href="#i-group"/></svg><button class="link" data-act="pick-group" title="${tr('Pick the whole group')}">${esc(g.name)}</button><button class="link" data-act="leave" title="${tr('It stays where it is')}">${tr('Take it out')}</button></p>` : '';
 }
 
 // The inspector (right): what the part is, then what can be changed on it:
@@ -1372,20 +1373,20 @@ function renderInspector(id) {
   const meta = (comps[id].part && lib.meta(comps[id].part)) || {};
   const icon = CATEGORY_ICON[meta.category] || (id === BOARD_ID ? 'board' : 'chip');
   const actions = [];
-  if (comps[id].dragRoot === id && !onBench()) actions.push(`<button data-act="rotate" title="${mode === 'design' ? 'Turn it a quarter turn' : 'Turn it a quarter turn (R)'}"><svg class="ico"><use href="#i-turn"/></svg><span>Turn 90°</span></button>`);
-  if (project.parts[id] && id !== BOARD_ID && store.server && mode === 'design') actions.push('<button data-act="duplicate" title="A copy beside it, without its connections (Ctrl+D)"><svg class="ico"><use href="#i-copy"/></svg><span>Duplicate</span></button>');
-  if (id === BOARD_ID && mode === 'design' && openId !== BOARD_ID) actions.push('<button data-act="open" title="Alone on screen, to place its blocks and draw its wires (B, or a double-click)"><svg class="ico"><use href="#i-alone"/></svg><span>Open</span></button>');
+  if (comps[id].dragRoot === id && !onBench()) actions.push(`<button data-act="rotate" title="${mode === 'design' ? tr('Turn it a quarter turn') : tr('Turn it a quarter turn (R)')}"><svg class="ico"><use href="#i-turn"/></svg><span>${tr('Turn 90°')}</span></button>`);
+  if (project.parts[id] && id !== BOARD_ID && store.server && mode === 'design') actions.push(`<button data-act="duplicate" title="${tr('A copy beside it, without its connections (Ctrl+D)')}"><svg class="ico"><use href="#i-copy"/></svg><span>${tr('Duplicate')}</span></button>`);
+  if (id === BOARD_ID && mode === 'design' && openId !== BOARD_ID) actions.push(`<button data-act="open" title="${tr('Alone on screen, to place its blocks and draw its wires (B, or a double-click)')}"><svg class="ico"><use href="#i-alone"/></svg><span>${tr('Open')}</span></button>`);
   if (id !== BOARD_ID && comps[id].dragRoot === BOARD_ID && mode === 'design') { // mounted on the board: that is where it is worked on
-    actions.push('<button data-act="on-board" title="Its holes, its wires, and taking it off"><svg class="ico"><use href="#i-board"/></svg><span>Show on the perfboard</span></button>');
-    if (store.server) actions.push('<button data-act="remove" title="Off the board and out of the project, with its connections (Delete)"><svg class="ico"><use href="#i-trash"/></svg><span>Remove</span></button>');
+    actions.push(`<button data-act="on-board" title="${tr('Its holes, its wires, and taking it off')}"><svg class="ico"><use href="#i-board"/></svg><span>${tr('Show on the perfboard')}</span></button>`);
+    if (store.server) actions.push(`<button data-act="remove" title="${tr('Off the board and out of the project, with its connections (Delete)')}"><svg class="ico"><use href="#i-trash"/></svg><span>${tr('Remove')}</span></button>`);
   }
-  if (project.parts[id] && meta.footprint && store.server && mode === 'design') actions.push('<button data-act="mount" title="In the holes of the perfboard, with the same connections"><svg class="ico"><use href="#i-board"/></svg><span>Put it on the perfboard</span></button>');
-  if (project.parts[id] && store.server && mode === 'design') actions.push('<button data-act="remove-part" title="Take this part out of the project (dryfit.json), with its wires (Delete)"><svg class="ico"><use href="#i-trash"/></svg><span>Remove</span></button>');
+  if (project.parts[id] && meta.footprint && store.server && mode === 'design') actions.push(`<button data-act="mount" title="${tr('In the holes of the perfboard, with the same connections')}"><svg class="ico"><use href="#i-board"/></svg><span>${tr('Put it on the perfboard')}</span></button>`);
+  if (project.parts[id] && store.server && mode === 'design') actions.push(`<button data-act="remove-part" title="${tr('Take this part out of the project (dryfit.json), with its wires (Delete)')}"><svg class="ico"><use href="#i-trash"/></svg><span>${tr('Remove')}</span></button>`);
   const declared = meta.options || {};
   const eff = optionsOf(id);
   const optsHtml = Object.entries(declared).map(([k, o]) => `
-    <label class="part-opt"><span title="${esc(o.help || '')}">${esc(k.charAt(0).toUpperCase() + k.slice(1))}</span>
-      <select data-opt="${esc(k)}">${(o.values || []).map((v) => `<option value="${esc(v)}" ${v === (eff[k] ?? o.default) ? 'selected' : ''}>${esc(o.labels?.[v] || v)}</option>`).join('')}</select></label>`).join('');
+    <label class="part-opt"><span title="${esc(o.help || '')}">${esc(tr(k.charAt(0).toUpperCase() + k.slice(1)))}</span>
+      <select data-opt="${esc(k)}">${(o.values || []).map((v) => `<option value="${esc(v)}" ${v === (eff[k] ?? o.default) ? 'selected' : ''}>${esc(tr(o.labels?.[v] || v))}</option>`).join('')}</select></label>`).join('');
   const inst = sim.parts[id];
   // the e-paper's picture stays in the live readouts (a canvas is in one place only)
   const simulated = inst && (inst.controls?.length || (inst.readouts?.(sim) || []).some((r) => !r.canvas));
@@ -1396,15 +1397,15 @@ function renderInspector(id) {
       <div><h2>${inf.title}</h2><p class="sub">${inf.sub}</p></div>
     </header>
     ${groupLine(id)}
-    ${optsHtml ? `<section class="insp-sec"><h3 title="How the real part is made or mounted. Saved with the variant; the project's choice is the default.">Options</h3>${optsHtml}</section>` : ''}
-    ${simulated ? `<section class="insp-sec"><h3 title="What happens to the part in the simulation">Simulation ${mode === 'design' ? '<small>paused, press Run</small>' : '<small class="live">live</small>'}</h3><div class="insp-sim"></div></section>` : ''}
-    ${meta.standin && store.server && mode === 'design' ? `<section class="insp-sec"><h3 title="A plain block of the right size, with its pins">Stand-in</h3><p class="muted small">It connects and it takes its room. The simulation and the pictures need the real part.</p>
-      <div class="actions"><button data-act="standin" title="Its name, its size, its pins"><svg class="ico"><use href="#i-ruler"/></svg><span>Change it</span></button><button data-act="swap" title="A part of the library in its place, with the same connections"><svg class="ico"><use href="#i-revert"/></svg><span>Replace it</span></button></div></section>` : ''}
+    ${optsHtml ? `<section class="insp-sec"><h3 title="${tr("How the real part is made or mounted. Saved with the variant; the project's choice is the default.")}">${tr('Options')}</h3>${optsHtml}</section>` : ''}
+    ${simulated ? `<section class="insp-sec"><h3 title="${tr('What happens to the part in the simulation')}">${tr('Simulation')} ${mode === 'design' ? `<small>${tr('paused, press Run')}</small>` : `<small class="live">${tr('live')}</small>`}</h3><div class="insp-sim"></div></section>` : ''}
+    ${meta.standin && store.server && mode === 'design' ? `<section class="insp-sec"><h3 title="${tr('A plain block of the right size, with its pins')}">${tr('Stand-in')}</h3><p class="muted small">${tr('It connects and it takes its room. The simulation and the pictures need the real part.')}</p>
+      <div class="actions"><button data-act="standin" title="${tr('Its name, its size, its pins')}"><svg class="ico"><use href="#i-ruler"/></svg><span>${tr('Change it')}</span></button><button data-act="swap" title="${tr('A part of the library in its place, with the same connections')}"><svg class="ico"><use href="#i-revert"/></svg><span>${tr('Replace it')}</span></button></div></section>` : ''}
     ${poseHtml(id)}
     ${actions.length ? `<div class="actions">${actions.join('')}</div>` : ''}
     ${inf.tip ? `<p class="hint-line"><svg class="ico"><use href="#i-bulb"/></svg><span>${inf.tip}</span></p>` : ''}
     ${meta.offGrid && BOARD_ID && project.parts[id] && mode === 'design' ? `<p class="muted small">${esc(meta.offGrid)}</p>` : ''}
-    ${rows.length ? `<details class="insp-about" ${aboutOpen ? 'open' : ''}><summary><span>About this part</span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
+    ${rows.length ? `<details class="insp-about" ${aboutOpen ? 'open' : ''}><summary><span>${tr('About this part')}</span><svg class="ico chev"><use href="#i-chev-down"/></svg></summary>
       <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>` : ''}`;
   if (simulated) inspector = mountPart($('info-body').querySelector('.insp-sim'), inst, sim, { canvas: false });
   $('info-body').querySelector('.insp-about')?.addEventListener('toggle', (e) => { aboutOpen = e.target.open; });
@@ -1416,14 +1417,14 @@ function projectInfo(id) {
 }
 // how a wire is made, as the info panel says it
 const WIRE_KIND = {
-  jst: 'Wires crimped in a JST PH plug, on the connector of the board',
-  ribbon: 'Screen ribbon: locking JST on the screen side, female Dupont on the board side.',
-  dupont: 'Female-female Dupont wire: plugs onto a 2.54 mm male pin, no soldering.',
-  solder: 'Flexible wire soldered at both ends: solid, it does not come loose.',
-  usb: 'USB-C cable: powers the charger, which charges the cell.',
-  ribbonAngle: 'Screen ribbon: JST on the screen side, female Dupont on the board side on a 90° header (the plugs lie flat).',
-  ribbonSolder: 'Screen ribbon: JST on the screen side, wires soldered straight into the board (the lowest, but harder to take apart).',
-  dupontAngle: 'Female-female Dupont wire on a 90° header: the plugs lie flat at the edge of the board.',
+  jst: tr('Wires crimped in a JST PH plug, on the connector of the board'),
+  ribbon: tr('Screen ribbon: locking JST on the screen side, female Dupont on the board side.'),
+  dupont: tr('Female-female Dupont wire: plugs onto a 2.54 mm male pin, no soldering.'),
+  solder: tr('Flexible wire soldered at both ends: solid, it does not come loose.'),
+  usb: tr('USB-C cable: powers the charger, which charges the cell.'),
+  ribbonAngle: tr('Screen ribbon: JST on the screen side, female Dupont on the board side on a 90° header (the plugs lie flat).'),
+  ribbonSolder: tr('Screen ribbon: JST on the screen side, wires soldered straight into the board (the lowest, but harder to take apart).'),
+  dupontAngle: tr('Female-female Dupont wire on a 90° header: the plugs lie flat at the edge of the board.'),
 };
 // what the info panel says about a part that has no hand-written text: its library entry
 function genericInfo(id) {
@@ -1432,11 +1433,11 @@ function genericInfo(id) {
   const pins = Object.keys(meta.pins || {});
   return {
     title: c?.labelEl?.textContent || it?.label || it?.name || id,
-    sub: (meta.standin && `${project.library[meta.id].size.join(' × ')} mm`) || meta.name || (it ? `${it.kind} on the perfboard` : ''),
+    sub: (meta.standin && `${project.library[meta.id].size.join(' × ')} mm`) || meta.name || (it ? KIND_TEXT[it.kind] : ''),
     rows: [
-      ...(meta.description ? [['Description', meta.description]] : []),
-      ...(pins.length ? [['Pins', pins.join(' · ')]] : []),
-      ...(meta.id ? [['Library part', meta.id]] : []),
+      ...(meta.description ? [[tr('Description'), meta.description]] : []),
+      ...(pins.length ? [[tr('Pins'), pins.join(' · ')]] : []),
+      ...(meta.id ? [[tr('Library part'), meta.id]] : []),
     ],
   };
 }
@@ -1450,7 +1451,7 @@ function wireRealisation(w) {
   if (w.kind === 'dupont' && conn !== 'dupont') return conn === 'angle' ? 'dupontAngle' : 'solder';
   return w.kind;
 }
-const KINDS = { dupont: 'Dupont wire', ribbon: 'Ribbon cable', solder: 'Soldered wire' };
+const KINDS = { dupont: mark('Dupont wire'), ribbon: mark('Ribbon cable'), solder: mark('Soldered wire') }; // in English in the labels of dryfit.json
 const CABLE_COLORS = ['#d62c1a', '#1d1d1f', '#f1c40f', '#2f80ed', '#27ae60', '#e67e22', '#8e44ad', '#f2f2f2'];
 let cable = null; // the wire on screen: its index
 function selectWire(i) {
@@ -1465,15 +1466,15 @@ function selectWire(i) {
   const can = w.to && store.server && mode === 'design' && KINDS[w.kind], mates = can ? harnessOf(i).length : 0;
   $('info-body').innerHTML = `
     <h2><span class="swatch" style="background:${hex}"></span>${esc(label)}</h2>
-    <p class="sub">${cut ? 'Dupont wire with one plug cut off: that end is soldered on the perfboard, the other one plugs on.' : WIRE_KIND[kind] || kind}</p>
-    <dl><dt>From</dt><dd class="mono">${esc(w.from.join('.'))}</dd><dt>To</dt><dd class="mono">${esc(w.to ? w.to.join('.') : '—')}</dd>
-    ${w.curve ? `<dt>Length</dt><dd class="mono">${fr(w.curve.getLength() / 10)} cm</dd>` : ''}</dl>
-    ${can ? `<section class="insp-sec"><h3>Cable</h3>
-      <label class="part-opt"><span>Kind</span><select data-cable-kind>${Object.entries(KINDS).map(([k, t]) => `<option value="${k}" ${k === w.kind ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      ${w.kind !== 'solder' && ['solder', 'ribbonSolder'].includes(kind) ? '<p class="muted small">Its connector on the perfboard is soldered, so this one is too: click the connector on the perfboard to plug it instead.</p>' : ''}
-      ${mates > 1 ? `<p class="muted small">The ${mates} wires between these two parts change together.</p>` : ''}
-      <div class="swatches">${CABLE_COLORS.map((c) => `<button data-cable-color="${c}" aria-label="Colour ${c}" style="background:${c}" class="${c === hex ? 'on' : ''}"></button>`).join('')}</div></section>
-      <div class="actions"><button data-act="cut-cable" title="On the blueprint too"><svg class="ico"><use href="#i-trash"/></svg><span>Remove this connection</span></button></div>` : ''}`;
+    <p class="sub">${cut ? tr('Dupont wire with one plug cut off: that end is soldered on the perfboard, the other one plugs on.') : WIRE_KIND[kind] || kind}</p>
+    <dl><dt>${tr('From')}</dt><dd class="mono">${esc(w.from.join('.'))}</dd><dt>${tr('To')}</dt><dd class="mono">${esc(w.to ? w.to.join('.') : '—')}</dd>
+    ${w.curve ? `<dt>${tr('Length')}</dt><dd class="mono">${fr(w.curve.getLength() / 10)} cm</dd>` : ''}</dl>
+    ${can ? `<section class="insp-sec"><h3>${tr('Cable')}</h3>
+      <label class="part-opt"><span>${tr('Kind')}</span><select data-cable-kind>${Object.entries(KINDS).map(([k, t]) => `<option value="${k}" ${k === w.kind ? 'selected' : ''}>${tr(t)}</option>`).join('')}</select></label>
+      ${w.kind !== 'solder' && ['solder', 'ribbonSolder'].includes(kind) ? `<p class="muted small">${tr('Its connector on the perfboard is soldered, so this one is too: click the connector on the perfboard to plug it instead.')}</p>` : ''}
+      ${mates > 1 ? `<p class="muted small">${tr('The {mates} wires between these two parts change together.', { mates })}</p>` : ''}
+      <div class="swatches">${CABLE_COLORS.map((c) => `<button data-cable-color="${c}" aria-label="${tr('Colour {c}', { c })}" style="background:${c}" class="${c === hex ? 'on' : ''}"></button>`).join('')}</div></section>
+      <div class="actions"><button data-act="cut-cable" title="${tr('On the blueprint too')}"><svg class="ico"><use href="#i-trash"/></svg><span>${tr('Remove this connection')}</span></button></div>` : ''}`;
 }
 // the wires that make one cable with this one: same kind, between the same two parts (and the same connector)
 function harnessOf(i, list = project.wires) {
@@ -1513,13 +1514,13 @@ function selectUnderside(o) {
   $('info-body').innerHTML = `
     <h2><span class="swatch" style="background:${hex}"></span>${esc(o.userData.underside)}</h2>
     <p class="sub">${o.userData.bare
-      ? 'Bare tinned wire under the board: short and straight, it crosses no other pad.'
-      : 'Thin insulated wire under the board: it can cross the others without a short.'}</p>
-    ${net ? `<dl><dt>Connection</dt><dd>${esc(net.name)}, ${net.pins.length} pins</dd><dt>Its wires</dt><dd>${hand ? 'Drawn by hand' : 'Automatic, from pin to nearest pin'}</dd></dl>` : ''}
+      ? tr('Bare tinned wire under the board: short and straight, it crosses no other pad.')
+      : tr('Thin insulated wire under the board: it can cross the others without a short.')}</p>
+    ${net ? `<dl><dt>${tr('Connection')}</dt><dd>${tr('{name}, {n} pins', { name: esc(net.name), n: net.pins.length })}</dd><dt>${tr('Its wires')}</dt><dd>${hand ? tr('Drawn by hand') : tr('Automatic, from pin to nearest pin')}</dd></dl>` : ''}
     ${can ? `<div class="actions">
-      ${hand ? '<button data-act="auto-net" title="Forget the wires drawn by hand for this connection"><svg class="ico"><use href="#i-revert"/></svg><span>Back to automatic</span></button>' : ''}
-      <button data-act="cut-run"><svg class="ico"><use href="#i-trash"/></svg><span>${two && !Array.isArray(run.a) && !Array.isArray(run.b) ? 'Remove this connection' : 'Remove this wire'}</span></button></div>
-      <p class="hint-line"><svg class="ico"><use href="#i-bulb"/></svg><span>To send it another way, draw it again from pin to pin: click bare holes on the way to turn a corner.</span></p>` : ''}`;
+      ${hand ? `<button data-act="auto-net" title="${tr('Forget the wires drawn by hand for this connection')}"><svg class="ico"><use href="#i-revert"/></svg><span>${tr('Back to automatic')}</span></button>` : ''}
+      <button data-act="cut-run"><svg class="ico"><use href="#i-trash"/></svg><span>${two && !Array.isArray(run.a) && !Array.isArray(run.b) ? tr('Remove this connection') : tr('Remove this wire')}</span></button></div>
+      <p class="hint-line"><svg class="ico"><use href="#i-bulb"/></svg><span>${tr('To send it another way, draw it again from pin to pin: click bare holes on the way to turn a corner.')}</span></p>` : ''}`;
 }
 $('cable-list').addEventListener('click', (e) => { const li = e.target.closest('[data-wire]'); if (li) selectWire(+li.dataset.wire); });
 $('cable-list').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.wire) { e.preventDefault(); selectWire(+e.target.dataset.wire); } });
@@ -1528,21 +1529,21 @@ function autoNet(net) {
   const name = BOARD_DEF.nets[net].name;
   changeLayout((l) => setRuns(l, PB.forgetRuns(l, board.holes, BOARD_DEF.nets, net)));
   select(null);
-  flash(`${name} is wired automatically again.`, 'ok');
+  flash(tr('{name} is wired automatically again.', { name }), 'ok');
 }
 async function cutUnder() {
   const run = underWire, net = BOARD_DEF.nets[run.net];
   if (net.pins.length === 2 && !Array.isArray(run.a) && !Array.isArray(run.b)) { await cutConnection(`@${run.a}`); return; }
   changeLayout((l) => setRuns(l, PB.cutRun(l, board.holes, BOARD_DEF.nets, run)));
   select(null);
-  if (board.under.issues.some((x) => x.kind === 'open' && x.net === run.net)) flash(`${net.name} is no longer joined everywhere: draw the missing wire, or press Back to automatic in the list on the right.`);
+  if (board.under.issues.some((x) => x.kind === 'open' && x.net === run.net)) flash(tr('{name} is no longer joined everywhere: draw the missing wire, or press Back to automatic in the list on the right.', { name: net.name }));
 }
 async function cutConnection(key) {
-  try { const r = await disconnectPin(key); select(null); flash(`${r.text}. Ctrl+Z brings it back.`, 'ok'); } catch (err) { flash(`${err.message}.`); }
+  try { const r = await disconnectPin(key); select(null); flash(tr('{text}. Ctrl+Z brings it back.', { text: r.text }), 'ok'); } catch (err) { flash(`${err.message}.`); }
 }
 
 // ---- a block of the perfboard, on its bench ----
-const KIND_TEXT = { module: 'Module on the perfboard', header: 'Pin header for a cable', pads: 'Solder pads for wires', passives: 'Component soldered on the perfboard' };
+const KIND_TEXT = { module: tr('Module on the perfboard'), header: tr('Pin header for a cable'), pads: tr('Solder pads for wires'), passives: tr('Component soldered on the perfboard') };
 function selectBlock(id) {
   if (!BOARD_DEF?.items?.[id]) return;
   select(comps[id]?.dragRoot === BOARD_ID ? id : BOARD_ID);
@@ -1562,18 +1563,18 @@ function renderBlock(id) {
   const act = (a, icon, text, title, key = '') => `<button data-block-act="${a}" title="${title}"><svg class="ico"><use href="#i-${icon}"/></svg><span>${text}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`;
   $('info-body').innerHTML = `
     <header class="insp-head"><span class="sec-ico parts"><svg class="ico"><use href="#i-${it.kind === 'module' ? 'chip' : own ? 'cable' : 'board'}"/></svg></span>
-      <div><h2>${esc(itemName(id).replace(/^The (.)/, (_, c) => c.toUpperCase()))}</h2><p class="sub">${KIND_TEXT[it.kind === 'module' && !opt ? 'passives' : it.kind]}</p></div></header>
-    ${value !== null ? `<label class="part-opt"><span>Value</span><input class="text" data-block-value value="${esc(value)}" spellcheck="false"></label>` : ''}
-    ${opt ? `<label class="part-opt"><span>${it.kind === 'module' ? 'Mounted' : 'Cable end'}</span><select data-block-opt="${opt[0]}">${opt[1].map(([v, t]) => `<option value="${v}" ${v === (layout.items[id]?.[opt[0]] ?? opt[1][0][0]) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
-    ${faces ? `<label class="part-opt"><span title="The header is soldered on either face: it changes the order of its pins on the board">Which way up</span><select data-block-opt="face">${faces.map(([v, t]) => `<option value="${v}" ${v === PB.faceOf(lib.meta(it.part).footprint, layout.items[id]) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
-    ${choices.map(([k, o]) => `<label class="part-opt"><span title="${esc(o.help || '')}">${esc(k[0].toUpperCase() + k.slice(1))}</span><select data-block-choice="${esc(k)}">${(o.values || []).map((v) => `<option value="${esc(v)}" ${v === (eff[k] ?? o.default) ? 'selected' : ''}>${esc(o.labels?.[v] || v)}</option>`).join('')}</select></label>`).join('')}
-    ${own && !it.auto ? `<label class="part-opt"><span>Pins</span><input class="text" data-block-pins value="${esc(names.join(', '))}" title="Their names, separated by commas: add or remove some" spellcheck="false"></label>` : ''}
-    ${own && it.auto ? '<p class="muted small">Made by dryfit for a part you connected: its pins follow the blueprint.</p>' : ''}
-    <div class="part-opt"><span>First hole</span><span class="pair"><input type="number" data-block-at="0" value="${at[0] + 1}" aria-label="Column"><input type="number" data-block-at="1" value="${at[1] + 1}" aria-label="Row"></span></div>
-    ${pins.length ? `<section class="insp-sec"><h3>Connected to</h3><table class="pins-table"><tbody>${pins.map(([p, g]) => `<tr><td>${esc(p)}</td><td>${esc(g || 'nothing yet')}</td></tr>`).join('')}</tbody></table></section>` : '<p class="muted small">Not connected yet. Press C, then click one of its pins.</p>'}
-    <div class="actions">${act('turn', 'turn', 'Turn 90°', 'A quarter turn', 'R')}
-      ${it.kind === 'module' && store.server ? act('off', 'back', 'Loose on the mat', 'Off the perfboard, with the same connections') : ''}
-      ${store.server ? act('remove', 'trash', 'Remove', 'Off the board and out of the project, with its connections', 'Del') : ''}</div>`;
+      <div><h2>${esc(itemTitle(itemName(id)))}</h2><p class="sub">${KIND_TEXT[it.kind === 'module' && !opt ? 'passives' : it.kind]}</p></div></header>
+    ${value !== null ? `<label class="part-opt"><span>${tr('Value')}</span><input class="text" data-block-value value="${esc(value)}" spellcheck="false"></label>` : ''}
+    ${opt ? `<label class="part-opt"><span>${it.kind === 'module' ? tr('Mounted') : tr('Cable end')}</span><select data-block-opt="${opt[0]}">${opt[1].map(([v, t]) => `<option value="${v}" ${v === (layout.items[id]?.[opt[0]] ?? opt[1][0][0]) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
+    ${faces ? `<label class="part-opt"><span title="${tr('The header is soldered on either face: it changes the order of its pins on the board')}">${tr('Which way up')}</span><select data-block-opt="face">${faces.map(([v, t]) => `<option value="${v}" ${v === PB.faceOf(lib.meta(it.part).footprint, layout.items[id]) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
+    ${choices.map(([k, o]) => `<label class="part-opt"><span title="${esc(o.help || '')}">${esc(tr(k[0].toUpperCase() + k.slice(1)))}</span><select data-block-choice="${esc(k)}">${(o.values || []).map((v) => `<option value="${esc(v)}" ${v === (eff[k] ?? o.default) ? 'selected' : ''}>${esc(tr(o.labels?.[v] || v))}</option>`).join('')}</select></label>`).join('')}
+    ${own && !it.auto ? `<label class="part-opt"><span>${tr('Pins')}</span><input class="text" data-block-pins value="${esc(names.join(', '))}" title="${tr('Their names, separated by commas: add or remove some')}" spellcheck="false"></label>` : ''}
+    ${own && it.auto ? `<p class="muted small">${tr('Made by dryfit for a part you connected: its pins follow the blueprint.')}</p>` : ''}
+    <div class="part-opt"><span>${tr('First hole')}</span><span class="pair"><input type="number" data-block-at="0" value="${at[0] + 1}" aria-label="${tr('Column')}"><input type="number" data-block-at="1" value="${at[1] + 1}" aria-label="${tr('Row')}"></span></div>
+    ${pins.length ? `<section class="insp-sec"><h3>${tr('Connected to')}</h3><table class="pins-table"><tbody>${pins.map(([p, g]) => `<tr><td>${esc(p)}</td><td>${esc(g || tr('nothing yet'))}</td></tr>`).join('')}</tbody></table></section>` : `<p class="muted small">${tr('Not connected yet. Press C, then click one of its pins.')}</p>`}
+    <div class="actions">${act('turn', 'turn', tr('Turn 90°'), tr('A quarter turn'), 'R')}
+      ${it.kind === 'module' && store.server ? act('off', 'back', tr('Loose on the mat'), tr('Off the perfboard, with the same connections')) : ''}
+      ${store.server ? act('remove', 'trash', tr('Remove'), tr('Off the board and out of the project, with its connections'), 'Del') : ''}</div>`;
 }
 function keepOnBoard(l, id) { // a block that is moved or turned stays within the holes
   const { w, h } = PB.describeItems({ [id]: BOARD_DEF.items[id] }, lib, l)[id], it = l.items[id];
@@ -1586,9 +1587,9 @@ function turnBlock(id) {
 }
 async function takeOff(id) {
   const name = itemName(id);
-  try { await editProject((pr) => removeItem(pr, wiringEnv(), id)); } catch (err) { flash(`Cannot remove it: ${err.message}.`); return; }
+  try { await editProject((pr) => removeItem(pr, wiringEnv(), id)); } catch (err) { flash(tr('Cannot remove it: {error}.', { error: err.message })); return; }
   select(null);
-  flash(`${name} removed from the perfboard. Ctrl+Z brings it back.`, 'ok');
+  flash(tr('{name} removed from the perfboard. Ctrl+Z brings it back.', { name }), 'ok');
 }
 // value: '4.7k' · pins: ['VCC', 'GND'] · label · options: those of a module's part
 async function editItem(id, { value, pins, label, options }) {
@@ -1604,7 +1605,7 @@ async function editItem(id, { value, pins, label, options }) {
     if (value !== undefined) {
       if (it.kind !== 'passives' || it.parts.length !== 1) throw new Error(`${id} has no value to set`);
       const o = it.parts[0].type === 'resistor' ? PB.ohms(value) : null;
-      if (it.parts[0].type === 'resistor' && !o) throw new Error(`${value} is not a resistance (try 4.7k, 10 kΩ, 1M)`);
+      if (it.parts[0].type === 'resistor' && !o) throw new Error(tr('{value} is not a resistance (try 4.7k, 10 kΩ, 1M)', { value }));
       Object.assign(it, PB.itemFrom(it, { value: o ? PB.ohmsText(o) : String(value).trim() }));
     }
     if (pins) setPins(pr, wiringEnv(), id, pins);
@@ -1731,7 +1732,7 @@ $('show-menu').addEventListener('click', (e) => { // stays open: several can be 
     litShow('xray', xray);
     board.setXray(xray);
     savePrefs();
-    if (xray) log('X-ray: the wiring under the board is drawn over everything. Click a wire to see what it joins.', '');
+    if (xray) log(tr('X-ray: the wiring under the board is drawn over everything. Click a wire to see what it joins.'), '');
   }
   if (a === 'labels') setLabels(!labels);
   if (a === 'wires') setShowWires(!showWires);
@@ -1781,13 +1782,13 @@ function updatePlaces() {
 async function goPlace(place) {
   if (place === 'build') { guide.setOpen(true); return; }
   if (guide.open) guide.setOpen(false, { fly: place === 'bench' });
-  if (mode !== 'design' && place !== 'bench') { setMode('design'); flash('The simulation is stopped: you are building again.', 'ok'); }
+  if (mode !== 'design' && place !== 'bench') { setMode('design'); flash(tr('The simulation is stopped: you are building again.'), 'ok'); }
   if (place === 'blueprint') { sheet.setOpen(true); return; }
   if (sheet.open) sheet.setOpen(false, { fly: place === 'bench' });
   if (place === 'bench') { openThing(null); return; }
   if (BOARD_ID) { openThing(BOARD_ID); return; }
-  if (!store.server) { flash('This project has no perfboard, and it is open read-only.'); return; }
-  const yes = await confirmDialog({ title: 'Add a perfboard?', text: 'This project has none yet. Modules, pin headers and components go in its holes, and the wires underneath follow the connections of the blueprint.', actions: [{ id: 'yes', label: 'Add a perfboard', primary: true }] });
+  if (!store.server) { flash(tr('This project has no perfboard, and it is open read-only.')); return; }
+  const yes = await confirmDialog({ title: tr('Add a perfboard?'), text: tr('This project has none yet. Modules, pin headers and components go in its holes, and the wires underneath follow the connections of the blueprint.'), actions: [{ id: 'yes', label: tr('Add a perfboard'), primary: true }] });
   if (yes) { await addBoard(); openThing(BOARD_ID); }
 }
 $('places').addEventListener('click', (e) => { const p = e.target.closest('[data-place]')?.dataset.place; if (p) goPlace(p); });
@@ -1795,7 +1796,7 @@ function goStep(s) {
   if (s && s !== 'run' && s !== 'check' && mode !== 'design') setMode('design');
   if (s === 'parts') setLibraryOpen(true);
   if (s === 'blueprint' || s === 'board') goPlace(s);
-  if (s === 'enclosure') { const shell = window.ink.enclosure(); if (shell) select(shell); else { setLibraryOpen(true); flash('Draw it with the volumes, at the bottom of the library: a box around all the parts is a good start.', 'ok'); } }
+  if (s === 'enclosure') { const shell = window.ink.enclosure(); if (shell) select(shell); else { setLibraryOpen(true); flash(tr('Draw it with the volumes, at the bottom of the library: a box around all the parts is a good start.'), 'ok'); } }
   if (s === 'check') tools.openCheck();
   if (s === 'run') setMode(mode === 'design' ? 'proto' : 'design');
   if (s === 'guide') goPlace('build');
@@ -1808,7 +1809,7 @@ function showBadge(found) {
   b.hidden = !any;
   b.className = `badge ${!found.length ? 'ok' : found.some((p) => p.level === 'bad') ? 'bad' : 'warn'}`;
   b.textContent = found.length || '';
-  $('check-btn').title = `${!any || !found.length ? 'What goes wrong: collisions, what sticks out, cables, connections' : `${found.length} thing${found.length > 1 ? 's' : ''} to look at`} (K)`;
+  $('check-btn').title = !any || !found.length ? tr('What goes wrong: collisions, what sticks out, cables, connections (K)') : trn(found.length, '{n} thing to look at (K)', '{n} things to look at (K)');
 }
 // the state of the build; the checks take a while, so only once things are still
 let stepsTimer = 0;
@@ -1829,8 +1830,8 @@ function updateSteps() {
     buildState = state;
     const go = buildReady(state), at = state.guide; // the light of Build: it can start, it is under way, it is done
     $('build-led').className = `led-dot ${at ? (at.done >= at.total ? 'ok' : 'next') : go ? 'ok' : ''}`;
-    $('places').querySelector('[data-place="build"]').title = `Build it for real: what to gather, solder, wire and test, one step at a time (G). ${at ? `${at.done} of ${at.total} done`
-      : go ? 'Connected and checked: ready to build' : !state.parts ? 'There is nothing to build yet' : !state.links ? 'Its parts are not connected yet' : `Check finds ${found.length} thing${found.length === 1 ? '' : 's'} to look at first`}.`;
+    $('places').querySelector('[data-place="build"]').title = `${tr('Build it for real: what to gather, solder, wire and test, one step at a time (G).')} ${at ? tr('{done} of {total} done.', { done: at.done, total: at.total })
+      : go ? tr('Connected and checked: ready to build.') : !state.parts ? tr('There is nothing to build yet.') : !state.links ? tr('Its parts are not connected yet.') : trn(found.length, 'Check finds {n} thing to look at first.', 'Check finds {n} things to look at first.')}`;
     if (!$('overview').hidden) renderSteps($('steps'), state, $('next-step'));
   }, 350);
 }
@@ -1972,7 +1973,7 @@ frameView();
 function updateUi() {
   const d = new Date(sim.t * 1000);
   $('clk-time').textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
-  $('clk-date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  $('clk-date').textContent = d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
   panel?.update();
   inspector?.update();
 }
@@ -2037,14 +2038,14 @@ function setMode(m) {
   document.body.classList.toggle('design', m === 'design');
   renderer.toneMappingExposure = m === 'design' ? 1 : 0.88; // running: the room dims a little, the screens and LEDs stand out
   const run = $('run-btn'), running = m !== 'design';
-  run.innerHTML = `<svg class="ico"><use href="#i-${running ? 'stop' : 'play'}"/></svg><span>${running ? 'Stop' : 'Run'}</span>`;
-  run.title = running ? 'Stop: the clock stops, back to building'
-    : 'Power the bench: the clock and the firmware run, a click on a switch or a button uses it';
+  run.innerHTML = `<svg class="ico"><use href="#i-${running ? 'stop' : 'play'}"/></svg><span>${running ? tr('Stop') : tr('Run')}</span>`;
+  run.title = running ? tr('Stop: the clock stops, back to building')
+    : tr('Power the bench: the clock and the firmware run, a click on a switch or a button uses it');
   run.setAttribute('aria-pressed', String(running));
   if (m === 'design') {
     speedBeforeDesign = speed || lastSpeed;
     setSpeed(0);
-    log('Stopped: back to building. Click a part for its 3D handle, drag the blocks of the board, add volumes.', '');
+    log(tr('Stopped: back to building. Click a part for its 3D handle, drag the blocks of the board, add volumes.'), '');
     window.ink?.refreshCables?.();
   } else {
     if (guide?.open) guide.setOpen(false);
@@ -2081,7 +2082,8 @@ function boardEndHousings() {
 }
 const topOf = (o) => new THREE.Box3().setFromObject(o).max.y;
 const mm = (x) => fr(x, 0);
-const CONN_NAME = { dupont: 'Dupont plugs', angle: 'right-angle plugs' };
+const CONN_NAME = { dupont: tr('Dupont plugs'), angle: tr('right-angle plugs') };
+const itemTitle = (name) => name.replace(/^The (.)/, (_, c) => c.toUpperCase()); // “The sensor” → “Sensor”
 const itemName = (id) => BOARD_DEF.items[id]?.label || BOARD_DEF.items[id]?.name || id;
 
 // the mounting options of the board items, generated from the project:
@@ -2090,15 +2092,14 @@ const itemName = (id) => BOARD_DEF.items[id]?.label || BOARD_DEF.items[id]?.name
 // wires or a JST PH plug
 const itemOption = (it) => (it.kind === 'module' && lib.meta(it.part).footprint.legs ? null : ITEM_OPTIONS[it.kind]); // a component on its legs: nothing to choose
 const ITEM_OPTIONS = {
-  module: ['mount', [['socket', 'on female headers'], ['socket-low', 'on low female headers (5 mm)'], ['solder', 'soldered on'], ['flush', 'flat against the board']]],
-  header: ['conn', [['dupont', 'straight Dupont'], ['angle', '90° header'], ['solder', 'soldered wires'], ['jst', 'JST PH (battery)']]],
+  module: ['mount', [['socket', tr('on female headers')], ['socket-low', tr('on low female headers (5 mm)')], ['solder', tr('soldered on')], ['flush', tr('flat against the board')]]],
+  header: ['conn', [['dupont', tr('straight Dupont')], ['angle', tr('90° header')], ['solder', tr('soldered wires')], ['jst', tr('JST PH (battery)')]]],
 };
 function renderBoardPanel() {
   if (!BOARD_ID) return;
   $('item-opts').innerHTML = Object.entries(BOARD_DEF.items).filter(([, it]) => itemOption(it)).map(([id, it]) => {
     const [opt, values] = ITEM_OPTIONS[it.kind];
-    return `<div class="row"><span>${esc(itemName(id))}</span><select data-item="${esc(id)}" data-opt="${opt}">${
-      values.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>`;
+    return `<div class="row"><span>${esc(itemName(id))}</span><select data-item="${esc(id)}" data-opt="${opt}">${values.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>`;
   }).join('');
   const presets = Object.entries(BOARD_DEF.presets || {});
   $('board-presets-title').hidden = $('board-presets').hidden = !presets.length;
@@ -2110,8 +2111,8 @@ function renderOverview() {
   const n = Object.values(comps).filter((c) => c.dragRoot === c.id && !c.shape).length;
   const nShapes = Object.values(comps).filter((c) => c.shape).length;
   $('ov-title').textContent = project.name;
-  $('ov-sub').textContent = [`${n} part${n === 1 ? '' : 's'}`, `${wires.length} wire${wires.length === 1 ? '' : 's'}`,
-    nShapes ? `${nShapes} volume${nShapes === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+  $('ov-sub').textContent = [trn(n, '{n} part', '{n} parts'), trn(wires.length, '{n} wire', '{n} wires'),
+    nShapes ? trn(nShapes, '{n} volume', '{n} volumes') : ''].filter(Boolean).join(', ');
 }
 function updateDesignUi() {
   sheet?.schedule();
@@ -2129,8 +2130,8 @@ function updateDesignUi() {
   const l = layout, r = board.report;
   $('rng-cols').value = l.cols;
   $('rng-rows').value = l.rows;
-  $('v-cols').textContent = `${l.cols} holes, ${mm(r.w)} mm`;
-  $('v-rows').textContent = `${l.rows} holes, ${mm(r.d)} mm`;
+  $('v-cols').textContent = tr('{cols} holes, {w} mm', { cols: l.cols, w: mm(r.w) });
+  $('v-rows').textContent = tr('{rows} holes, {d} mm', { rows: l.rows, d: mm(r.d) });
   for (const sel of document.querySelectorAll('#item-opts select')) {
     const [opt, values] = ITEM_OPTIONS[BOARD_DEF.items[sel.dataset.item].kind];
     sel.value = l.items[sel.dataset.item]?.[opt] ?? values[0][0];
@@ -2145,9 +2146,9 @@ function updateDesignUi() {
   $('brd-side').value = l.standoff?.side || 'under';
   const opened = new Map(board.under.issues.map((x) => [x.text, x]));
   $('brd-warnings').innerHTML = $('warnings').innerHTML = r.warnings.length
-    ? r.warnings.map((w) => `<li><span>${esc(w)}</span>${opened.get(w)?.kind === 'open' ? `<button class="small" data-auto-net="${opened.get(w).net}" title="Join its pins automatically again, from pin to nearest pin">Back to automatic</button>` : ''}</li>`).join('')
-    : '<li class="ok">Everything fits on the board, nothing overlaps.</li>';
-  $('v-under').textContent = `~${fr(r.wireLen / 10, 0)} cm of wire`;
+    ? r.warnings.map((w) => `<li><span>${esc(w)}</span>${opened.get(w)?.kind === 'open' ? `<button class="small" data-auto-net="${opened.get(w).net}" title="${tr('Join its pins automatically again, from pin to nearest pin')}">${tr('Back to automatic')}</button>` : ''}</li>`).join('')
+    : `<li class="ok">${tr('Everything fits on the board, nothing overlaps.')}</li>`;
+  $('v-under').textContent = tr('~{length} cm of wire', { length: fr(r.wireLen / 10, 0) });
 
   dimHelper.visible = dimLabel.visible = mode === 'design' && !flipPose && inView(comps[BOARD_ID]);
   if (flipPose) { window.ink?.refreshCables?.(); return; } // flat on its bench: no size of the build to read
@@ -2158,16 +2159,16 @@ function updateDesignUi() {
   for (const list of hs.values()) list.forEach((h) => dimBox.expandByObject(h));
   const size = dimBox.getSize(new THREE.Vector3());
   // the highest thing on the board: a module, a passive block, or the plugs of a header
-  const tops = [['the board', dimBox.isEmpty() ? 0 : topOf(board.group)]];
+  const tops = [[tr('the board'), dimBox.isEmpty() ? 0 : topOf(board.group)]];
   for (const [id, it] of Object.entries(BOARD_DEF.items)) {
-    if (board.modules[id]) tops.push([itemName(id), topOf(board.modules[id].group)]);
-    else if (it.kind === 'passives' && board.blocks[id]) tops.push([itemName(id), topOf(board.blocks[id])]);
+    if (board.modules[id]) tops.push([inText(itemName(id)), topOf(board.modules[id].group)]);
+    else if (it.kind === 'passives' && board.blocks[id]) tops.push([inText(itemName(id)), topOf(board.blocks[id])]);
   }
-  for (const [id, list] of hs) tops.push([`${CONN_NAME[l.items[id]?.conn] || 'plugs'} of ${itemName(id)}`, Math.max(...list.map(topOf))]);
+  for (const [id, list] of hs) tops.push([tr('{plugs} of {name}', { plugs: CONN_NAME[l.items[id]?.conn] || tr('plugs'), name: inText(itemName(id)) }), Math.max(...list.map(topOf))]);
   const tallest = tops.sort((a, b) => b[1] - a[1])[0];
   const dims = `${mm(size.x)} × ${mm(size.z)} × ${mm(dimBox.max.y)} mm`;
   $('v-box').textContent = dims;
-  $('v-tallest').textContent = `Tallest: ${tallest[0]}, ${mm(tallest[1])} mm above the mat (with the ${l.standoff?.len ?? PB.BOARD_LIFT} mm standoffs)`;
+  $('v-tallest').textContent = tr('Tallest: {name}, {height} mm above the mat (with the {standoff} mm standoffs)', { name: tallest[0], height: mm(tallest[1]), standoff: l.standoff?.len ?? PB.BOARD_LIFT });
   dimEl.textContent = dims;
   dimLabel.position.set(dimBox.max.x, dimBox.max.y + 3, dimBox.max.z);
   dimBox.expandByScalar(0.4); // drawn just outside the parts, so its lines don't flicker against the board edges
@@ -2194,7 +2195,7 @@ $('brd-real').addEventListener('change', (e) => {
 });
 for (const [id, k] of [['brd-w', 0], ['brd-d', 1]]) $(id).addEventListener('change', (e) => {
   const v = Number(e.target.value), least = [(layout.cols - 1) * 2.54, (layout.rows - 1) * 2.54][k];
-  if (!(v >= least)) { flash(`${v || 0} mm is less than its holes: they take ${least.toFixed(1)} mm.`); e.target.blur(); updateDesignUi(); return; }
+  if (!(v >= least)) { flash(tr('{v} mm is less than its holes: they take {toFixed} mm.', { v: v || 0, toFixed: least.toFixed(1) })); e.target.blur(); updateDesignUi(); return; }
   changeLayout((l) => { l.mm = l.mm.map((x, i) => (i === k ? v : x)); });
 });
 const standoff = (patch) => changeLayout((l) => { l.standoff = { len: PB.BOARD_LIFT, side: 'under', ...(l.standoff || {}), ...patch }; });
@@ -2210,7 +2211,7 @@ $('board-presets').addEventListener('click', (e) => {
   if (!preset) return;
   layout = PB.cloneLayout(preset.board);
   changeLayout(() => {});
-  log(preset.name || 'Layout loaded.', 'ok');
+  log(preset.name || tr('Layout loaded.'), 'ok');
 });
 renderBoardPanel();
 
@@ -2219,7 +2220,7 @@ function attachGizmo() {
   if (mode !== 'design' || !picked.length || flipPose) { tc.detach(); $('gizmo-bar').classList.remove('show'); return; }
   const root = selected && comps[comps[selected].dragRoot];
   if (root) tc.attach(root.group); else { placePivot(); tc.attach(pivot); }
-  $('g-name').textContent = !root ? (picked.length === 1 ? nameOf(picked[0]) : `${picked.length} things`)
+  $('g-name').textContent = !root ? (picked.length === 1 ? nameOf(picked[0]) : tr('{n} things', { n: picked.length }))
     : root.shape ? root.shape.name : (root.labelEl?.textContent || root.id);
   if (tc.mode === 'scale' && !root?.shape) setGizmo('translate');
   $('g-scale').hidden = !root?.shape; // only volumes stretch
@@ -2239,8 +2240,8 @@ function toggleSpace() {
   const local = tc.space === 'local';
   $('g-space').innerHTML = $(local ? 'ico-local' : 'ico-world').innerHTML + '<kbd>L</kbd>';
   $('g-space').title = local
-    ? 'Part axes: the arrows follow its orientation (L for the world axes)'
-    : 'World axes (L for the part axes)';
+    ? tr('Part axes: the arrows follow its orientation (L for the world axes)')
+    : tr('World axes (L for the part axes)');
   $('g-space').classList.toggle('on', local);
 }
 let snapOn = true;
@@ -2292,7 +2293,7 @@ let shapeSeq = 0;
 function addShape(def) {
   def.id = def.id || `shape${++shapeSeq}`;
   shapeSeq = Math.max(shapeSeq, Number(def.id.replace('shape', '')) || 0);
-  def.name = def.name || `Volume ${shapeSeq}`;
+  def.name = def.name || tr('Volume {n}', { n: shapeSeq });
   const built = buildShape(def);
   const c = addComp(def.id, built);
   c.shape = def;
@@ -2342,15 +2343,15 @@ function newShape(type, extra = {}) {
 }
 function boxAroundAll() {
   const b = boxOf(Object.values(comps).filter((c) => c.dragRoot === c.id && !c.shape && !c.reference && inView(c))); // of the open group, if one is
-  if (b.isEmpty()) { flash('There is no part to put a box around yet.'); return; }
+  if (b.isEmpty()) { flash(tr('There is no part to put a box around yet.')); return; }
   const m = 3; // clearance on each side
   const size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
   newShape('box', {
-    name: 'Box around all', color: 0xffc857, opacity: 0.16,
+    name: tr('Box around all'), color: 0xffc857, opacity: 0.16,
     dims: { x: Math.ceil(size.x + 2 * m), y: Math.ceil(size.y + m), z: Math.ceil(size.z + 2 * m) },
     p: [center.x, Math.max(0, b.min.y), center.z],
   });
-  log(`Box around all: ${dimsText(comps[selected].shape)} (3 mm clearance; cables that stick out are not counted)`, 'ok');
+  log(tr('Box around all: {dimsText} (3 mm clearance; cables that stick out are not counted)', { dimsText: dimsText(comps[selected].shape) }), 'ok');
 }
 for (const [id, make] of [['btn-box', () => newShape('box')], ['btn-cyl', () => newShape('cylinder')], ['btn-around', boxAroundAll]]) {
   $(id).addEventListener('click', () => { setLibraryOpen(false); make(); }); // out of the way: it is there, to stretch
@@ -2365,17 +2366,17 @@ function shapeEditor(id) {
   $('info-body').innerHTML = `
     <h2><input class="title-input" data-field="name" value="${esc(d.name)}"></h2>
     ${groupLine(id)}
-    <p class="sub">A volume to try the shape of the object. Stretch it with the handle (S) or type its sizes.</p>
-    <div class="row"><span>Shape</span>
-      <select data-field="type">${Object.entries(SHAPE_TYPES).map(([k, v]) => `<option value="${k}" ${k === d.type ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div class="nums">${cyl ? num('x', 'Diameter') + num('y', 'Height') : num('x', 'Width (X)') + num('z', 'Depth (Z)') + num('y', 'Height (Y)')}
-      <label class="num"><span>Wall (0 = solid)</span><input type="number" min="0" max="20" step="0.5" data-field="wall" value="${d.wall ?? 0}"><em>mm</em></label>
-      ${d.type === 'rbox' ? `<label class="num"><span>Edge radius</span><input type="number" min="0" max="100" step="0.5" data-field="radius" value="${d.radius ?? 4}"><em>mm</em></label>` : ''}</div>
-    ${d.type === 'extrude' ? `<p class="sub">A side profile (${(d.profile || DESK_PROFILE).length} points) stretched to these sizes. Claude can draw others.</p>` : ''}
-    <div class="row"><span>Opacity</span><input type="range" min="0.05" max="0.8" step="0.05" data-field="opacity" value="${d.opacity}"></div>
-    <div class="swatches">${SHAPE_COLORS.map((col) => `<button data-color="${col}" aria-label="Colour #${col.toString(16).padStart(6, '0')}" style="background:#${col.toString(16).padStart(6, '0')}" class="${col === d.color ? 'on' : ''}"></button>`).join('')}</div>
+    <p class="sub">${tr('A volume to try the shape of the object. Stretch it with the handle (S) or type its sizes.')}</p>
+    <div class="row"><span>${tr('Shape')}</span>
+      <select data-field="type">${Object.entries(SHAPE_TYPES).map(([k, v]) => `<option value="${k}" ${k === d.type ? 'selected' : ''}>${tr(v)}</option>`).join('')}</select></div>
+    <div class="nums">${cyl ? num('x', tr('Diameter')) + num('y', tr('Height')) : num('x', tr('Width (X)')) + num('z', tr('Depth (Z)')) + num('y', tr('Height (Y)'))}
+      <label class="num"><span>${tr('Wall (0 = solid)')}</span><input type="number" min="0" max="20" step="0.5" data-field="wall" value="${d.wall ?? 0}"><em>mm</em></label>
+      ${d.type === 'rbox' ? `<label class="num"><span>${tr('Edge radius')}</span><input type="number" min="0" max="100" step="0.5" data-field="radius" value="${d.radius ?? 4}"><em>mm</em></label>` : ''}</div>
+    ${d.type === 'extrude' ? `<p class="sub">${tr('A side profile ({n} points) stretched to these sizes. Claude can draw others.', { n: (d.profile || DESK_PROFILE).length })}</p>` : ''}
+    <div class="row"><span>${tr('Opacity')}</span><input type="range" min="0.05" max="0.8" step="0.05" data-field="opacity" value="${d.opacity}"></div>
+    <div class="swatches">${SHAPE_COLORS.map((col) => `<button data-color="${col}" aria-label="${tr('Colour')} ${`#${col.toString(16).padStart(6, '0')}`}" style="background:#${col.toString(16).padStart(6, '0')}" class="${col === d.color ? 'on' : ''}"></button>`).join('')}</div>
     ${poseHtml(id)}
-    <div class="actions"><button data-act="duplicate" title="A copy beside it (Ctrl+D)"><svg class="ico"><use href="#i-copy"/></svg><span>Duplicate</span></button><button data-act="remove" title="Out of the scene (Delete)"><svg class="ico"><use href="#i-trash"/></svg><span>Remove</span></button></div>`;
+    <div class="actions"><button data-act="duplicate" title="${tr('A copy beside it (Ctrl+D)')}"><svg class="ico"><use href="#i-copy"/></svg><span>${tr('Duplicate')}</span></button><button data-act="remove" title="${tr('Out of the scene (Delete)')}"><svg class="ico"><use href="#i-trash"/></svg><span>${tr('Remove')}</span></button></div>`;
   updatePose();
   renderPartList();
 }
@@ -2392,7 +2393,7 @@ $('info').addEventListener('input', (e) => {
   if (t.dataset.field === 'opacity') c.shape.opacity = Number(t.value);
   if (t.dataset.field === 'radius') c.shape.radius = Math.max(0, Number(t.value) || 0);
   if (t.dataset.field === 'wall') c.shape.wall = Math.max(0, Number(t.value) || 0);
-  if (t.dataset.field === 'name') c.shape.name = t.value || 'Volume';
+  if (t.dataset.field === 'name') c.shape.name = t.value || tr('Volume');
   c.refresh();
   updateFootprint();
   saveShapes();
@@ -2468,15 +2469,15 @@ function isScene(saved) {
 }
 function updateVariantUi() {
   const edited = !!savedVariant && !isScene(savedVariant);
-  $('var-name').textContent = currentVariant || 'New layout';
+  $('var-name').textContent = currentVariant || tr('New layout');
   $('var-name').classList.toggle('saved', !!currentVariant);
   $('var-btn').classList.toggle('edited', edited);
   $('cfg-save').classList.toggle('todo', edited || (!currentVariant && Object.values(comps).some((c) => c.dragRoot === c.id))); // lit: there is something to save
   $('cfg-revert').hidden = !edited;
-  $('cfg-revert').title = `Go back to “${currentVariant}” as it was saved`;
-  $('var-btn').title = !currentVariant ? 'This layout has no name yet: Save keeps it as a variant of the project'
-    : edited ? `“${currentVariant}”, with changes that are not saved`
-      : 'Variants: the saved versions of this project, each with its parts, its connections and its layout';
+  $('cfg-revert').title = tr('Go back to “{current}” as it was saved', { current: currentVariant });
+  $('var-btn').title = !currentVariant ? tr('This layout has no name yet: Save keeps it as a variant of the project')
+    : edited ? tr('“{current}”, with changes that are not saved', { current: currentVariant })
+      : tr('Variants: the saved versions of this project, each with its parts, its connections and its layout');
 }
 // A project opens on a real layout: the scene of the last visit under its own
 // name, else the project's default variant (dryfit.json), else another one. Never
@@ -2492,7 +2493,7 @@ async function settleVariant() {
   const fits = all.filter(([, cfg]) => !cfg.circuit || sameCircuit(cfg.circuit, project));
   const def = fits.find(([e]) => e.file === `${project.defaultVariant}.json`) || fits.find(([, cfg]) => cfg.circuit) || fits[0];
   if (!def) { setVariant(null); return; }
-  if (hadScene) backupScene(`Unnamed layout (${new Date().toLocaleString('sv-SE').slice(0, 16)})`);
+  if (hadScene) backupScene(tr('Unnamed layout ({stamp})', { stamp: stamp() }));
   loadConfig(def[1], def[0].file, def[0].name);
 }
 function backupScene(name) {
@@ -2500,7 +2501,7 @@ function backupScene(name) {
   list.unshift(variantConfig(name));
   localStorage.setItem(CONFIGS_KEY, JSON.stringify(list.slice(0, 30)));
   renderConfigLists();
-  log(`The scene that was open is kept in this browser (variants menu): ${esc(name)}.`, '');
+  log(tr('The scene that was open is kept in this browser (variants menu): {name}.', { name: esc(name) }), '');
 }
 // the scene, as in a variant (see js/project.js); angles in degrees
 function getConfig(name = $('cfg-name').value.trim() || currentVariant || 'Unnamed') {
@@ -2521,7 +2522,7 @@ function applyVariant(input) {
   if (!cfg.circuit || sameCircuit(cfg.circuit, project)) { applyConfig(cfg); return; }
   const next = withCircuit(project, cfg.circuit);
   for (const p of Object.values(next.parts).flatMap((d) => [d, ...Object.values(d.items || {})])) {
-    if (p.part && !lib.parts[p.part] && !next.library?.[p.part]) throw new Error(`the library has no part ${p.part}`);
+    if (p.part && !lib.parts[p.part] && !next.library?.[p.part]) throw new Error(tr('the library has no part {part}', { part: p.part }));
   }
   flushHistory();
   const before = project, scene = getConfig('');
@@ -2530,7 +2531,7 @@ function applyVariant(input) {
     select(null);
     syncProject(next, cfg.board);
     const lost = next.wires.length - wires.length;
-    if (lost > 0) throw new Error(`${lost} wire(s) point to anchors that do not exist (see the console)`);
+    if (lost > 0) throw new Error(trn(lost, '{n} wire points to an anchor that does not exist (see the console)', '{n} wires point to anchors that do not exist (see the console)'));
   } catch (err) {
     syncProject(before, scene.board);
     applyConfig(scene, { fromHistory: true });
@@ -2656,7 +2657,7 @@ async function editProject(fn, after = null) {
   syncProject(next);
   // the new wires must reach real anchors, or the edit is undone
   const lost = (next.wires || []).length - wires.length;
-  if (lost > 0) { syncProject(before); throw new Error(`${lost} wire(s) point to anchors that do not exist (see the console)`); }
+  if (lost > 0) { syncProject(before); throw new Error(trn(lost, '{n} wire points to an anchor that does not exist (see the console)', '{n} wires point to anchors that do not exist (see the console)')); }
   after?.(); // the rest of the same step: where the new parts go, their group
   saveBoard();
   saveLayout();
@@ -2672,7 +2673,7 @@ function writeProject() {
     const saved = await store.writeProject(data).then(() => true, (err) => { console.warn(err); return false; });
     liveBus.publish({ project: { dir: PROJECT_DIR, rev: Date.now() } });
     liveBus.publishConfig();
-    if (!saved) log(`Cannot write ${esc(inProject('dryfit.json'))}: the change is only in this page.`, 'warn');
+    if (!saved) log(tr('Cannot write {inProject}: the change is only in this page.', { inProject: esc(inProject('dryfit.json')) }), 'warn');
   });
   return writing;
 }
@@ -2744,7 +2745,7 @@ async function oneStep(fn) {
 function flushHistory() { if (hist.timer) recordHistory(true); }
 function undo() {
   flushHistory();
-  if (hist.idx <= 0) { log('Nothing to undo.', ''); return; }
+  if (hist.idx <= 0) { log(tr('Nothing to undo.'), ''); return; }
   goToStep(hist.idx - 1);
 }
 function goToStep(idx) {
@@ -2779,7 +2780,7 @@ function localConfigs() {
   try { return JSON.parse(localStorage.getItem(CONFIGS_KEY) || '[]'); } catch { return []; }
 }
 async function saveNamedConfig() {
-  const name = $('cfg-name').value.trim() || `Layout ${new Date().toLocaleDateString('sv-SE')}`;
+  const name = $('cfg-name').value.trim() || tr('Layout {date}', { date: new Date().toLocaleDateString('sv-SE') });
   $('cfg-name').value = name;
   if (store.server) {
     try {
@@ -2788,10 +2789,10 @@ async function saveNamedConfig() {
       setVariant(name, variantConfig(name));
       renderConfigLists();
       liveBus.publishConfig();
-      log(`Variant “${name}” saved: ${inProject(`variants/${file}`)}.`, 'ok');
+      log(tr('Variant “{name}” saved: {inProject}.', { name, inProject: inProject(`variants/${file}`) }), 'ok');
       return;
     } catch (err) {
-      log(`The server could not write it (${err.message}): the variant is kept in this browser.`, 'warn');
+      log(tr('The server could not write it ({error}): the variant is kept in this browser.', { error: err.message }), 'warn');
     }
   }
   const list = localConfigs().filter((c) => c.name !== name);
@@ -2799,16 +2800,16 @@ async function saveNamedConfig() {
   localStorage.setItem(CONFIGS_KEY, JSON.stringify(list));
   setVariant(name, variantConfig(name));
   renderConfigLists();
-  log(`Variant “${name}” kept in this browser. “Download .json” keeps a file of it.`, 'ok');
+  log(tr('Variant “{name}” kept in this browser. “Download .json” keeps a file of it.', { name }), 'ok');
 }
 $('cfg-save').addEventListener('click', () => {
   // nothing named yet: ask for a name first, in the variants menu
-  if (!currentVariant && !$('cfg-name').value.trim()) { toggleVariantMenu(true); $('cfg-name').value = 'First layout'; $('cfg-name').select(); return; }
+  if (!currentVariant && !$('cfg-name').value.trim()) { toggleVariantMenu(true); $('cfg-name').value = tr('First layout'); $('cfg-name').select(); return; }
   saveNamedConfig();
 });
 $('cfg-revert').addEventListener('click', async () => {
   const saved = savedVariant, name = currentVariant;
-  if (saved && await mayReplace(name, saved)) loadConfig(structuredClone(saved), 'as it was saved', name);
+  if (saved && await mayReplace(name, saved)) loadConfig(structuredClone(saved), tr('as it was saved'), name);
 });
 $('cfg-save2').addEventListener('click', () => { saveNamedConfig(); toggleVariantMenu(false); });
 $('cfg-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { saveNamedConfig(); toggleVariantMenu(false); } });
@@ -2834,19 +2835,19 @@ async function mayReplace(name, cfg, again = name === currentVariant) {
   const parts = !savedVariant?.circuit && !!cfg?.circuit && Object.keys(project.parts).length > 0 && !sameCircuit(cfg.circuit, project);
   if (!unsaved() && !parts) return true;
   toggleVariantMenu(false);
-  const actions = again ? [{ id: 'drop', label: 'Drop my changes', primary: true }]
-    : currentVariant ? [{ id: 'drop', label: 'Load without saving' }, { id: 'save', label: 'Save, then load', primary: true }]
-      : [{ id: 'drop', label: 'Load without saving' }, { id: 'keep', label: 'Keep a backup, then load', primary: true }];
+  const actions = again ? [{ id: 'drop', label: tr('Drop my changes'), primary: true }]
+    : currentVariant ? [{ id: 'drop', label: tr('Load without saving') }, { id: 'save', label: tr('Save, then load'), primary: true }]
+      : [{ id: 'drop', label: tr('Load without saving') }, { id: 'keep', label: tr('Keep a backup, then load'), primary: true }];
   const now = await confirmDialog({
-    title: again ? `Go back to the saved “${name}”?` : 'Your changes are not saved',
-    text: again ? `The positions, the volumes and the layout of the perfboard go back to what was saved. ${cfg?.circuit ? 'So do the parts and the connections.' : 'It was saved without its parts and connections: those on the bench stay.'}`
-      : currentVariant && parts ? `“${currentVariant}” was saved without its parts and connections, and “${name}” brings its own. Save first to keep those on the bench.`
-      : currentVariant ? `You changed “${currentVariant}” since it was saved. Loading “${name}” replaces what is on screen.`
-        : `This layout has no name yet. Loading “${name}” replaces it; a backup stays in this browser, in the variants menu.`,
+    title: again ? tr('Go back to the saved “{name}”?', { name }) : tr('Your changes are not saved'),
+    text: again ? `${tr('The positions, the volumes and the layout of the perfboard go back to what was saved.')} ${cfg?.circuit ? tr('So do the parts and the connections.') : tr('It was saved without its parts and connections: those on the bench stay.')}`
+      : currentVariant && parts ? tr('“{current}” was saved without its parts and connections, and “{name}” brings its own. Save first to keep those on the bench.', { current: currentVariant, name })
+      : currentVariant ? tr('You changed “{current}” since it was saved. Loading “{name}” replaces what is on screen.', { current: currentVariant, name })
+        : tr('This layout has no name yet. Loading “{name}” replaces it; a backup stays in this browser, in the variants menu.', { name }),
     actions,
   });
   if (now === 'save') { $('cfg-name').value = currentVariant; await saveNamedConfig(); }
-  if (now === 'keep') backupScene(`Unnamed layout (${new Date().toLocaleString('sv-SE').slice(0, 16)})`);
+  if (now === 'keep') backupScene(tr('Unnamed layout ({stamp})', { stamp: stamp() }));
   return !!now;
 }
 function loadConfig(cfg, from, name = cfg.name) {
@@ -2856,9 +2857,9 @@ function loadConfig(cfg, from, name = cfg.name) {
     liveBus.publishConfig();
     toggleVariantMenu(false);
     renderConfigLists();
-    log(`Variant “${cfg.name || 'unnamed'}” loaded (${from}). Ctrl+Z goes back.${cfg.circuit ? '' : ' It was saved without its parts and connections: it takes those of the project. Save it to keep them with it.'}`, 'ok');
+    log(`${tr('Variant “{name}” loaded ({from}). Ctrl+Z goes back.', { name: cfg.name || tr('unnamed'), from })}${cfg.circuit ? '' : ` ${tr('It was saved without its parts and connections: it takes those of the project. Save it to keep them with it.')}`}`, 'ok');
   } catch (err) {
-    log(`Cannot load this variant: ${err.message}.`, 'warn');
+    log(tr('Cannot load this variant: {error}.', { error: err.message }), 'warn');
   }
 }
 
@@ -2871,7 +2872,7 @@ $('cfg-export').addEventListener('click', () => {
   a.download = `${project.name}-${slug}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  log(`${a.download} downloaded.`, 'ok');
+  log(tr('{download} downloaded.', { download: a.download }), 'ok');
 });
 $('cfg-import').addEventListener('click', () => $('cfg-file').click());
 $('cfg-file').addEventListener('change', async (e) => {
@@ -2879,7 +2880,7 @@ $('cfg-file').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!f) return;
   let cfg;
-  try { cfg = JSON.parse(await f.text()); } catch { log(`${f.name} is not a valid JSON file.`, 'warn'); return; }
+  try { cfg = JSON.parse(await f.text()); } catch { log(tr('{name} is not a valid JSON file.', { name: f.name }), 'warn'); return; }
   if (await mayReplace(cfg.name || f.name, cfg, false)) loadConfig(cfg, f.name);
 });
 
@@ -2896,14 +2897,14 @@ function renderConfigLists() {
   if (currentVariant && document.activeElement !== $('cfg-name')) $('cfg-name').value = currentVariant;
   const cur = (n) => (n === currentVariant ? ' class="current" aria-current="true"' : '');
   $('cfg-project').innerHTML = projectConfigs.length
-    ? projectConfigs.map((c, i) => `<li data-project="${i}"${cur(c.name)} title="Load ${esc(c.file)}"><span>${esc(c.name)}</span></li>`).join('')
-    : `<li class="empty">${store.server ? 'No variant yet: name this layout above and save it.' : 'No variant in this project.'}</li>`;
-  $('cfg-local-title').textContent = store.server ? `Backups in this browser (${loc.length})` : `Saved in this browser (${loc.length})`;
+    ? projectConfigs.map((c, i) => `<li data-project="${i}"${cur(c.name)} title="${tr('Load {file}', { file: esc(c.file) })}"><span>${esc(c.name)}</span></li>`).join('')
+    : `<li class="empty">${store.server ? tr('No variant yet: name this layout above and save it.') : tr('No variant in this project.')}</li>`;
+  $('cfg-local-title').textContent = store.server ? tr('Backups in this browser ({n})', { n: loc.length }) : tr('Saved in this browser ({n})', { n: loc.length });
   $('cfg-local-box').hidden = store.server && !loc.length;
   if (!store.server) $('cfg-local-box').open = true;
   $('cfg-local').innerHTML = loc.length
-    ? loc.map((c, i) => `<li data-local="${i}"${cur(c.name)} title="Load"><span>${esc(c.name)}</span><small>${esc(c.savedAt || '')}</small><button data-dellocal="${i}" title="Delete" aria-label="Delete">×</button></li>`).join('')
-    : '<li class="empty">Nothing yet.</li>';
+    ? loc.map((c, i) => `<li data-local="${i}"${cur(c.name)} title="${tr('Load')}"><span>${esc(c.name)}</span><small>${esc(c.savedAt || '')}</small><button data-dellocal="${i}" title="${tr('Delete')}" aria-label="${tr('Delete')}">×</button></li>`).join('')
+    : `<li class="empty">${tr('Nothing yet.')}</li>`;
 }
 $('cfg-local').addEventListener('click', async (e) => {
   const del = e.target.closest('[data-dellocal]')?.dataset.dellocal;
@@ -2912,18 +2913,18 @@ $('cfg-local').addEventListener('click', async (e) => {
     const [gone] = list.splice(Number(del), 1);
     localStorage.setItem(CONFIGS_KEY, JSON.stringify(list));
     renderConfigLists();
-    log(`“${gone.name}” deleted from this browser.`, '');
+    log(tr('“{name}” deleted from this browser.', { name: gone.name }), '');
     return;
   }
   const i = e.target.closest('[data-local]')?.dataset.local;
-  if (i !== undefined && await mayReplace(list[Number(i)].name, list[Number(i)])) loadConfig(list[Number(i)], 'this browser');
+  if (i !== undefined && await mayReplace(list[Number(i)].name, list[Number(i)])) loadConfig(list[Number(i)], tr('this browser'));
 });
 $('cfg-project').addEventListener('click', async (e) => {
   const i = e.target.closest('[data-project]')?.dataset.project;
   if (i === undefined) return;
   const entry = projectConfigs[Number(i)];
   let cfg;
-  try { cfg = await store.readVariant(entry.file); } catch { log(`Cannot read ${inProject(`variants/${entry.file}`)}.`, 'warn'); return; }
+  try { cfg = await store.readVariant(entry.file); } catch { log(tr('Cannot read {inProject}.', { inProject: inProject(`variants/${entry.file}`) }), 'warn'); return; }
   if (await mayReplace(entry.name, cfg)) loadConfig(cfg, entry.file, entry.name);
 });
 async function loadVariantList() { try { projectConfigs = await store.listVariants(); } catch { /* none */ } }
@@ -2937,7 +2938,7 @@ const goToProject = (path) => { location.href = `workspace.html?project=${encode
 const session = store.server ? await getSession() : null;
 $('brand-project').textContent = project.name;
 $('prj-path').textContent = PROJECT_DIR;
-for (const b of document.querySelectorAll('#prj-menu [data-prj]')) if (b.dataset.prj !== 'home' && !store.server) { b.disabled = true; b.title = 'Read-only: start dryfit with python dryfit.py'; }
+for (const b of document.querySelectorAll('#prj-menu [data-prj]')) if (b.dataset.prj !== 'home' && !store.server) { b.disabled = true; b.title = tr('Read-only: start dryfit with python dryfit.py'); }
 function toggleProjectMenu(open = $('prj-menu').hidden) {
   $('prj-menu').hidden = !open;
   $('prj-btn').setAttribute('aria-expanded', String(open));
@@ -2954,21 +2955,21 @@ $('prj-menu').addEventListener('click', async (e) => {
   if (recent) return goToProject(recent);
   if (act === 'home') location.href = './';
   if (act === 'new') {
-    const made = await projectDialog({ title: 'New project', action: 'Create project', location: PROJECT_DIR.startsWith(session.root) ? session.home : parentOf(PROJECT_DIR), about: true, submit: createProject });
+    const made = await projectDialog({ title: tr('New project'), action: tr('Create project'), location: PROJECT_DIR.startsWith(session.root) ? session.home : parentOf(PROJECT_DIR), about: true, submit: createProject });
     if (made) goToProject(made.path);
   }
   if (act === 'open') {
-    const path = await chooseFolder('Open a dryfit project (a folder with a dryfit.json)', parentOf(PROJECT_DIR));
+    const path = await chooseFolder(tr('Open a dryfit project (a folder with a dryfit.json)'), parentOf(PROJECT_DIR));
     if (!path) return;
     try { goToProject((await openProject(path)).path); } catch (err) { log(`${err.message}.`, 'warn'); }
   }
   if (act === 'copy') {
     const copy = await projectDialog({
-      title: 'Save a copy as', action: 'Save copy', name: `${project.name} copy`, location: parentOf(PROJECT_DIR),
+      title: tr('Save a copy as'), action: tr('Save copy'), name: tr('{name} copy', { name: project.name }), location: parentOf(PROJECT_DIR),
       submit: async (folder, name) => {
         const c = await saveProjectAs(PROJECT_DIR, folder, name);
         // the scene on screen goes along, as a variant of the copy
-        await writeVariantIn(c.path, variantConfig($('cfg-name').value.trim() || 'Scene on screen')).catch(() => {});
+        await writeVariantIn(c.path, variantConfig($('cfg-name').value.trim() || tr('Scene on screen'))).catch(() => {});
         return c;
       },
     });
@@ -3009,15 +3010,15 @@ function filterLibrary() {
   $('lib-volumes').hidden = onBoard || !!sheet?.open; // they go in the scene
   const q = $('lib-search').value.trim();
   libView.filter(q, onBoard ? goesOnBoard : null);
-  $('lib-grid').querySelector('.lib-none').innerHTML = `${q ? `No part called “${esc(q)}” yet.` : 'Nothing here.'}${store.server ? ' <button data-new-part>Make it</button>' : ''}`;
-  $('lib-tip').textContent = onBoard ? 'What goes in the holes of the perfboard. Drag it onto the board, or click it.'
-    : sheet?.open ? 'Drag a part onto the page. Click it for its sheet.' : 'Drag a part onto the mat. Click it for its sheet.';
+  $('lib-grid').querySelector('.lib-none').innerHTML = `${q ? tr('No part called “{q}” yet.', { q: esc(q) }) : tr('Nothing here.')}${store.server ? ` <button data-new-part>${tr('Make it')}</button>` : ''}`;
+  $('lib-tip').textContent = onBoard ? tr('What goes in the holes of the perfboard. Drag it onto the board, or click it.')
+    : sheet?.open ? tr('Drag a part onto the page. Click it for its sheet.') : tr('Drag a part onto the mat. Click it for its sheet.');
   for (const b of $('lib-grid').querySelectorAll('.lib-part')) {
     const blocked = sheetOptions(b.dataset.id).addBlocked;
     b.classList.toggle('blocked', !!blocked);
     b.title = blocked || lib.meta(b.dataset.id).description || '';
     b.querySelector('.lib-badge')?.remove();
-    if (blocked) b.querySelector('.lib-name').insertAdjacentHTML('afterend', `<span class="lib-badge">${store.server ? 'Already in' : 'Read-only'}</span>`);
+    if (blocked) b.querySelector('.lib-name').insertAdjacentHTML('afterend', `<span class="lib-badge">${store.server ? tr('Already in') : tr('Read-only')}</span>`);
   }
 }
 function libraryCards() {
@@ -3033,26 +3034,26 @@ async function newStandin(name = $('lib-search').value.trim()) {
   $('lib-search').value = '';
   try {
     await oneStep(async () => { await setStandin(id, r.def); await addFromLibrary(id); });
-  } catch (err) { flash(`Cannot make it: ${err.message}.`); }
+  } catch (err) { flash(tr('Cannot make it: {error}.', { error: err.message })); }
 }
 async function changeStandin(id) {
   const r = await standinDialog({ def: project.library[id] });
-  if (r?.def) try { await setStandin(id, r.def); flash(`${r.def.name} is changed, wherever it is used.`, 'ok'); } catch (err) { flash(`Cannot change it: ${err.message}.`); }
+  if (r?.def) try { await setStandin(id, r.def); flash(tr('{name} is changed, wherever it is used.', { name: r.def.name }), 'ok'); } catch (err) { flash(tr('Cannot change it: {error}.', { error: err.message })); }
 }
 const usesOf = (pr, part) => [...Object.entries(pr.parts), ...Object.values(pr.parts).flatMap((p) => Object.entries(p.items || {}))].filter(([, d]) => d.part === part).map(([id]) => id);
 // def: null takes it out of the project's library
 function setStandin(id, def) {
   if (!def) {
     const used = usesOf(project, id);
-    if (used.length) throw new Error(`${lib.meta(id).name} is used in the project (${used.map(nameOf).join(', ')})`);
+    if (used.length) throw new Error(tr('{name} is used in the project ({list})', { name: lib.meta(id).name, list: used.map(nameOf).join(', ') }));
     return editProject((pr) => { delete pr.library[id]; if (!Object.keys(pr.library).length) delete pr.library; });
   }
   const { def: clean, error } = checkStandin(def);
   if (error) throw new Error(error.replace(/\.$/, ''));
   const was = project.library?.[id], gone = was ? [...was.pins, ...(was.pins2 || [])].filter((p) => ![...clean.pins, ...(clean.pins2 || [])].includes(p)) : [];
   const nl = gone.length ? netlist(project, wiringEnv()) : null;
-  for (const u of nl ? usesOf(project, id) : []) for (const p of gone) if (nl.nodeOf.get(`${project.parts[u] ? '' : '@'}${u}.${p}`)) throw new Error(`the pin ${p} is connected: disconnect it first`);
-  if (was?.grid && !clean.grid && usesOf(project, id).some((u) => !project.parts[u])) throw new Error('it is on the perfboard, so its pins must fit the holes');
+  for (const u of nl ? usesOf(project, id) : []) for (const p of gone) if (nl.nodeOf.get(`${project.parts[u] ? '' : '@'}${u}.${p}`)) throw new Error(tr('the pin {p} is connected: disconnect it first', { p }));
+  if (was?.grid && !clean.grid && usesOf(project, id).some((u) => !project.parts[u])) throw new Error(tr('it is on the perfboard, so its pins must fit the holes'));
   return editProject((pr) => { pr.library = { ...pr.library, [id]: clean }; });
 }
 $('library').addEventListener('click', (e) => { if (e.target.closest('[data-new-part]')) newStandin(); });
@@ -3064,11 +3065,11 @@ async function swapPart(id, part, pins = {}) {
   if (!def?.part || id === BOARD_ID) throw new Error(`no part ${id} in the project`);
   if (!lib.parts[part]) throw new Error(`unknown part ${part} (see ink.library()); a part that was just added to the library needs the page to be loaded again: ink.reload()`);
   const meta = lib.meta(part), nl = netlist(project, wiringEnv()), key = (p) => `${onBoard ? '@' : ''}${id}.${p}`;
-  if (meta.mounts || meta.category === 'prototyping') throw new Error(`${meta.name} cannot take its place`);
+  if (meta.mounts || meta.category === 'prototyping') throw new Error(tr('{name} cannot take its place', { name: meta.name }));
   const used = Object.keys(lib.meta(def.part).pins || {}).filter((p) => nl.nodeOf.get(key(p))?.pins.length > 1);
   const lost = used.filter((p) => !meta.pins?.[pins[p] ?? p]);
   if (lost.length) throw new Error(`${meta.name} has no pin ${lost.join(', ')} (its pins: ${Object.keys(meta.pins || {}).join(', ')}); say which is which with { pins: { ${lost[0]}: '…' } }`);
-  if (onBoard && !meta.footprint) throw new Error(`${meta.name} does not go in the holes of a perfboard: take ${id} off first`);
+  if (onBoard && !meta.footprint) throw new Error(tr('{name} does not go in the holes of a perfboard: take {id} off first', { name: meta.name, id }));
   const links = used.map((p) => [p, nl.nodeOf.get(key(p)).pins.filter((k) => k !== key(p))]);
   const place = onBoard ? { ...layout.items[id] } : layoutData()[id], labels = project.sheet?.labels;
   return oneStep(async () => {
@@ -3086,7 +3087,7 @@ async function replacePart(id) {
   const parts = Object.keys(lib.parts).filter((p) => p !== old).map((p) => lib.meta(p)).filter((m) => !m.mounts && m.category !== 'prototyping' && (!onBoard || m.footprint));
   const r = await swapDialog({ name: nameOf(id), used, parts });
   if (r?.claude) claude.ask('replace', nameOf(id));
-  if (r?.part) try { await swapPart(id, r.part, r.pins); flash(`${lib.meta(r.part).name} took the place of the stand-in.`, 'ok'); } catch (err) { flash(`Cannot replace it: ${err.message}.`); }
+  if (r?.part) try { await swapPart(id, r.part, r.pins); flash(tr('{name} took the place of the stand-in.', { name: lib.meta(r.part).name }), 'ok'); } catch (err) { flash(tr('Cannot replace it: {error}.', { error: err.message })); }
 }
 // a ready-made circuit on an empty project, in one step (js/starters.js)
 async function applyStarter(id) {
@@ -3095,7 +3096,7 @@ async function applyStarter(id) {
   if (Object.keys(project.parts).length) throw new Error('a starter is for an empty project');
   return oneStep(async () => {
     await addBoard([0, 0, 0]);
-    for (const [k, [part, label, at]] of Object.entries(s.board)) await addItem(k, { kind: 'module', part, name: `The ${label}`, label, labelY: 12 }, { at });
+    for (const [k, [part, label, at]] of Object.entries(s.board)) await addItem(k, { kind: 'module', part, name: tr('The {label}', { label }), label, labelY: 12 }, { at });
     for (const [k, [part, label, [x, z], options]] of Object.entries(s.parts)) { await window.ink.add(k, part, { label, p: [x, 0, z] }); if (options) window.ink.set(k, options); }
     for (const [a, b] of s.links) await window.ink.connect(a, b);
     changeLayout((l) => { for (const [k, at] of Object.entries(s.holes)) l.items[k].at = at; });
@@ -3125,9 +3126,8 @@ function renderPartList() {
     const icon = id === BOARD_ID && !item ? 'board' : it && !meta ? { header: 'cable', pads: 'link', passives: 'resistor' }[it.kind] || 'chip' : CATEGORY_ICON[meta?.category] || 'chip';
     const target = c ? id : BOARD_ID;
     return `<li data-id="${esc(target)}"${item ? ` data-item="${esc(id)}"` : ''} tabindex="0" style="--d:${depth}" class="${depth ? 'child' : ''}${c && picked.includes(id) ? ' sel' : ''}${off(target)}" title="${esc(sub)}">
-      <svg class="ico"><use href="#i-${icon}"/></svg><span>${esc(it ? itemTitle(label) : label)}</span>${id === BOARD_ID && !item && openId !== BOARD_ID ? '<button data-open-row title="Alone on screen: its blocks, and the wires underneath (B)">Open</button>' : ''}</li>`;
+      <svg class="ico"><use href="#i-${icon}"/></svg><span>${esc(it ? itemTitle(label) : label)}</span>${id === BOARD_ID && !item && openId !== BOARD_ID ? `<button data-open-row title="${tr('Alone on screen: its blocks, and the wires underneath (B)')}">${tr('Open')}</button>` : ''}</li>`;
   };
-  const itemTitle = (t) => t.replace(/^The (.)/, (_, c) => c.toUpperCase());
   const volume = (id, depth) => { // stands out from the parts by its colour, and its sizes
     const s = comps[id].shape;
     return `<li data-id="${esc(id)}" tabindex="0" style="--d:${depth}" class="vol${depth ? ' child' : ''}${picked.includes(id) ? ' sel' : ''}${off(id)}" title="${esc(`${s.name}, ${dimsText(s)}`)}">
@@ -3140,8 +3140,8 @@ function renderPartList() {
     if (g) {
       const shut = folded.has(id), n = leavesOf(id).length;
       html.push(`<li data-id="${esc(id)}" tabindex="0" style="--d:${depth}" class="group${depth ? ' child' : ''}${picked.includes(id) ? ' sel' : ''}${off(id)}">
-        <svg class="ico"><use href="#i-group"/></svg><span>${esc(g.name)}</span><span class="muted">${n} thing${n > 1 ? 's' : ''}</span>
-        <button class="fold${shut ? '' : ' open'}" data-fold="${esc(id)}" title="${shut ? 'Show' : 'Hide'} what is in it" aria-expanded="${!shut}"><svg class="ico"><use href="#i-chev-down"/></svg></button></li>`);
+        <svg class="ico"><use href="#i-group"/></svg><span>${esc(g.name)}</span><span class="muted">${trn(n, '{n} thing', '{n} things')}</span>
+        <button class="fold${shut ? '' : ' open'}" data-fold="${esc(id)}" title="${shut ? tr('Show what is in it') : tr('Hide what is in it')}" aria-expanded="${!shut}"><svg class="ico"><use href="#i-chev-down"/></svg></button></li>`);
       if (!shut) for (const m of g.members) if (comps[m] || isGroup(m)) add(m, depth + 1);
       return;
     }
@@ -3155,10 +3155,10 @@ function renderPartList() {
   if (loose.length && !(openIds && !loose.some((id) => openIds.has(id)))) { // not on screen, not in the way
     const open = volumesOpen ?? loose.length <= 6;
     const inside = loose.filter((id) => picked.includes(id));
-    html.push(`<li class="head" data-fold-volumes tabindex="0" role="button" aria-expanded="${open}"><svg class="ico"><use href="#i-shapes"/></svg><span>Volumes</span><span class="count">${loose.length}</span><svg class="ico chev"><use href="#i-chev-down"/></svg></li>`);
+    html.push(`<li class="head" data-fold-volumes tabindex="0" role="button" aria-expanded="${open}"><svg class="ico"><use href="#i-shapes"/></svg><span>${tr('Volumes')}</span><span class="count">${loose.length}</span><svg class="ico chev"><use href="#i-chev-down"/></svg></li>`);
     for (const id of open ? loose : inside) html.push(volume(id, 1)); // folded: the ones that are picked still show
   }
-  $('part-list').innerHTML = html.join('') || '<li class="empty">Nothing here yet. Add a part from the library, or a volume.</li>';
+  $('part-list').innerHTML = html.join('') || `<li class="empty">${tr('Nothing here yet. Add a part from the library, or a volume.')}</li>`;
   $('parts-count').textContent = roots.length + Object.values(comps).filter((c) => c.shape).length || '';
 }
 // a click in a list picks the thing itself, even inside a group
@@ -3189,14 +3189,14 @@ function sheetOptions(partId) {
   const m = lib.meta(partId);
   return {
     more: m.standin && store.server ? [
-      { icon: 'ruler', label: 'Change it', title: 'Its name, its size, its pins', run: () => changeStandin(partId) },
-      { icon: 'spark', label: 'Get the real model', title: 'Ask Claude to model it from its datasheet or your photos', run: () => claude.ask('replace', m.name) },
-      { icon: 'trash', label: 'Remove', title: 'Out of the library of this project', run: async () => { try { await setStandin(partId, null); } catch (err) { flash(`Cannot remove it: ${err.message}.`); } } },
+      { icon: 'ruler', label: tr('Change it'), title: tr('Its name, its size, its pins'), run: () => changeStandin(partId) },
+      { icon: 'spark', label: tr('Get the real model'), title: tr('Ask Claude to model it from its datasheet or your photos'), run: () => claude.ask('replace', m.name) },
+      { icon: 'trash', label: tr('Remove'), title: tr('Out of the library of this project'), run: async () => { try { await setStandin(partId, null); } catch (err) { flash(tr('Cannot remove it: {error}.', { error: err.message })); } } },
     ] : [],
     onAdd: addFromLibrary,
-    addLabel: m.mounts || (openId && openId === BOARD_ID) ? 'Add to the perfboard' : sheet?.open ? 'Add to the project' : 'Add to the scene',
-    addBlocked: !store.server ? 'Read-only: start dryfit with python dryfit.py to change the project.'
-      : m.category === 'prototyping' && BOARD_ID ? 'This project already has its perfboard, and a project has one at most. Open it (B) to change its size and what is on it.' : null,
+    addLabel: m.mounts || (openId && openId === BOARD_ID) ? tr('Add to the perfboard') : sheet?.open ? tr('Add to the project') : tr('Add to the scene'),
+    addBlocked: !store.server ? tr('Read-only: start dryfit with python dryfit.py to change the project.')
+      : m.category === 'prototyping' && BOARD_ID ? tr('This project already has its perfboard, and a project has one at most. Open it (B) to change its size and what is on it.') : null,
   };
 }
 // a free spot on the mat, as close as possible to what the camera looks at, whose
@@ -3229,45 +3229,45 @@ async function addFromLibrary(partId, where = {}) {
   try {
     if (m.category === 'prototyping') {
       await addBoard(where.at);
-      flash('A perfboard: open it to put things in its holes, and change its size on the right.', 'ok');
+      flash(tr('A perfboard: open it to put things in its holes, and change its size on the right.'), 'ok');
       if (!sheet.open) select(BOARD_ID);
     } else if (m.mounts === 'perfboard' || (m.footprint && (where.onBoard || bench0))) {
       const hadBoard = !!BOARD_ID, short = { 'components/resistor': 'r', 'components/ceramic-capacitor': 'c', 'components/pin-header': 'header', 'components/solder-pads': 'pads' }[partId];
       if (short) { n = 1; while (taken(`${short}${n}`) || BOARD_DEF?.items?.[`${short}${n}`]) n++; id = `${short}${n}`; }
       const label = short?.length === 1 ? id.toUpperCase() : null;
       const item = m.mounts ? { ...PB.itemFrom(m.item), ...(label ? { label } : {}) }
-        : { kind: 'module', part: partId, name: `The ${m.name}`, label: m.name, labelY: 12 };
+        : { kind: 'module', part: partId, name: tr('The {name}', { name: m.name }), label: m.name, labelY: 12 };
       await addItem(id, item, { near: where.hole || null, page: where.page });
       if (bench0) { bench.setTool('move'); selectBlock(id); }
-      log(`${m.name} added to the perfboard as “${id}”.`, 'ok');
-      if (!hadBoard) flash(`${m.name} goes in the holes of a perfboard: the project now has one.`, 'ok');
-      else if (sheet.open && m.item && (m.item.kind === 'header' || m.item.kind === 'pads')) flash(`${m.name} added to the perfboard. It is not a block of the blueprint: a part you connect to the board gets its own connector by itself.`, 'ok');
+      log(tr('{name} added to the perfboard as “{id}”.', { name: m.name, id }), 'ok');
+      if (!hadBoard) flash(tr('{name} goes in the holes of a perfboard: the project now has one.', { name: m.name }), 'ok');
+      else if (sheet.open && m.item && (m.item.kind === 'header' || m.item.kind === 'pads')) flash(tr('{name} added to the perfboard. It is not a block of the blueprint: a part you connect to the board gets its own connector by itself.', { name: m.name }), 'ok');
     } else {
       await window.ink.add(id, partId, { p: where.at || freeSpot(partId), label: m.name, page: where.page });
       if (!sheet.open) select(id);
-      log(`${m.name} added as “${id}”. Drag it into place; it is saved in dryfit.json.`, 'ok');
+      log(tr('{name} added as “{id}”. Drag it into place; it is saved in dryfit.json.', { name: m.name, id }), 'ok');
     }
   } catch (err) {
-    flash(`Cannot add ${m.name}: ${err.message}.`);
+    flash(tr('Cannot add {name}: {error}.', { name: m.name, error: err.message }));
   }
 }
 const pagePlace = (pr, key, page) => { if (page) pr.sheet = { ...pr.sheet, blocks: { ...(pr.sheet?.blocks || sheet.places()), [key]: { at: page } } }; };
 
 // ---- the perfboard and what is on it ----
 async function addBoard(at = null, id = 'board') {
-  if (BOARD_ID) throw new Error('this project already has its perfboard');
+  if (BOARD_ID) throw new Error(tr('this project already has its perfboard'));
   const base = id;
   let n = 2;
   while (taken(id)) id = `${base}-${n++}`;
   const [x, , z] = at || freeSpot('prototyping/perfboard');
-  await editProject((pr) => { pr.parts[id] = { part: 'prototyping/perfboard', label: 'Perfboard', labelY: 2, home: { p: [x, PB.BOARD_LIFT, z], r: [0, 0, 0] }, items: {}, nets: [], netColors: {} }; });
+  await editProject((pr) => { pr.parts[id] = { part: 'prototyping/perfboard', label: tr('Perfboard'), labelY: 2, home: { p: [x, PB.BOARD_LIFT, z], r: [0, 0, 0] }, items: {}, nets: [], netColors: {} }; });
   return id;
 }
 // put an item in the holes of the perfboard, which is added when there is none.
 // at: exactly there; near: there if it is free, else as close as possible
 async function addItem(id, item, { at = null, near = null, rot = 0, page = null } = {}) {
   if (!BOARD_ID) await addBoard();
-  if (BOARD_DEF.items[id]) throw new Error(`the perfboard already has something called ${id}`);
+  if (BOARD_DEF.items[id]) throw new Error(tr('the perfboard already has something called {id}', { id }));
   const info = PB.describeItems({ [id]: item }, lib, { items: { [id]: { at: [0, 0], rot } } })[id];
   const inside = ([i, j]) => [Math.min(Math.max(i, 0), Math.max(0, layout.cols - info.w)), Math.min(Math.max(j, 0), Math.max(0, layout.rows - info.h))];
   const others = describeItems(BOARD_DEF.items);
@@ -3275,7 +3275,7 @@ async function addItem(id, item, { at = null, near = null, rot = 0, page = null 
   const c = near ? inside(near) : null;
   const spot = at ? inside(at) : c && free(c) ? c
     : freeHoles(layout, others, info.w, info.h, c ? [c[0] + (info.w - 1) / 2, c[1] + (info.h - 1) / 2] : [layout.cols / 2, layout.rows / 2]);
-  if (!spot) throw new Error('no free holes left on the perfboard: make it bigger, or move its blocks');
+  if (!spot) throw new Error(tr('no free holes left on the perfboard: make it bigger, or move its blocks'));
   const target = layout;
   try {
     await editProject((pr) => {
@@ -3289,14 +3289,14 @@ async function addItem(id, item, { at = null, near = null, rot = 0, page = null 
 async function putOnBoard(id, at = null) {
   if (!project.parts[id]) throw new Error(`no part ${id} in the project`);
   const m = lib.meta(project.parts[id].part);
-  if (!m.footprint) throw new Error(`${nameOf(id)} has no pins that fit the holes of a perfboard`);
+  if (!m.footprint) throw new Error(tr('{name} has no pins that fit the holes of a perfboard', { name: nameOf(id) }));
   if (!BOARD_ID) await addBoard();
   const part = project.parts[id].part, target = layout;
   const info = PB.describeItems({ [id]: { kind: 'module', part } }, lib, { items: {} })[id];
   // the connector dryfit made for it goes away: its holes are free
   const stay = Object.fromEntries(Object.entries(BOARD_DEF.items).filter(([, it]) => !(it.auto && it.for === id)));
   const spot = at || freeHoles(layout, describeItems(stay), info.w, info.h, [layout.cols / 2, layout.rows / 2]);
-  if (!spot) throw new Error('no free holes left on the perfboard: make it bigger, or move its blocks');
+  if (!spot) throw new Error(tr('no free holes left on the perfboard: make it bigger, or move its blocks'));
   // its options go with it: those of the variant too, a block has only the project's
   const own = partOptions[id], declared = m.options || {};
   const options = Object.fromEntries(Object.entries(optionsOf(id)).filter(([k]) => declared[k]));
@@ -3317,15 +3317,15 @@ async function takeOffBoard(id) {
   } catch (err) { layout.items[id] ||= was; throw err; }
 }
 async function mountFromCard(id) {
-  try { await putOnBoard(id); } catch (err) { flash(`Cannot put it on the perfboard: ${err.message}.`); return; }
+  try { await putOnBoard(id); } catch (err) { flash(tr('Cannot put it on the perfboard: {error}.', { error: err.message })); return; }
   openThing(BOARD_ID);
   selectBlock(id);
 }
 async function unmountFromCard(id) {
-  try { await takeOffBoard(id); } catch (err) { flash(`Cannot take it off: ${err.message}.`); return; }
+  try { await takeOffBoard(id); } catch (err) { flash(tr('Cannot take it off: {error}.', { error: err.message })); return; }
   openThing(null);
   select(id);
-  flash(`${nameOf(id)} is on the mat, with the same connections.`, 'ok');
+  flash(tr('{name} is on the mat, with the same connections.', { name: nameOf(id) }), 'ok');
 }
 // drag a part from the drawer and drop it on the scene: it lands where it is dropped
 const DND_TYPE = 'application/x-dryfit-part';
@@ -3452,7 +3452,7 @@ function frame(now) {
 }
 
 if (firmwareFactory) {
-  try { sim.setFirmware(firmwareFactory(sim)); } catch (err) { console.warn(err); log(`The firmware stub does not start: ${esc(err.message)}`, 'warn'); }
+  try { sim.setFirmware(firmwareFactory(sim)); } catch (err) { console.warn(err); log(tr('The firmware stub does not start: {error}', { error: esc(err.message) }), 'warn'); }
 }
 claude = claudePanel({
   $, project: () => project, folder: () => PROJECT_DIR, root: () => store.session?.root || '', server: () => store.server, state: () => buildState,
@@ -3460,7 +3460,7 @@ claude = claudePanel({
 sheet = wiringSheet({
   $, scene, camera, get boardId() { return BOARD_ID; }, anisotropy: renderer.capabilities.getMaxAnisotropy(),
   project: () => project, env: wiringEnv, variant: () => currentVariant,
-  boardText: () => (layout ? `${BOARD_DEF.label || 'Perfboard'}, ${layout.cols} × ${layout.rows} holes` : ''),
+  boardText: () => (layout ? tr('{label}, {cols} × {rows} holes', { label: BOARD_DEF.label || tr('Perfboard'), cols: layout.cols, rows: layout.rows }) : ''),
   cables() { if (!window.ink) return []; window.ink.route(); return window.ink.cables({ detail: true }); }, // new cables find their way first
   edit: (fn) => editProject((pr) => fn(pr, wiringEnv())),
   flash, log: (t) => log(`${esc(t)}.`, 'ok'), confirm: confirmDialog,
@@ -3481,15 +3481,15 @@ sheet = wiringSheet({
   // the empty page: ways to begin
   canStart: () => store.server, starters: STARTERS, pictures: (s) => Promise.all(partsOf(s).map((id) => thumbnail(lib, id))),
   async start(id) {
-    try { const s = await applyStarter(id); flash(`${s.name}: ${Object.keys(s.parts).length + 1} parts and ${s.links.length} connections. Change what you want, Ctrl+Z takes it all back.`, 'ok'); } catch (err) { flash(`${err.message}.`); }
+    try { const s = await applyStarter(id); flash(tr('{name}: {n} parts and {n2} connections. Change what you want, Ctrl+Z takes it all back.', { name: s.name, n: Object.keys(s.parts).length + 1, n2: s.links.length }), 'ok'); } catch (err) { flash(`${err.message}.`); }
   },
   askClaude: () => claude.ask('propose'),
   async remove(b) { // a block of the page: a part, or something on the board
     const env = wiringEnv();
     try {
       await editProject((pr) => { if (b.onBoard) removeItem(pr, env, b.id); else removeFrom(pr, b.id); });
-      flash(`${b.label} removed from the project. Ctrl+Z brings it back.`, 'ok');
-    } catch (err) { flash(`Cannot remove ${b.label}: ${err.message}.`); }
+      flash(tr('{label} removed from the project. Ctrl+Z brings it back.', { label: b.label }), 'ok');
+    } catch (err) { flash(tr('Cannot remove {label}: {error}.', { label: b.label, error: err.message })); }
   },
   jump(v) { camAnim = null; camera.position.copy(v.pos); controls.target.copy(v.target); controls.update(); frameView(); },
 });
@@ -3551,7 +3551,7 @@ guide = buildGuide({
     scene.fog = null;
     renderer.setPixelRatio(1);
     renderer.setSize(1200, 900, false);
-    const out = [['From the front, above', [0.7, 0.75, 1]], ['From the back, above', [-0.7, 0.75, -1]], ['Front', SIDES.front], ['Top', SIDES.top]].map(([name, d]) => {
+    const out = [[tr('From the front, above'), [0.7, 0.75, 1]], [tr('From the back, above'), [-0.7, 0.75, -1]], [tr('Front'), SIDES.front], [tr('Top'), SIDES.top]].map(([name, d]) => {
       cam.position.copy(ball.center).addScaledVector(new THREE.Vector3(...d).normalize(), (ball.radius * 0.86) / Math.sin(cam.fov * D2R / 2));
       cam.lookAt(ball.center);
       renderer.render(scene, cam);

@@ -34,6 +34,8 @@ JavaScript calls on `window.ink`, sent from the terminal with `--ink`.
   run an enclosure script: those replace the shared scene.
 - `await` the calls that change parts or connections. Do not edit `dryfit.json` by
   hand while the project is open.
+- The sentences you get back are in the language of the page (English or French);
+  ids, keys, `group` and `kind` stay in English: test those.
 - Never invent the size or the pins of a real part: datasheet, photo with a ruler,
   or ask. Until then, a stand-in.
 - `ink.say('…')` before a long change, so the user knows why the scene moves.

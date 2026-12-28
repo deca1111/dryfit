@@ -7,6 +7,7 @@ import { readoutText } from './sim-panel.js';
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { patchBoard } from './project.js';
+import { tr } from './i18n.js';
 import { help } from './help.js';
 
 const D2R = Math.PI / 180;
@@ -216,7 +217,7 @@ export function installAgent(ctx) {
     }
     if (show) {
       clearMarks('collision');
-      for (const h of hits) markBox(h._r, h.depth > 0 ? 0xff3b30 : 0xffb020, `${h.names[0]} ↔ ${h.names[1]} · ${h.depth > 0 ? `${h.depth} mm in` : 'too close'}`, 'collision');
+      for (const h of hits) markBox(h._r, h.depth > 0 ? 0xff3b30 : 0xffb020, `${h.names[0]} ↔ ${h.names[1]} · ${h.depth > 0 ? tr('{n} mm in', { n: h.depth }) : tr('too close')}`, 'collision');
     }
     hits.forEach((h) => delete h._r);
     return hits;
@@ -562,27 +563,35 @@ export function installAgent(ctx) {
         }
       });
       const kind = g.wires[0].kind;
+      let said; // buy or cut, for the list on screen; the fields of ink.cables() stay in English
       const r = { cable: g.name, length: `${r1(len / 10)} cm` };
       if (plugs) {
         const std = DUPONT_CM.find((cm) => cm * 10 >= len * 1.05);
         const what = plugs === 2 ? 'Dupont F-F' : 'Dupont cable with one plug';
+        const spare = r1(std - len / 10);
+        said = !std ? tr('over 30 cm: needs an extension') : plugs === 2 ? tr('Dupont F-F {std} cm ({spare} cm spare to tuck away)', { std, spare }) : tr('Dupont cable with one plug, {std} cm ({spare} cm spare to tuck away)', { std, spare });
         r.buy = std ? `${what} ${std} cm (${r1(std - len / 10)} cm spare to tuck away)` : 'over 30 cm: needs an extension';
-      } else r.cut = `${Math.ceil(len / 10 + 1)} cm of wire (1 cm margin)`;
+      } else {
+        r.cut = `${Math.ceil(len / 10 + 1)} cm of wire (1 cm margin)`;
+        said = tr('{n} cm of wire (1 cm margin)', { n: Math.ceil(len / 10 + 1) });
+      }
       r.room = endsInfo.filter(Boolean).map((e) => `${e.side}: ${e.free >= 60 ? '60+' : e.free} / ${e.need} mm ${e.free >= e.need ? '✓' : `✗ (runs into ${e.what || '?'})`}`);
-      const problems = [];
+      const problems = [], brief = []; // brief: the same, short, for the blueprint
       for (const e of endsInfo.filter(Boolean)) if (e.free < e.need) {
-        problems.push(`plug at ${e.side}: ${e.free} mm free of ${e.need}`);
+        problems.push(tr('plug at {side}: {free} mm free of {need}', { side: e.side, free: e.free, need: e.need }));
+        brief.push(e.side === g.name.split(' · ')[0] ? tr('no room to plug it in') : tr('no room for its plug on {side}', { side: e.side }));
         marksTodo.push(['line', e, `${g.name}: ${e.free}/${e.need} mm`]);
       }
       for (const t of through.values()) {
-        problems.push(`runs through ${t.name}`);
-        marksTodo.push(['box', t.box.expandByScalar(1.5), `${g.name} runs through ${t.name}`]);
+        problems.push(tr('runs through {name}', { name: t.name }));
+        brief.push(problems.at(-1));
+        marksTodo.push(['box', t.box.expandByScalar(1.5), tr('{cable} runs through {name}', { cable: g.name, name: t.name })]);
       }
-      if (escapes) problems.push('no free path inside the enclosure');
+      if (escapes) { problems.push(tr('no free path inside the enclosure')); brief.push(tr('cannot reach inside the enclosure')); }
       r.ok = problems.length === 0;
       if (problems.length) r.problems = problems;
       r.type = kind;
-      if (detail) Object.assign(r, { mm: len, name: g.name.split(' · ')[0], ends: g.wires.map((w) => [w.from, w.to]), colors: g.wires.map((w) => w.color), wire: ctx.wires.indexOf(g.wires[0]) });
+      if (detail) Object.assign(r, { text: said, brief, mm: len, name: g.name.split(' · ')[0], ends: g.wires.map((w) => [w.from, w.to]), colors: g.wires.map((w) => w.color), wire: ctx.wires.indexOf(g.wires[0]) });
       out.push(r);
     }
     if (show) {
@@ -610,12 +619,12 @@ export function installAgent(ctx) {
       if (!el) return;
       const esc = (t) => String(t).replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
       const list = cables({ detail: true });
-      el.innerHTML = list.map((c) => `<li class="${c.ok ? 'ok' : ''}" data-wire="${c.wire}" tabindex="0" role="button" title="Its kind, its colour"><b>${esc(c.cable)}</b> <span class="mono">${c.length}</span>
-        <small>${esc(c.buy || c.cut)}</small>${(c.problems || []).map((p) => `<small class="bad">${esc(p)}</small>`).join('')}</li>`).join('')
-        || '<li class="ok none">No cable between the parts.</li>';
+      el.innerHTML = list.map((c) => `<li class="${c.ok ? 'ok' : ''}" data-wire="${c.wire}" tabindex="0" role="button" title="${tr('Its kind, its colour')}"><b>${esc(c.cable)}</b> <span class="mono">${c.length}</span>
+        <small>${esc(c.text)}</small>${(c.problems || []).map((p) => `<small class="bad">${esc(p)}</small>`).join('')}</li>`).join('')
+        || `<li class="ok none">${tr('No cable between the parts.')}</li>`;
       const bad = list.filter((c) => !c.ok).length;
       const count = $('cable-count');
-      if (count) count.innerHTML = list.length ? `${list.length}${bad ? `<b class="bad-n" title="${bad} with a problem">${bad}</b>` : ''}` : '';
+      if (count) count.innerHTML = list.length ? `${list.length}${bad ? `<b class="bad-n" title="${tr('{n} with a problem', { n: bad })}">${bad}</b>` : ''}` : '';
     }), 250);
   }
 

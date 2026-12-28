@@ -9,6 +9,7 @@
 //      and returns what the dialog resolves with; an error it throws is shown.
 import { pickFolder, projectFolder } from './storage.js';
 import { esc } from './library-ui.js';
+import { tr } from './i18n.js';
 
 let noPicker = false; // tkinter missing: the paths are typed
 
@@ -17,7 +18,7 @@ export async function chooseFolder(title, initial) {
   if (!noPicker) {
     try { return await pickFolder(title, initial); } catch { noPicker = true; }
   }
-  const typed = prompt(`${title}\n(full path of the folder)`, initial || '');
+  const typed = prompt(`${title}\n${tr('(full path of the folder)')}`, initial || '');
   return typed?.trim() || null;
 }
 
@@ -27,7 +28,7 @@ export function confirmDialog({ title, text, actions }) {
     const dlg = document.createElement('dialog');
     dlg.className = 'panel project-dialog confirm';
     dlg.innerHTML = `<h2>${esc(title)}</h2><p>${esc(text)}</p>
-      <div class="dlg-actions"><button data-id="">Cancel</button>${actions.map((a) => `<button data-id="${esc(a.id)}"${a.primary ? ' class="primary" autofocus' : ''}>${esc(a.label)}</button>`).join('')}</div>`;
+      <div class="dlg-actions"><button data-id="">${tr('Cancel')}</button>${actions.map((a) => `<button data-id="${esc(a.id)}"${a.primary ? ' class="primary" autofocus' : ''}>${esc(a.label)}</button>`).join('')}</div>`;
     document.body.appendChild(dlg);
     const done = (id) => { dlg.close(); dlg.remove(); resolve(id || null); };
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
@@ -44,28 +45,28 @@ export function projectDialog({ title, action, name = '', location = '', about =
     dlg.innerHTML = `
       <form method="dialog">
         <h2>${esc(title)}</h2>
-        <label>Name<input name="name" class="text" required spellcheck="false" value="${esc(name)}"${about ? ' placeholder="Rocket"' : ''}></label>
-        ${about ? '<label>What are you building? <small>optional, it also tells Claude</small><textarea name="about" class="text" rows="3" placeholder="A model rocket that logs its altitude, and beeps until I find it"></textarea></label>' : ''}
-        <label>Location
-          <span class="loc"><input name="location" class="text mono" required spellcheck="false" value="${esc(location)}"><button type="button" class="pick">Choose…</button></span>
+        <label>${tr('Name')}<input name="name" class="text" required spellcheck="false" value="${esc(name)}"${about ? ` placeholder="${tr('Rocket')}"` : ''}></label>
+        ${about ? `<label>${tr('What are you building?')} <small>${tr('optional, it also tells Claude')}</small><textarea name="about" class="text" rows="3" placeholder="${tr('A model rocket that logs its altitude, and beeps until I find it')}"></textarea></label>` : ''}
+        <label>${tr('Location')}
+          <span class="loc"><input name="location" class="text mono" required spellcheck="false" value="${esc(location)}"><button type="button" class="pick">${tr('Choose…')}</button></span>
         </label>
         <p class="where muted"></p>
         <p class="error" hidden></p>
-        <div class="dlg-actions"><button type="button" class="cancel">Cancel</button><button class="primary" type="submit">${esc(action)}</button></div>
+        <div class="dlg-actions"><button type="button" class="cancel">${tr('Cancel')}</button><button class="primary" type="submit">${esc(action)}</button></div>
       </form>`;
     document.body.appendChild(dlg);
     const f = dlg.querySelector('form');
     const folder = () => projectFolder(f.location.value.trim(), f.name.value.trim());
     const update = () => {
       const ok = f.name.value.trim() && f.location.value.trim();
-      dlg.querySelector('.where').innerHTML = ok ? `Creates the folder <b class="mono">${esc(folder())}</b>` : '';
+      dlg.querySelector('.where').innerHTML = ok ? tr('Creates the folder {folder}', { folder: `<b class="mono">${esc(folder())}</b>` }) : '';
     };
     const done = (v) => { dlg.close(); dlg.remove(); resolve(v); };
     f.addEventListener('input', update);
     dlg.querySelector('.cancel').addEventListener('click', () => done(null));
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
     dlg.querySelector('.pick').addEventListener('click', async () => {
-      const p = await chooseFolder('Where to put the project folder', f.location.value.trim());
+      const p = await chooseFolder(tr('Where to put the project folder'), f.location.value.trim());
       if (p) { f.location.value = p; update(); }
     });
     f.addEventListener('submit', async (e) => {

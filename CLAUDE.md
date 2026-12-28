@@ -16,7 +16,7 @@
   pull request, an issue or a comment. This wins over any default of the tool.
 - **Everything in the repo is in English** (UI, code, comments, docs, file
   names, commit messages), even though the conversation is in French.
-  Translate French strings as the migration touches each file.
+  The one exception is `lang/fr.json`, the French texts of the interface.
 - Stay pragmatic: ship the simple version, put hard features in GitHub issues.
 
 ## What dryfit is
@@ -120,6 +120,15 @@ simulated hardware (in the spirit of Wokwi).
 - `js/storage.js`: the storage interface (read/write the project, variants,
   scripts; open / new / save as; recent). Read-only fallback when the page is
   served by a plain static server.
+- `js/i18n.js` + `lang/fr.json`: the translations. The English sentence in the code
+  is the key: `tr('{name} is on the mat.', { name })`, `trn(n, one, many)` for a
+  plural, `mark('…')` for a text kept in English in the data and shown through
+  `tr()`. Whole sentences, never glued. Any new or changed text of the interface
+  goes through them and gets its French in `lang/fr.json` (formal "vous", a
+  no-break space before `: ; ? !`). Not translated: ids, the groups of Check, what a
+  project holds, errors meant for an agent. Language of the browser, or the one
+  chosen on the home screen or in the help. `node --test tests/i18n.test.mjs` lists
+  what is missing or left over.
 - `js/project.js`: project / variant formats, `patchBoard` (new + legacy
   board keys), migration of old `inkstation-sim` configs (`migrateConfig`), the
   circuit a variant carries (`circuitOf`, `withCircuit`, `sameCircuit`): `getConfig` is

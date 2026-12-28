@@ -1,6 +1,7 @@
 // What sits where on a perfboard, in holes, and the wires underneath: the logic
 // of the board, without any geometry. No scene and no page: it runs in Node too
 // (tests/perfboard.test.mjs). The formats are described at the top of model.js.
+import { tr, listText } from '../../../js/i18n.js';
 
 // ---------------------------------------------------------------- items
 // An item turns by quarter turns, clockwise seen from above: a hole (i, j) of a
@@ -126,16 +127,16 @@ export function wiresUnder(l, H, nets) {
     if (roots.size > 1) {
       const most = [...roots.values()].sort((a, b) => b.length - a.length)[0];
       const out = pins.filter((p) => !most.includes(p));
-      issues.push({ kind: 'open', net: i, pins: out, text: `${n.name}: ${out.join(', ')} not joined to the rest under the board` });
+      issues.push({ kind: 'open', net: i, pins: out, text: tr('{net}: {pins} not joined to the rest under the board', { net: n.name, pins: out.join(', ') }) });
     }
   });
   const inNet = new Set(nets.flatMap((n) => n.pins));
   for (const [p, h] of Object.entries(H)) if (touched.has(keyOf(h)) && !inNet.has(p)) {
-    issues.push({ kind: 'stray', net: [...(groups.get(S.find(keyOf(h))) || [])][0] ?? null, pins: [p], text: `A wire under the board goes to ${p}, which is not connected on the blueprint` });
+    issues.push({ kind: 'stray', net: [...(groups.get(S.find(keyOf(h))) || [])][0] ?? null, pins: [p], text: tr('A wire under the board goes to {pin}, which is not connected on the blueprint', { pin: p }) });
   }
   for (const g of groups.values()) if (g.size > 1) {
     const names = [...g].map((i) => nets[i].name);
-    issues.push({ kind: 'short', net: [...g][0], text: `A wire under the board joins ${names.join(' and ')}, which are not connected on the blueprint` });
+    issues.push({ kind: 'short', net: [...g][0], text: tr('A wire under the board joins {nets}, which are not connected on the blueprint', { nets: listText(names) }) });
   }
   nets.forEach((n, i) => {
     if (hand.has(i)) return;

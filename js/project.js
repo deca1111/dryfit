@@ -11,6 +11,7 @@
 //     parts:  { <id>: { p: [x, y, z], r: [rx, ry, rz] (degrees), ...options } },
 //     shapes: [ { id, type, name, dims, p, r (degrees), wall?, profile?, color, opacity, ... } ],
 //     enclosure?: { script, args } }
+import { tr } from './i18n.js';
 
 export const PROJECT_FORMAT = 'dryfit-project';
 export const VARIANT_FORMAT = 'dryfit-variant';
@@ -83,13 +84,13 @@ export function migrateBoard(old) {
 
 // Any saved scene (variant, or old inkstation config) → a variant.
 export function migrateConfig(cfg) {
-  if (!cfg || typeof cfg !== 'object') throw new Error('not a dryfit file');
+  if (!cfg || typeof cfg !== 'object') throw new Error(tr('not a dryfit file'));
   if (cfg.format === VARIANT_FORMAT) {
-    if (cfg.board && !cfg.board.items) throw new Error('variant board without items');
-    if (cfg.circuit && (typeof cfg.circuit.parts !== 'object' || !cfg.circuit.parts)) throw new Error('variant circuit without parts');
+    if (cfg.board && !cfg.board.items) throw new Error(tr('variant board without items'));
+    if (cfg.circuit && (typeof cfg.circuit.parts !== 'object' || !cfg.circuit.parts)) throw new Error(tr('variant circuit without parts'));
     return cfg;
   }
-  if (cfg.format !== LEGACY_FORMAT || !cfg.board?.blocks) throw new Error('not a dryfit file');
+  if (cfg.format !== LEGACY_FORMAT || !cfg.board?.blocks) throw new Error(tr('not a dryfit file'));
   const { board, screenMount } = migrateBoard(cfg.board);
   const parts = {};
   for (const [id, v] of Object.entries(cfg.layout || {})) {

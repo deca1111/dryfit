@@ -9,6 +9,7 @@
 //   grid   true: its pins fit the holes of a perfboard
 //
 // Pure logic, no scene (tests/standin.test.mjs); the model is in js/standin.js.
+import { tr } from './i18n.js';
 export const PITCH = 2.54;
 const EDGE = 1.6; // mm from a row of pins to the edge of the part
 
@@ -53,12 +54,12 @@ export function checkStandin({ name, size, pins, pins2, grid } = {}) {
   if (def.pins.length + back.length && grid !== false) def.grid = true;
   const [W, D, H] = def.size, most = Math.max(def.pins.length, back.length);
   const r1 = (v) => Math.round(v * 10) / 10;
-  if (!def.name) return { def, error: 'It needs a name.' };
-  if (def.size.length !== 3 || def.size.some((v) => !(v > 0 && v <= 400))) return { def, error: 'Its width, depth and height are in mm, up to 400.' };
-  if (new Set([...def.pins, ...back]).size !== def.pins.length + back.length) return { def, error: 'Two pins have the same name.' };
-  if (most * PITCH > W + 0.6) return { def, error: `${most} pins in a row, 2.54 mm apart, take ${r1(most * PITCH)} mm: it is ${r1(W)} mm wide.` };
-  if (back.length && D < PITCH + 2 * EDGE - 0.4) return { def, error: `Two rows of pins need a depth of at least ${r1(PITCH + 2 * EDGE - 0.4)} mm.` };
-  if (H < 1.6) return { def, error: 'It is at least 1.6 mm high: the thickness of a circuit board.' };
+  if (!def.name) return { def, error: tr('It needs a name.') };
+  if (def.size.length !== 3 || def.size.some((v) => !(v > 0 && v <= 400))) return { def, error: tr('Its width, depth and height are in mm, up to 400.') };
+  if (new Set([...def.pins, ...back]).size !== def.pins.length + back.length) return { def, error: tr('Two pins have the same name.') };
+  if (most * PITCH > W + 0.6) return { def, error: tr('{most} pins in a row, 2.54 mm apart, take {r1} mm: it is {r12} mm wide.', { most, r1: r1(most * PITCH), r12: r1(W) }) };
+  if (back.length && D < PITCH + 2 * EDGE - 0.4) return { def, error: tr('Two rows of pins need a depth of at least {r1} mm.', { r1: r1(PITCH + 2 * EDGE - 0.4) }) };
+  if (H < 1.6) return { def, error: tr('It is at least 1.6 mm high: the thickness of a circuit board.') };
   return { def, error: null };
 }
 
@@ -82,7 +83,7 @@ export function metaOf(id, def) {
   const [W, D] = def.size;
   const meta = {
     id, name: def.name, category: 'own', standin: true, tags: ['stand-in'],
-    description: 'A stand-in: a block of the right size with its pins, until the real part is modelled.',
+    description: tr('A stand-in: a block of the right size with its pins, until the real part is modelled.'),
     pins: Object.fromEntries(all.map(([p]) => [p, { role: roleOf(p) }])),
   };
   if (!def.grid || !all.length) return meta;

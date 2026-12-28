@@ -2,6 +2,7 @@
 // powers the project: it knows best what a press does when the power is off.
 // Its lamp is on its own pins: the stub lights it, sim.parts.go.light(true) (or 0 to 1).
 import { powered } from '../../displays/lamp.js';
+import { tr } from '../../../js/i18n.js';
 
 export function create({ id, comp, sim, label }) {
   let until = 0;
@@ -19,7 +20,7 @@ export function create({ id, comp, sim, label }) {
       c?.setLight?.(powered(sim) ? self.level : 0);
     },
   };
-  self.controls = [{ key: 'press', label: `Press ${label || 'the button'}`, type: 'button', set: () => self.press() },
+  self.controls = [{ key: 'press', label: label ? tr('Press {name}', { name: label }) : 'Press the button', type: 'button', set: () => self.press() },
     { key: 'light', label: 'Its lamp', type: 'toggle', get: () => self.level > 0, set: (v) => self.light(v) }];
   return self;
 }

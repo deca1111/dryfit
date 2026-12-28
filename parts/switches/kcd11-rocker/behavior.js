@@ -1,11 +1,12 @@
 // A rocker switch in series with the supply: off, nothing behind it is powered.
+import { tr } from '../../../js/i18n.js';
 export function create({ comp, sim, label }) {
   const self = {
     role: 'switch',
     on: true,
     set(v) {
       self.on = !!v;
-      sim.log(`${label}: ${self.on ? 'on' : 'off, nothing behind it is powered'}`, self.on ? 'ok' : '');
+      sim.log(self.on ? tr('{name}: on', { name: label }) : tr('{name}: off, nothing behind it is powered', { name: label }), self.on ? 'ok' : '');
       sim.checkSupply();
     },
     click() { self.set(!self.on); },

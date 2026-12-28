@@ -4,6 +4,7 @@ import { loadLibrary } from '../parts/library.js';
 import { getSession, openProject, createProject, saveThumb } from './storage.js';
 import { libraryView, openPartSheet, esc } from './library-ui.js';
 import { projectDialog, chooseFolder } from './project-dialog.js';
+import { tr } from './i18n.js';
 
 // links from before the home screen: /?project=… opened the workspace
 if (new URLSearchParams(location.search).has('project')) location.replace(`workspace.html${location.search}`);
@@ -30,21 +31,21 @@ const projectItem = (p, about) => `<li><a href="${esc(workspace(p.path))}"><b>${
 if (session) {
   $('h-recent').innerHTML = session.recent.length
     ? session.recent.map((p) => projectItem(p)).join('')
-    : '<li class="empty">The projects you open show up here.</li>';
+    : `<li class="empty">${tr('The projects you open show up here.')}</li>`;
   $('h-examples').innerHTML = session.examples.map((p) => projectItem(p, p.description)).join('');
   $('h-examples-title').hidden = $('h-examples').hidden = !session.examples.length;
 } else {
   // a plain static server: nothing can be created or saved
   $('h-new').disabled = $('h-open').disabled = true;
-  message('Read-only: this page is served without dryfit.py, so projects cannot be created or saved. Start it with python dryfit.py.');
-  $('h-recent').innerHTML = '<li class="empty">Start dryfit with python dryfit.py to keep a list of your projects.</li>';
+  message(tr('Read-only: this page is served without dryfit.py, so projects cannot be created or saved. Start it with python dryfit.py.'));
+  $('h-recent').innerHTML = `<li class="empty">${tr('Start dryfit with python dryfit.py to keep a list of your projects.')}</li>`;
   $('h-examples-title').hidden = $('h-examples').hidden = true;
 }
 
 $('h-new').addEventListener('click', async () => {
   message('');
   const made = await projectDialog({
-    title: 'New project', action: 'Create project', location: session.recent[0] && !session.recent[0].path.startsWith(session.root) ? session.recent[0].path.replace(/[\\/][^\\/]+$/, '') : session.home, about: true,
+    title: tr('New project'), action: tr('Create project'), location: session.recent[0] && !session.recent[0].path.startsWith(session.root) ? session.recent[0].path.replace(/[\\/][^\\/]+$/, '') : session.home, about: true,
     submit: createProject,
   });
   if (made) location.href = workspace(made.path);
@@ -53,13 +54,13 @@ $('h-new').addEventListener('click', async () => {
 $('h-open').addEventListener('click', async () => {
   message('');
   const last = session.recent[0]?.path.replace(/[\\/][^\\/]+$/, '');
-  const path = await chooseFolder('Open a dryfit project (a folder with a dryfit.json)', last || session.home);
+  const path = await chooseFolder(tr('Open a dryfit project (a folder with a dryfit.json)'), last || session.home);
   if (!path) return;
   try {
     const p = await openProject(path);
     location.href = workspace(p.path);
   } catch (err) {
-    message(`${err.message}. Choose the folder that holds the project's dryfit.json, or create a new project.`);
+    message(tr("{error}. Choose the folder that holds the project's dryfit.json, or create a new project.", { error: err.message }));
   }
 });
 

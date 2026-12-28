@@ -8,6 +8,7 @@
 // Each browser publishes a field when it changes locally and applies the fields
 // changed by the others. `known` holds the last value seen or sent for each field,
 // so a browser never re-applies its own echo and two browsers never ping-pong.
+import { tr } from './i18n.js';
 const WHO_KEY = 'dryfit-who';
 const PREFS_KEY = 'dryfit-live-v1';
 // the keys of the old inkstation simulator are read once and renamed
@@ -27,7 +28,7 @@ export function installLive(ctx) {
   const known = {};
   const sent = {}; // the last values this browser sent, by field: a late echo of one is not news
   let version = -1, online = false, lastAuthor = null, applyingRemote = false, joined = false;
-  let who = localStorage.getItem(WHO_KEY) || 'Me';
+  let who = localStorage.getItem(WHO_KEY) || tr('Me');
   const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   const norm = (cfg) => { const c = { ...cfg }; delete c.name; delete c.savedAt; return c; };
   const mine = () => ({ ...norm(ctx.getConfig('')), variant: ctx.getVariant(), project: ctx.projectDir });
@@ -69,7 +70,7 @@ export function installLive(ctx) {
     }
     if (author && performance.now() - lastLog > 6000) {
       lastLog = performance.now();
-      ctx.log(`${author} changed the scene (live).`, author === 'Claude' ? 'claude' : '');
+      ctx.log(tr('{author} changed the scene (live).', { author }), author === 'Claude' ? 'claude' : '');
     }
   }
   setInterval(() => { if (pending && !ctx.isBusy()) applyConfig(...pending); }, 250);
@@ -133,7 +134,7 @@ export function installLive(ctx) {
     const bare = (c) => { const { project, variant, ...rest } = c; return JSON.stringify(rest); };
     if (remote && ctx.sameProject(remote.project) && bare(remote) !== bare(mine()) && first) {
       // someone else's scene wins, but keep ours in the browser list, just in case
-      ctx.backupLocal(`Before sync (${new Date().toLocaleString('sv-SE').slice(0, 16)})`);
+      ctx.backupLocal(tr('Before sync ({slice})', { slice: new Date().toLocaleString('sv-SE').slice(0, 16) }));
     }
     joined = true;
     if (remote) await receive(data);
@@ -164,9 +165,9 @@ export function installLive(ctx) {
     const led = `led-dot ${!online ? 'off' : prefs.sync ? 'ok' : 'warn'}`;
     $('live-led').hidden = false;
     $('live-led').className = $('live-dot').className = led;
-    $('claude-btn').querySelector('span').textContent = online ? 'Claude' : 'Offline';
-    $('claude-btn').title = online ? 'Ask Claude to change this project, or to add a part' : 'dryfit.py does not answer: nothing is saved in the project until it runs again (python dryfit.py)';
-    $('live-state').textContent = !online ? 'Offline: python dryfit.py does not answer' : prefs.sync ? `Live, in sync${lastAuthor && lastAuthor !== who ? `, last change by ${lastAuthor}` : ''}` : 'Not in sync with the other browsers';
+    $('claude-btn').querySelector('span').textContent = online ? 'Claude' : tr('Offline');
+    $('claude-btn').title = online ? tr('Ask Claude to change this project, or to add a part') : tr('dryfit.py does not answer: nothing is saved in the project until it runs again (python dryfit.py)');
+    $('live-state').textContent = !online ? tr('Offline: python dryfit.py does not answer') : prefs.sync ? (lastAuthor && lastAuthor !== who ? tr('Live, in sync, last change by {lastAuthor}', { lastAuthor }) : tr('Live, in sync')) : tr('Not in sync with the other browsers');
     $('live-sync').checked = prefs.sync;
     $('live-follow').checked = prefs.follow;
     $('live-who').value = who;
@@ -178,7 +179,7 @@ export function installLive(ctx) {
     updatePill();
   });
   $('live-follow').addEventListener('change', (e) => { prefs.follow = e.target.checked; savePrefs(); });
-  $('live-who').addEventListener('change', (e) => { who = e.target.value.trim() || 'Me'; localStorage.setItem(WHO_KEY, who); });
+  $('live-who').addEventListener('change', (e) => { who = e.target.value.trim() || tr('Me'); localStorage.setItem(WHO_KEY, who); });
 
   // only when the page is served by dryfit.py (plain http.server has no /api)
   fetch('api/live?since=-1', { cache: 'no-store' })
