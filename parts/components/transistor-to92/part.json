@@ -10,15 +10,16 @@
     "switch"
   ],
   "description": "Generic small NPN transistor in a TO-92 case. The order of the legs changes from one reference to another: check the datasheet of yours.",
+  "symbol": "npn",
   "pins": {
     "B": {
-      "role": "gpio"
+      "role": "base"
     },
     "C": {
-      "role": "gpio"
+      "role": "collector"
     },
     "E": {
-      "role": "ground"
+      "role": "emitter"
     }
   },
   "footprint": {

@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { netlist, connect, disconnect, disconnectPart, resolvePin, placeMissing, checks, removeItem, setPins, mountPart, unmountPart } from '../js/wiring.js';
-import { arrange, route } from '../js/sheet-draw.js';
+import { netlist, connect, disconnect, disconnectPart, resolvePin, placeMissing, checks, removeItem, setPins, mountPart, unmountPart, setLabel, resolveEnd } from '../js/wiring.js';
+import { arrange, route, freeze, turned, svg } from '../js/sheet-draw.js';
 import { describeItems } from '../parts/prototyping/perfboard/layout.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
@@ -198,4 +198,124 @@ test('a pin whose way out is covered by another block gets a dashed line, at onc
   assert.equal(art.wires.length, 1);
   assert.equal(art.wires[0].straight.length, 1);
   assert.ok(performance.now() - t < 1000, `drawn in ${Math.round(performance.now() - t)} ms`);
+});
+
+// ---- labels ----
+const bare = (pr) => { const { sheet, ...rest } = structuredClone(pr); return JSON.stringify(rest); };
+
+test('a label only changes the drawing, and follows its connection', () => {
+  const pr = weather(), e = env(pr), before = bare(pr);
+  assert.equal(setLabel(pr, e, 'screen.BUSY').label, 'BUSY');
+  assert.equal(bare(pr), before);
+  let nl = netlist(pr, e), art = route(nl, arrange(nl, pr.sheet.blocks));
+  assert.deepEqual(art.symbols.filter((s) => s.node.label).map((s) => s.key).sort(), ['@esp.GPIO10', 'screen.BUSY']);
+  assert.equal(art.wires.some((w) => w.node.id === 'screen.BUSY'), false);
+  assert.equal(svg(nl, arrange(nl, pr.sheet.blocks), art).match(/>BUSY</g).length, 3); // the pin of the screen and the two labels
+  setLabel(pr, e, '@esp.GPIO10', 'Screen busy');
+  assert.deepEqual(pr.sheet.labels, { 'Screen busy': ['screen.BUSY', '@esp.GPIO10'] });
+  connect(pr, e, '@esp.GPIO2', 'screen.BUSY');
+  disconnect(pr, e, 'screen.BUSY');
+  assert.deepEqual(pr.sheet.labels, { 'Screen busy': pinsWith(pr, e, '@esp.GPIO2') });
+  disconnect(pr, e, '@esp.GPIO2');
+  assert.equal(pr.sheet.labels, undefined);
+  assert.ok(pr.sheet.blocks);
+});
+
+test('a name in use is refused, or connects the two', () => {
+  const pr = weather(), e = env(pr);
+  setLabel(pr, e, 'screen.BUSY', 'X1');
+  assert.throws(() => setLabel(pr, e, 'screen.RES', 'x1'), /already the name/);
+  assert.throws(() => setLabel(pr, e, 'sensor.GND', 'X2'), /its symbol/);
+  assert.throws(() => setLabel(pr, e, '@esp.GPIO2', 'X2'), /not connected/);
+  assert.throws(() => setLabel(pr, e, 'screen.RES', '  '), /needs a name/);
+  setLabel(pr, e, 'screen.RES', 'X2');
+  setLabel(pr, e, 'screen.RES', 'X1', { merge: true });
+  assert.ok(pinsWith(pr, e, 'screen.RES').includes('screen.BUSY'));
+  assert.deepEqual(Object.keys(pr.sheet.labels), ['X1']);
+  setLabel(pr, e, 'screen.RES', null);
+  assert.equal(pr.sheet.labels, undefined);
+});
+
+test('two signals of the same name get different labels', () => {
+  const pr = weather(), e = env(pr);
+  setLabel(pr, e, 'screen.SDA');
+  setLabel(pr, e, 'sensor.SDA');
+  const names = Object.keys(pr.sheet.labels);
+  assert.equal(new Set(names).size, 2);
+  assert.ok(names.includes('SDA'));
+});
+
+test('a pin can be connected by name', () => {
+  const pr = weather(), e = env(pr);
+  setLabel(pr, e, 'screen.BUSY', 'busy');
+  assert.equal(resolveEnd(pr, e, 'BUSY'), 'screen.BUSY');
+  assert.equal(netlist(pr, e).nodeOf.get(resolveEnd(pr, e, 'Ground')).kind, 'ground');
+  assert.equal(resolveEnd(pr, e, 'esp.GPIO2'), '@esp.GPIO2');
+  assert.throws(() => resolveEnd(pr, e, 'nothing'), /no part/);
+});
+
+test('a module off the board and back on keeps its labels', () => {
+  const pr = weather(), e = env(pr);
+  setLabel(pr, e, 'screen.BUSY');
+  unmountPart(pr, e, 'esp');
+  assert.deepEqual(pr.sheet.labels.BUSY.sort(), ['esp.GPIO10', 'screen.BUSY']);
+  mountPart(pr, e, 'esp');
+  assert.deepEqual(pr.sheet.labels.BUSY.sort(), ['@esp.GPIO10', 'screen.BUSY']);
+});
+
+// ---- symbols ----
+const small = () => {
+  const pr = noBoard(), e = { boardId: null, meta };
+  Object.assign(pr.parts, { led: { part: 'displays/led-5mm', label: 'Status', options: { color: 'red' } }, q: { part: 'components/transistor-to92' } });
+  connect(pr, e, 'esp.GPIO2', 'led.A');
+  connect(pr, e, 'led.K', 'q.C');
+  connect(pr, e, 'esp.GPIO3', 'q.B');
+  connect(pr, e, 'q.E', 'esp.GND');
+  return [pr, e];
+};
+const drawing = (pr, e) => { const nl = netlist(pr, e), plan = arrange(nl, pr.sheet?.blocks); return { nl, plan, art: route(nl, plan) }; };
+
+test('an LED and a transistor are symbols, the modules stay boxes', () => {
+  const [pr, e] = small(), { nl, plan, art } = drawing(pr, e);
+  assert.deepEqual([...plan].filter(([, p]) => p.block.sym).map(([k, p]) => [k, p.block.sym]), [['led', 'led'], ['q', 'npn']]);
+  const page = svg(nl, plan, art);
+  assert.match(page, />Status, red</);
+  assert.equal(page.includes('NaN') || page.includes('undefined'), false);
+  assert.equal(page.match(/class="block"/g).length, 4);
+});
+
+test('a symbol turns around its centre, and lines still reach every pin', () => {
+  const [pr, e] = small();
+  for (let turn = 0; turn < 4; turn++) {
+    pr.sheet = { blocks: freeze(drawing(pr, e).plan) };
+    const was = drawing(pr, e).plan.get('q');
+    for (const k of ['led', 'q']) pr.sheet.blocks[k] = turned(drawing(pr, e).plan.get(k));
+    const { nl, plan, art } = drawing(pr, e);
+    assert.equal(plan.get('q').turn, (was.turn + 1) % 4);
+    assert.ok(art.wires.every((w) => !w.straight.length), `turn ${turn}`);
+    for (const w of art.wires) for (const k of w.node.pins) {
+      const s = art.spots.get(k);
+      assert.ok(w.segs.some(([a, b, c, d]) => (a === s.x && b === s.y) || (c === s.x && d === s.y)), `${k} at turn ${turn}`);
+    }
+    assert.equal(nl.nodes.length, netlist(pr, e).nodes.length);
+  }
+});
+
+test('a voltage divider placed as a box becomes separate symbols, near the same place', () => {
+  const pr = weather(), e = env(pr), { plan } = drawing(pr, e);
+  const parts = [...plan.values()].filter((p) => p.block.sym);
+  assert.deepEqual(parts.map((p) => p.block.key), ['@divider#1', '@divider#2', '@divider#3']);
+  assert.deepEqual(parts.map((p) => p.block.text[1]), ['1 MΩ', '1 MΩ', '100 nF']);
+  const [x, y] = pr.sheet.blocks['@divider'].at;
+  assert.ok(parts.every((p) => p.x >= x && p.x + p.w <= x + 30 && p.y >= y - 8 && p.y + p.h <= y + 24));
+  const kept = freeze(plan);
+  assert.deepEqual(freeze(arrange(netlist(pr, e), kept)), kept); // nothing moves once it is written
+});
+
+test('the cathode of an LED is not the ground: a GPIO or a transistor can pull it down', () => {
+  const [pr, e] = small(), nl = netlist(pr, e);
+  assert.equal(nl.nodeOf.get('led.K').kind, 'signal');
+  assert.equal(nl.nodeOf.get('q.E').kind, 'ground');
+  disconnect(pr, e, 'led.K');
+  assert.match(checks(netlist(pr, e)).map((c) => c.text).join(), /Status: K not connected/);
 });

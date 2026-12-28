@@ -9,8 +9,9 @@
 // on the perfboard. The board's headers and pads are not pins of the sheet:
 // they are the links between a cable and the board.
 //
-//   env = { boardId, meta(partId), layout, describe(items) }
+//   env = { boardId, meta(partId), layout, describe(items), options?(id) }
 //     layout, describe: only to find room for a new connector on the board
+//     options: those in use, the variant's included; else the project's
 
 const GROUND = new Set(['ground']);
 const SUPPLY = new Set(['power', 'power-out', 'battery+']);
@@ -36,24 +37,30 @@ const refOf = (env, key) => {
 const split = (key) => { const k = key.indexOf('.'); return [key.slice(0, k), key.slice(k + 1)]; };
 
 // Everything that has pins to connect: the parts, the modules and the passives
-// of the perfboard. [{ key, label, sub, kind, category, onBoard, pins: [{key, pin, role}], comps? }]
+// of the perfboard. [{ key, label, sub, kind, category, onBoard, pins: [{key, pin, role}], comps?, symbol?, value? }]
+// symbol: the schematic symbol of the part, from its part.json; value: the colour of an LED.
 export function blocksOf(pr, env) {
   const out = [];
+  const symbolOf = (id, def, m) => {
+    if (!m?.symbol) return {};
+    const value = (env.options?.(id) || def.options)?.color ?? m.options?.color?.default;
+    return { symbol: m.symbol, ...(value ? { value } : {}) };
+  };
   for (const [id, def] of Object.entries(pr.parts)) {
     if (id === env.boardId) continue;
     const m = env.meta(def.part);
     const pins = Object.entries(m?.pins || {}).map(([pin, p]) => ({ key: `${id}.${pin}`, pin, role: p.role }));
-    if (pins.length) out.push({ key: id, id, label: def.label || m.name, sub: def.info?.sub || '', kind: 'part', category: m.category, onBoard: false, pins });
+    if (pins.length) out.push({ key: id, id, label: def.label || m.name, sub: def.info?.sub || '', kind: 'part', category: m.category, onBoard: false, pins, ...symbolOf(id, def, m) });
   }
   for (const [id, it] of Object.entries(boardOf(pr, env)?.items || {})) {
-    const base = { key: `@${id}`, id, label: it.label || plain(it.name) || id, sub: it.info?.sub || '', onBoard: true };
+    const base = { key: `@${id}`, id, label: it.label || (it.kind === 'passives' && /^[a-z]\d+$/i.test(id) ? id.toUpperCase() : plain(it.name)) || id, sub: it.info?.sub || '', onBoard: true };
     if (it.kind === 'module') {
       const m = env.meta(it.part);
       const pins = m.footprint.rows.flatMap((r) => r.pins).map((pin) => ({ key: `@${id}.${pin}`, pin, role: m.pins?.[pin]?.role }));
-      out.push({ ...base, kind: 'module', category: m.category, pins });
+      out.push({ ...base, kind: 'module', category: m.category, pins, ...symbolOf(id, it, m) });
     } else if (it.kind === 'passives') {
       const at = (h) => Object.keys(it.pins).find((p) => it.pins[p][0] === h[0] && it.pins[p][1] === h[1]);
-      const comps = (it.parts || []).map((p) => ({ type: p.type, a: at(p.from), b: at(p.to) })).filter((c) => c.a && c.b);
+      const comps = (it.parts || []).map((p) => ({ type: p.type, value: p.value, a: at(p.from), b: at(p.to) })).filter((c) => c.a && c.b);
       out.push({ ...base, kind: 'passives', category: 'passives', sub: it.silkscreen?.text || base.sub,
         pins: Object.keys(it.pins).map((pin) => ({ key: `@${id}.${pin}`, pin })), comps });
     }
@@ -61,9 +68,11 @@ export function blocksOf(pr, env) {
   return out;
 }
 
-// { blocks, pins: Map key → pin (with its block), nodes: [{ id, kind, name, symbol, pins, links, wires }], nodeOf, plugOf }
+// { blocks, pins: Map key → pin (with its block), nodes: [{ id, kind, name, symbol, label, title, apart, pins, links, wires }], nodeOf, plugOf }
 // kind: 'ground' | 'power' | 'signal'. symbol: too many pins for lines, each one
 // gets the symbol of the node instead (ground, 3.3 V), as on any schematic.
+// label: the name a person gave it, to draw it without lines too (sheet.labels).
+// apart: no lines, one way or the other; title: the name its pins then carry.
 // links: the pins of the board's headers and pads it goes through.
 export function netlist(pr, env) {
   const blocks = blocksOf(pr, env);
@@ -101,6 +110,17 @@ export function netlist(pr, env) {
     nodes.push(n);
   }
   nodes.sort((a, b) => order.get(a.id) - order.get(b.id));
+  // a label is kept with the pins it was on: it belongs to the connection that has most of them
+  for (const [name, on] of Object.entries(pr.sheet?.labels || {})) {
+    let best = null, most = 0;
+    for (const n of nodes) {
+      if (n.kind === 'ground' || n.pins.length < 2 || n.label) continue;
+      const k = n.pins.filter((p) => on.includes(p)).length;
+      if (k > most) { best = n; most = k; }
+    }
+    if (best) best.label = name;
+  }
+  for (const n of nodes) { n.title = n.label || n.name; n.apart = n.symbol || !!n.label; }
   const nodeOf = new Map();
   for (const n of nodes) for (const k of [...n.pins, ...n.links]) nodeOf.set(k, n);
   // the pin of the board's connector where the cable of a part's pin ends
@@ -125,6 +145,73 @@ const namesOf = (it) => (Array.isArray(it.pins) ? it.pins : Object.keys(it.pins 
 // the pins of the board's headers and pads: not on the sheet, but wires go there
 function linkPins(pr, env) {
   return Object.entries(boardOf(pr, env)?.items || {}).filter(([, it]) => LINKS.has(it.kind)).flatMap(([id, it]) => namesOf(it).map((p) => `@${id}.${p}`));
+}
+
+// ---------------------------------------------------------------- labels
+// A connection drawn as a name at each of its pins instead of lines. Only the
+// drawing changes: project.sheet.labels = { name: [its pins] }.
+const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+export const labelled = (nl, name) => nl.nodes.filter((n) => n.apart && n.pins.length > 1 && sameName(n.title, String(name).trim()));
+// the name to start from: the one of the net, unless it says nothing (the legs of a resistor)
+export function defaultLabel(nl, node) {
+  const says = (t) => t.length > 1 && !/^\d+$/.test(t);
+  const pins = node.pins.map((k) => nl.pins.get(k));
+  const best = pins.find((p) => p.block.category === 'boards') || pins.find((p) => says(p.pin)) || pins[0];
+  const free = (t) => says(t) && !labelled(nl, t).some((n) => n !== node);
+  const names = [node.name, best.pin, `${best.block.label} ${best.pin}`].map((t) => t.slice(0, 24));
+  const found = names.find(free);
+  if (found) return found;
+  let n = 2;
+  while (!free(`${names[1]} ${n}`)) n++;
+  return `${names[1]} ${n}`;
+}
+// What is written says which pins the label is on now; the ones that lost their connection go.
+function keepLabels(pr, env, labels = pr.sheet?.labels) {
+  if (!labels) return;
+  pr.sheet = { ...pr.sheet, labels };
+  const now = netlist(pr, env).nodes.filter((n) => n.label).map((n) => [n.label, [...n.pins]]);
+  if (now.length) pr.sheet.labels = Object.fromEntries(now); else delete pr.sheet.labels;
+  if (!Object.keys(pr.sheet).length) delete pr.sheet;
+}
+// the labels of before, on pins that changed name: a part mounted on the board, or swapped
+export function carryLabels(pr, env, labels, rename) {
+  if (labels) keepLabels(pr, env, Object.fromEntries(Object.entries(labels).map(([name, on]) => [name, on.map(rename)])));
+}
+// Show the connection of a pin as a label. name: undefined for a name found by
+// itself, null for lines again. A name in use is refused, unless `merge`: then
+// the two are connected, as in any schematic.
+export function setLabel(pr, env, key, name, { merge = false } = {}) {
+  const nl = netlist(pr, env), node = nl.nodeOf.get(key);
+  if (!node || node.pins.length < 2) throw new Error(`${pinName(nl, key)} is not connected`);
+  if (node.kind === 'ground') throw new Error('the ground already has its symbol');
+  const others = Object.entries(pr.sheet?.labels || {}).filter(([n]) => n !== node.label);
+  const write = (list) => keepLabels(pr, env, Object.fromEntries(list));
+  if (name === null) {
+    write(others);
+    return { text: node.symbol ? `${node.name} has its own name again` : `${node.title} is drawn with lines` };
+  }
+  const label = name === undefined ? node.label || defaultLabel(nl, node) : String(name).trim().replace(/\s+/g, ' ');
+  if (!label || label.length > 24) throw new Error('a label needs a name, of 24 characters at most');
+  const taken = labelled(nl, label).find((n) => n !== node);
+  if (!taken) {
+    write([...others, [label, [...node.pins]]]);
+    return { label, text: `${pinName(nl, node.pins[0])} is labelled ${label}` };
+  }
+  if (!merge) throw new Error(`${taken.title} is already the name of ${pinName(nl, taken.pins[0])} and ${taken.pins.length - 1} more: take another name, or merge them`);
+  write(others);
+  const done = connect(pr, env, taken.pins[0], key);
+  const now = netlist(pr, env).nodeOf.get(key);
+  if (now.kind !== 'ground' && now.title !== taken.title) write([...Object.entries(pr.sheet?.labels || {}).filter(([n]) => n !== now.label), [taken.title, [...now.pins]]]);
+  return { label: taken.title, text: done.text };
+}
+// an end of a connection: a pin, or the name of a label (or of a supply, or the ground)
+export function resolveEnd(pr, env, text) {
+  try { return resolvePin(pr, env, text); } catch (err) {
+    const found = labelled(netlist(pr, env), text);
+    if (found.length > 1) throw new Error(`several connections are called ${text}: name a pin`);
+    if (found.length) return found[0].pins[0];
+    throw err;
+  }
 }
 
 // ---------------------------------------------------------------- writing
@@ -364,6 +451,7 @@ export function disconnectPart(pr, env, id) {
     if (netlist(pr, env).nodeOf.get(p.key)) disconnect(pr, env, p.key);
   }
   pr.wires = (pr.wires || []).filter((w) => w.from[0] !== id && w.to?.[0] !== id);
+  keepLabels(pr, env);
 }
 
 // Take something off the perfboard, with its connections.
@@ -385,6 +473,7 @@ export function removeItem(pr, env, id) {
   pr.wires = (pr.wires || []).filter((w) => ![w.from, w.to].some((r) => r?.[0] === env.boardId && split(r[1])[0] === id));
   delete def.items[id];
   prune(pr, env);
+  keepLabels(pr, env);
 }
 
 // Other pins for a header or a set of pads: the names, in order. A pin that is
@@ -444,6 +533,7 @@ export function mountPart(pr, env, id) {
   def.items[id] = { kind: 'module', part: part.part, name: `The ${label}`, label, labelY, ...(info ? { info } : {}), ...(options ? { options } : {}) };
   for (const n of def.nets || []) n.pins = [...new Set(n.pins.map((p) => p.replace(/^=/, '')))]; // '=': not to be taken for the connector of the same name
   for (const [a, b] of direct) if (!together(pr, env, a, b)) connect(pr, env, a, b);
+  carryLabels(pr, env, before.sheet?.labels, (k) => (k.startsWith(`${id}.`) ? `@${k}` : k));
   relabel(before, pr, env);
 }
 // The other way round: a connector takes its place in the nets, with a cable to it.
@@ -459,6 +549,7 @@ export function unmountPart(pr, env, id, home) {
   for (const [n, i] of mine) n.pins[i] = '';
   for (const [n, i, p] of mine) n.pins[i] = plugIn(pr, env, p, nl.nodeOf.get(`@${p}`)?.kind || 'signal').slice(1);
   prune(pr, env);
+  carryLabels(pr, env, before.sheet?.labels, (k) => (k.startsWith(`@${id}.`) ? k.slice(1) : k));
   relabel(before, pr, env);
 }
 const together = (pr, env, a, b) => { const n = netlist(pr, env).nodeOf; return !!n.get(a) && n.get(a) === n.get(b); };
@@ -466,6 +557,7 @@ const together = (pr, env, a, b) => { const n = netlist(pr, env).nodeOf; return 
 // The label of a wire says where it goes: written again when that changed.
 const KIND_NAME = { ribbon: 'Ribbon cable', dupont: 'Dupont wire', solder: 'Soldered wire' };
 function relabel(before, pr, env) {
+  keepLabels(pr, env);
   const was = netlist(before, env), now = netlist(pr, env);
   const id = (w) => JSON.stringify([w.from, w.to]);
   const old = new Map(before.wires?.map((w, i) => [id(w), was.nodes.find((n) => n.wires.includes(i))]));
@@ -490,7 +582,7 @@ export function checks(nl) {
     // GND, GND_2, GND_3 are one ground inside the module: one of them is enough
     const twin = (p) => b.pins.some((q) => q.role === 'ground' && on(q) && bare(q) === bare(p));
     const need = b.pins.filter((p) => !on(p) && ((p.role === 'ground' && !twin(p)) || (p.role === 'power' && b.category !== 'boards')
-      || (b.kind === 'passives' && b.pins.length === 2))); // a resistor needs both its legs
+      || (b.kind === 'passives' && b.pins.length === 2) || b.symbol)); // a resistor needs both its legs, a transistor all three
     if (need.length) out.push({ ok: false, text: `${b.label}: ${need.map((p) => p.pin).join(', ')} not connected` });
   }
   if (nl.blocks.length && !out.length) out.push({ ok: true, text: 'Every part is connected' });

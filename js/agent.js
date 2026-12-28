@@ -936,17 +936,25 @@ export function installAgent(ctx) {
     // one pin out of what it is tied to; connections() lists them all.
     connect: (a, b) => ctx.connectPins(a, b).then((r) => r.text),
     disconnect: (a) => ctx.disconnectPin(a).then((r) => r.text),
+    // draw the connection of a pin as a name at each of its pins instead of
+    // lines: label('screen.BUSY') finds a name, label('screen.BUSY', 'BUSY')
+    // gives one, label('screen.BUSY', null) draws the lines again. A name in use
+    // is refused; { merge: true } connects the two. connect() takes a name too.
+    label: (pin, name, { merge = false } = {}) => ctx.labelPin(pin, name, { merge }).then((r) => r.text),
     connections() {
       const nl = ctx.getNetlist();
       const name = (k) => k.replace(/^@/, '');
       return {
-        connections: nl.nodes.filter((n) => n.pins.length > 1).map((n) => ({ name: n.name, kind: n.kind, pins: n.pins.map(name) })),
+        connections: nl.nodes.filter((n) => n.pins.length > 1).map((n) => ({ name: n.name, kind: n.kind, ...(n.label ? { label: n.label } : {}), pins: n.pins.map(name) })),
         free: Object.fromEntries(nl.blocks.map((b) => [b.id, b.pins.filter((p) => (nl.nodeOf.get(p.key)?.pins.length || 0) < 2).map((p) => p.pin)]).filter(([, l]) => l.length)),
       };
     },
     // the blueprint: sheet() opens it, sheet(false) closes it, sheet('svg')
     // or sheet('svg', 'paper') returns the drawing
     sheet: (what = true, theme) => ctx.sheet(what, theme),
+    // a block of the blueprint: sheetBlock('r1') reads it, sheetBlock('r1', { at: [x, y], turn: 1 })
+    // moves it (mm on the page) and turns it (quarter turns, for a symbol)
+    sheetBlock: (id, o) => ctx.sheetBlock(id, o),
     // the build guide: guide() reads its steps and what is ticked, guide({ open: 'wires' | true | false }),
     // guide({ done: [task ids] }), guide({ undone: [task ids] })
     guide({ open, done, undone } = {}) {
@@ -1015,6 +1023,8 @@ export function installAgent(ctx) {
   picture(from?, {ids})           the scene as a PNG data URL (dryfit.py --ink "ink.picture('iso')" --out scene.png)
   connect('screen.BUSY', 'esp.GPIO10') · disconnect('screen.BUSY') · connections()   connections, pin to pin:
        the cable, the board's connector and the wire under it follow · sheet(true|false|'svg')  the blueprint
+  label('screen.BUSY', 'BUSY'|null, {merge})   a name at each pin instead of lines · connect('sensor.INT', 'BUSY') by name
+  sheetBlock('r1', {at:[x,y], turn:1})   move or turn a block of the blueprint
   wire(from, to, {kind, color, label}) · unwire(index|id) · unwire(partA, partB)   cables, ends as [part, anchor]
   run('enclosures/desk.js', {D: 42})   run a script of the project (or of the app)
   save('Name')                    save the scene, its parts and its connections as a variant of the project`;
