@@ -1862,7 +1862,7 @@ function labelMat(sides = []) {
 }
 // the sides can be pulled while building, whether the mat is picked or not
 const matFree = () => mode === 'design' && !openId && !flipPose && !guide?.open;
-function litMat(sides = []) { mat.frame(matPicked ? 'on' : matFree() ? 'rest' : 'off', sides); }
+function litMat(sides = []) { mat.frame(matPicked, sides); }
 let matTold = false;
 function pickMat(on, { see = true } = {}) {
   if (on === matPicked) return;

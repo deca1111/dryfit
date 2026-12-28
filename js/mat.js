@@ -5,7 +5,7 @@
 //
 //   const mat = cuttingMat({ canvasTex, title });  scene.add(mat.group);
 //   mat.resize([left, back, right, front])  // mm
-//   mat.frame('on', [2])  // the grips of its sides: 'off', 'rest' or 'on' (picked); the sides under the pointer
+//   mat.frame(true, [2])  // the grips of its sides: is it picked; the sides under the pointer
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MAT_LIMITS, sizeOf } from './mat-size.js';
@@ -65,12 +65,11 @@ export function cuttingMat({ canvasTex, title }) {
     m.receiveShadow = true;
     return m;
   }
-  // ---- a grip on each side, always there while building: that is what says the sides
-  // can be pulled. They light up under the pointer, and with a line all around once the
-  // mat is picked ----
+  // ---- a line and a grip on each side: on the one under the pointer, and all around
+  // once the mat is picked. Nothing the rest of the time: its size rarely changes ----
   const frameGroup = new THREE.Group();
   const paint = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: false });
-  const CALM = paint(0xff7a5c), HOT = paint(0xffffff), REST = new THREE.MeshStandardMaterial({ color: 0x9fd0bd, roughness: 0.6 });
+  const CALM = paint(0xff7a5c), HOT = paint(0xffffff);
   const bars = MAT_LIMITS.sides.map((_, i) => {
     const line = new THREE.Mesh(new THREE.BoxGeometry(1, 0.6, 1), CALM);
     const grip = new THREE.Mesh(new RoundedBoxGeometry(i % 2 ? 46 : 9, 5, i % 2 ? 9 : 46, 3, 2.4), CALM);
@@ -79,11 +78,11 @@ export function cuttingMat({ canvasTex, title }) {
   });
   frameGroup.visible = false;
   group.add(frameGroup);
-  function frame(state, hot = []) {
-    frameGroup.visible = state !== 'off';
+  function frame(on, hot = []) {
+    frameGroup.visible = on || hot.length > 0;
     bars.forEach((b, i) => {
-      b.line.visible = state === 'on' || hot.includes(i);
-      b.line.material = b.grip.material = hot.includes(i) ? HOT : state === 'on' ? CALM : REST;
+      b.line.visible = b.grip.visible = on || hot.includes(i);
+      b.line.material = b.grip.material = hot.includes(i) ? HOT : CALM;
     });
   }
   function placeFrame(sides, [w, d], [cx, cz]) {
