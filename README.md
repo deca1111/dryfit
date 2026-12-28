@@ -182,4 +182,4 @@ It is meant for other builds too (model rockets, other electronics).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The recordings of [`sounds/`](sounds/README.md) are CC0 (public domain); that page says where each one comes from.

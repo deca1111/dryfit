@@ -1,13 +1,20 @@
 // node --test tests/sounds.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { KINDS, readSound, samplesOf, partWithSound } from '../js/sounds.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { KINDS, filesOf, readSound, samplesOf, partWithSound } from '../js/sounds.js';
 import { checkStandin, metaOf } from '../js/standin-plan.js';
 import { MOVES, mover } from '../parts/switches/motion.js';
 import { Simulation } from '../js/sim.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+// a recording: its samples, -1 to 1 (44.1 kHz, mono, 16 bits)
+function wav(name) {
+  const b = readFileSync(new URL(`../sounds/${name}.wav`, import.meta.url));
+  assert.deepEqual([b.toString('latin1', 0, 4), b.readUInt16LE(22), b.readUInt32LE(24), b.readUInt16LE(34)], ['RIFF', 1, 44100, 16], name);
+  return Array.from({ length: (b.length - 44) / 2 }, (_, k) => b.readInt16LE(44 + 2 * k) / 32768);
+}
+const topOf = (s) => s.reduce((t, x) => Math.max(t, Math.abs(x)), 0);
 // a running simulation with one part made of a sound, and the noises it makes
 function bench(said) {
   const sim = new Simulation(), heard = [], { sound } = readSound(said);
@@ -27,18 +34,33 @@ test('a sound is a kind, or a kind tuned; what cannot be is said', () => {
   assert.match(readSound({ kind: 'buzzer', volume: 3 }).error, /volume/);
 });
 test('the short noises: heard, short, never too loud', () => {
-  for (const kind of Object.keys(KINDS)) for (const what of Object.keys(KINDS[kind].hits || {})) {
-    const s = samplesOf(readSound(kind).sound, what), top = Math.max(...s.map(Math.abs));
+  for (const kind of Object.keys(KINDS)) for (const [what, noise] of Object.entries(KINDS[kind].hits || {})) {
+    const s = noise.file ? wav(noise.file) : [...samplesOf(readSound(kind).sound, what)], top = topOf(s);
     assert.ok(top > 0.1 && top <= 1, `${kind} ${what}: ${top}`);
-    assert.ok(s.length < 48000 * 0.55, `${kind} ${what}`);
+    assert.ok(s.length < 44100 * 0.55, `${kind} ${what}`);
     assert.ok(Math.abs(s.at(-1)) < 0.01, `${kind} ${what} ends in a click`);
   }
   assert.equal(samplesOf(readSound('relay').sound, 'press'), null);
+  assert.equal(samplesOf(readSound('switch').sound, 'on'), null); // a recording
+});
+test('every recording is used, and says where it comes from', () => {
+  const used = [...new Set(Object.values(KINDS).flatMap(filesOf))].sort(), credits = read('sounds/README.md');
+  assert.deepEqual(readdirSync(new URL('../sounds/', import.meta.url)).filter((f) => f.endsWith('.wav')).map((f) => f.slice(0, -4)).sort(), used);
+  for (const f of used) assert.ok(credits.includes(`\`${f}\``), f);
+});
+test('a noise that lasts loops without a click', () => {
+  for (const [kind, { tone }] of Object.entries(KINDS)) if (tone) {
+    const s = wav(tone.file), step = s.slice(1).reduce((t, x, k) => Math.max(t, Math.abs(x - s[k])), 0);
+    assert.ok(Math.abs(s[0] - s.at(-1)) <= step, kind);
+  }
 });
 test('a control lands when its sound does', () => {
-  for (const [move, kind, what] of [['rocker', 'switch', 'on'], ['toggle', 'toggle', 'on'], ['key', 'key', 'on'], ['latch', 'estop', 'on'], ['release', 'estop', 'off'], ['press', 'button', 'press'], ['press', 'knob', 'press'], ['plunge', 'push', 'press']]) {
-    const main = KINDS[kind].hits[what].reduce((a, b) => (b.level > a.level ? b : a)).at, lands = MOVES[move].find(([, far]) => far >= 1)[0];
-    assert.equal(lands, main, `${move}, ${kind}`);
+  // the first moment a recording is near its loudest, on 1 ms
+  const strikes = (s) => { const ms = Array.from({ length: Math.floor(s.length / 44.1) }, (_, k) => topOf(s.slice(k * 44.1, (k + 1) * 44.1))), top = topOf(ms); return ms.findIndex((x) => x > top * 0.4); };
+  for (const [move, kind, what] of [['rocker', 'switch', 'on'], ['rocker', 'switch', 'off'], ['toggle', 'toggle', 'on'], ['toggle', 'toggle', 'off'], ['key', 'key', 'on'], ['key', 'key', 'off'], ['latch', 'estop', 'on'], ['release', 'estop', 'off'], ['press', 'button', 'press'], ['press', 'knob', 'press'], ['plunge', 'push', 'press']]) {
+    const { file, at } = KINDS[kind].hits[what], lands = MOVES[move].find(([, far]) => far >= 1)[0];
+    assert.equal(lands, at, `${move}, ${kind}`);
+    assert.ok(Math.abs(strikes(wav(file)) - at) <= 4, `${file} strikes at ${strikes(wav(file))} ms, not ${at}`);
   }
   const at = mover(0);
   assert.equal(at.now(), 0);

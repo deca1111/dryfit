@@ -64,6 +64,7 @@ A part is a folder `parts/<category>/<part-name>/`:
    `beeper`, `siren`, `buzz`), tuned if needed: `{ "kind": "buzzer", "hz": 2300, "volume": 0.6 }`.
    That is enough to use it in the simulation, without a `behavior.js`; one that has its own
    calls `sim.sound(id, 'press')` (see `js/sounds.js`; `parts/switches/motion.js` moves it in time with it). `ink.sound('relay')` plays one.
+   A new kind of sound is a recording in `sounds/`, CC0, with its line in `sounds/README.md`.
 5. **Register it**: add its id to `parts/index.json`. Write its texts in English;
    their French in `lang/fr.json` is welcome but optional (a missing one shows in
    English).
