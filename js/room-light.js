@@ -21,7 +21,7 @@ export function roomLight({ scene, sun, sky, anisotropy = 4 }) {
   let level = 1, on = true; // the level is kept while the light is off
   let shown = 1; // what one sees, on its way to the level
 
-  const { group, knob, pilot } = dimmer(anisotropy);
+  const { group, knob, pilot, ring } = dimmer(anisotropy);
 
   function apply(k) {
     const dim = k ** 1.7; // the eye sees the low levels better
@@ -93,6 +93,7 @@ export function roomLight({ scene, sun, sky, anisotropy = 4 }) {
     toggle() { on = !on; return room.level; },
     // as it was when the page was left: the level kept, and off or not
     restore(state) { room.set(state.level); on = !!state.on; },
+    lift(on) { ring.emissiveIntensity = on ? 1 : 0; }, // the mouse is over it: its ring lights up
     hit: (raycaster) => group.visible && raycaster.intersectObject(group, true).length > 0,
     update(dt, groups, camera, lit = false) {
       const to = lit ? 1 : room.level;
@@ -152,7 +153,10 @@ function dimmer(anisotropy) {
   knob.position.y = H;
   knob.rotation.y = -SWEEP / 2;
   group.add(knob);
-  add(knob, new THREE.CylinderGeometry(16.5, 17, 2, 48), std(0xb9b4a8, 0.25, 0.9), 0, 1, 0);
+  const ring = std(0xb9b4a8, 0.25, 0.9);
+  ring.emissive.setHex(0xff8a20);
+  ring.emissiveIntensity = 0;
+  add(knob, new THREE.CylinderGeometry(16.5, 17, 2, 48), ring, 0, 1, 0);
   add(knob, new THREE.CylinderGeometry(14, 15.5, 11, 48), std(0x232428, 0.45), 0, 7.5, 0);
   for (let i = 0; i < 24; i++) { // the grip
     const a = (i / 24) * Math.PI * 2;
@@ -170,7 +174,7 @@ function dimmer(anisotropy) {
   const path = new THREE.CatmullRomCurve3([[0, 4, -D / 2 + 2], [2, 3, -D / 2 - 14], [16, 2, -D / 2 - 60], [-8, 2, -D / 2 - 140], [20, 2, -D / 2 - 320]].map((p) => new THREE.Vector3(...p)));
   add(group, new THREE.TubeGeometry(path, 60, 1.9, 8), std(0x2a2520, 0.8), 0, 0, 0);
   group.children.at(-1).raycast = () => {}; // only the box and its knob take the click
-  return { group, knob, pilot };
+  return { group, knob, pilot, ring };
 }
 
 function glowTexture() {
