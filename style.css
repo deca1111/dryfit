@@ -677,8 +677,16 @@ body.sheet-open.lib-open #sheet-hint { width: 220px; }
 #sheet-paper .near .w { stroke-width: 0.75; }
 #sheet-paper .hot .w { stroke: var(--ws-hot); stroke-width: 0.85; }
 #sheet-paper .hot .dot { fill: var(--ws-hot); }
+#sheet-paper .kin .w { stroke: var(--ws-hot); stroke-width: 0.6; }
+#sheet-paper :is(.near, .kin, .hot) text { font-weight: 700; }
+#sheet-paper :is(.kin, .hot) text { fill: var(--ws-hot); }
+#sheet-paper .hit.flag { stroke-width: 4.6; }
+#sheet-paper .tip { pointer-events: none; }
+#sheet-paper .tip rect { fill: var(--ws-hot); }
+#sheet-paper .tip text { fill: #1d1f23; }
 #sheet-paper .faded { opacity: 0.22; }
-#sheet-paper .chosen > * { stroke: var(--ws-hot); }
+#sheet-paper .chosen :is(.block, .w) { stroke: var(--ws-hot); }
+#sheet-paper .chosen .solid { fill: var(--ws-hot); }
 #sheet-paper .pin.armed { fill: var(--ws-hot); stroke: var(--ws-hot); }
 #sheet-paper .rubber { fill: none; stroke: var(--ws-hot); stroke-width: 0.6; stroke-dasharray: 2 1.4; stroke-linecap: round; pointer-events: none; }
 /* the empty page: ways to begin, in the ink of the drawing */
@@ -710,6 +718,9 @@ body.sheet-open.lib-open #sheet-hint { width: 220px; }
 #sheet-pop li .cap-icon .ico { width: 12px; height: 12px; }
 #sheet-pop p { margin: 0 0 8px; }
 #sheet-pop p::first-letter { text-transform: uppercase; }
+#sheet-pop .name { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; color: var(--muted); }
+#sheet-pop .names { display: flex; flex-wrap: wrap; gap: 6px; max-height: 24vh; overflow-y: auto; }
+#sheet-pop .names button { padding: 4px 9px; font-size: 12.5px; }
 #sheet-bar { position: fixed; bottom: calc(var(--gap) + 6px); left: 50%; transform: translateX(-50%); display: flex; visibility: hidden; gap: 5px; align-items: center; z-index: 5;
   width: max-content; max-width: calc(100vw - 2 * var(--gap)); background: var(--glass); border: 1px solid var(--line); border-radius: 16px; padding: 6px 6px 8px;
   box-shadow: var(--shadow); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }

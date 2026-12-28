@@ -97,6 +97,12 @@ JavaScript calls on `window.ink`, sent from the terminal with `--ink`.
 - `ink.net(name, pins)` ties several pins together under one name.
 - `ink.sheet()` opens the blueprint, `ink.sheet(false)` closes it,
   `ink.sheet('svg', 'paper')` returns the drawing.
+- `ink.label('screen.BUSY', 'BUSY')`: a name at each pin instead of lines on the
+  blueprint; the connection stays the same. Without a name, one is found; `null`
+  draws the lines again. A name in use is refused, `{merge: true}` connects the two.
+  `ink.connect('sensor.INT', 'BUSY')` connects to a label by its name.
+- `ink.sheetBlock('r1', {at: [x, y], turn: 1})` moves a block of the blueprint, or turns
+  a symbol (quarter turns); a component of a divider is `'divider#1'`.
 
 ### cables: Cables
 `ink.cables()` · `ink.cable(index, {kind, color})` · `ink.wire([partA, pinA], [partB, pinB], {kind, color, label})` · `ink.unwire(partA, partB)`

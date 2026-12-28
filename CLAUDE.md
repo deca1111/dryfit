@@ -130,7 +130,9 @@ simulated hardware (in the spirit of Wokwi).
   `@esp.GPIO10` on the board), `js/sheet-draw.js` (layout, line routing, the A4
   SVG in mm, themes blueprint and paper), `js/sheet.js` (the page on the desk as
   a texture, the camera landing on it, the same SVG over it to edit, printing).
-  Block positions: `sheet.blocks` in `dryfit.json`. `mountPart` / `unmountPart`
+  Block positions: `sheet.blocks` in `dryfit.json`. A connection can be a label instead of
+  lines (`sheet.labels`, `setLabel`, `node.apart`); small components are symbols without a
+  box (`SYMBOLS`, `unitsOf`, quarter turns; `"symbol"` in a `part.json`). `mountPart` / `unmountPart`
   move a module on and off the board by renaming its pins in the nets.
   `node --test tests/wiring.test.mjs` after a change to the logic.
 - The build guide (`G`, last step of the overview, `ink.guide()`): `js/guide-plan.js`
