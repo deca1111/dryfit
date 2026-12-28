@@ -1,6 +1,6 @@
 // The light of the room, and the dimmer on the desk that sets it: turn it down to
 // see the LEDs glow. The knob has notches: a click on it goes one down (from off,
-// back to full), a drag turns it from one to the other. In the dark each lit LED gets a halo: a sprite, not a light, so the
+// back to full), a drag or the wheel turns it from one to the other. In the dark each lit LED gets a halo: a sprite, not a light, so the
 // scene costs the same to draw. Decoration only, like the clock beside it.
 //
 //   const room = roomLight({ scene, sun, sky, anisotropy });  scene.add(room.group);
@@ -81,6 +81,7 @@ export function roomLight({ scene, sun, sky, anisotropy = 4 }) {
 
   const room = {
     group,
+    notch: 1 / NOTCHES,
     get level() { return on ? level : 0; },
     get kept() { return level; },
     set(v) {

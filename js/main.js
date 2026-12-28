@@ -172,7 +172,7 @@ function hintRoom(on = true) {
   const r = canvas.getBoundingClientRect(), p = room.group.localToWorld(_top.set(0, 30, 0)).project(camera);
   hint.show({
     title: room.level ? tr('Room light: {n} %', { n: Math.round(room.level * 100) }) : tr('Room light: off'),
-    lines: [room.level ? tr('<b>Click</b>: a notch less') : tr('<b>Click</b>: full light'), tr('<b>Drag</b>: turn the knob'), tr('<b>N</b>: on or off')],
+    lines: [room.level ? tr('<b>Click</b>: a notch less') : tr('<b>Click</b>: full light'), tr('<b>Drag</b> or <b>wheel</b>: turn the knob'), tr('<b>N</b>: on or off')],
   }, { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height });
 }
 function hintFor(e, hit, knob, sides) {
@@ -915,6 +915,24 @@ canvas.addEventListener('pointerup', (e) => {
   sim.parts[id]?.click?.(sim);
 });
 
+// the wheel turns the knob under the mouse; a zoom that brings the knob there goes on zooming
+let zoomedAt = -Infinity, wheeled = 0;
+function wheelRoom(e) {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (Math.sign(e.deltaY) !== Math.sign(wheeled)) wheeled = 0;
+  wheeled += e.deltaY * (e.deltaMode ? 33 : 1); // lines on some mice, pixels on the others
+  if (Math.abs(wheeled) < 60) return; // a touchpad sends many small steps
+  setLight(room.level - Math.sign(wheeled) * room.notch);
+  wheeled = 0;
+  hintRoom();
+}
+canvas.addEventListener('wheel', (e) => {
+  const free = !drag && !sheet?.open && !guide?.open && !tools?.measuring && !e.ctrlKey;
+  if (free && e.timeStamp - zoomedAt > 300 && !pick(e) && room.hit(raycaster)) wheelRoom(e);
+  else zoomedAt = e.timeStamp;
+}, { capture: true, passive: false }); // before the camera
+roomTag.addEventListener('wheel', wheelRoom, { passive: false });
 canvas.addEventListener('pointerleave', () => { if (!drag) { hint.hide(); room.lift(false); litMat(); } });
 
 canvas.addEventListener('dblclick', (e) => {
