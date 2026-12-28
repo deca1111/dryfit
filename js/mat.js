@@ -4,9 +4,11 @@
 // with the name are drawn for the size: two strips one square high.
 //
 //   const mat = cuttingMat({ canvasTex, title });  scene.add(mat.group);
-//   mat.resize([w, d])  // mm
+//   mat.resize([left, back, right, front])  // mm
+//   mat.frame(true, [2])  // the grips of its sides: is it picked; the sides under the pointer
 import * as THREE from 'three';
-import { MAT } from './mat-size.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { MAT_LIMITS, sizeOf } from './mat-size.js';
 
 const PX = 5; // per mm
 const TILE = 50, ROW = 10; // mm
@@ -63,13 +65,46 @@ export function cuttingMat({ canvasTex, title }) {
     m.receiveShadow = true;
     return m;
   }
-  let strips = [], size = [];
-  function resize([w, d]) {
-    if (w === size[0] && d === size[1]) return;
-    size = [w, d];
+  // ---- a line and a grip on each side: on the one under the pointer, and all around
+  // once the mat is picked. Nothing the rest of the time: its size rarely changes ----
+  const frameGroup = new THREE.Group();
+  const paint = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: false });
+  const CALM = paint(0xff7a5c), HOT = paint(0xffffff);
+  const bars = MAT_LIMITS.sides.map((_, i) => {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(1, 0.6, 1), CALM);
+    const grip = new THREE.Mesh(new RoundedBoxGeometry(i % 2 ? 46 : 9, 5, i % 2 ? 9 : 46, 3, 2.4), CALM);
+    frameGroup.add(line, grip);
+    return { line, grip };
+  });
+  frameGroup.visible = false;
+  group.add(frameGroup);
+  function frame(on, hot = []) {
+    frameGroup.visible = on || hot.length > 0;
+    bars.forEach((b, i) => {
+      b.line.visible = b.grip.visible = on || hot.includes(i);
+      b.line.material = b.grip.material = hot.includes(i) ? HOT : CALM;
+    });
+  }
+  function placeFrame(sides, [w, d], [cx, cz]) {
+    bars.forEach(({ line, grip }, i) => {
+      const at = i % 2 ? [cx, sides[i]] : [sides[i], cz];
+      line.position.set(at[0], 0.3, at[1]);
+      line.scale.set(i % 2 ? w + 2.4 : 2.4, 1, i % 2 ? 2.4 : d + 2.4);
+      grip.position.set(at[0], 1.5, at[1]);
+    });
+  }
+
+  let strips = [], now = '';
+  function resize(sides) {
+    if (now === String(sides)) return;
+    now = String(sides);
+    const [w, d] = sizeOf(sides), [left, back, right, front] = sides;
+    const cx = (left + right) / 2, cz = (back + front) / 2;
+    placeFrame(sides, [w, d], [cx, cz]);
+    sheet.position.set(cx, -0.5, cz);
     sheet.scale.set(w, 1, d);
     grid.repeat.set(w / TILE, d / TILE);
-    const wide = DESK.map((v, i) => 1 + Math.max(0, size[i] - MAT.size[i]) / v);
+    const wide = DESK.map((v, i) => 1 + (2 * Math.max(0, ...[i, i + 2].map((k) => Math.abs(sides[k]) - Math.abs(MAT_LIMITS.sides[k])))) / v);
     desk.scale.set(wide[0], wide[1], 1);
     wood.repeat.set(3 * wide[0], 3 * wide[1]);
     for (const s of strips) { group.remove(s); s.geometry.dispose(); s.material.map.dispose(); s.material.dispose(); }
@@ -77,16 +112,17 @@ export function cuttingMat({ canvasTex, title }) {
       ctx.font = 'bold 22px system-ui, Arial';
       for (let x = TILE; x < w; x += TILE) ctx.fillText(`${x / 10}`, x * PX + 6, 26);
     });
-    numbers.position.z = -d / 2 + ROW / 2;
+    numbers.position.x = cx;
+    numbers.position.z = back + ROW / 2;
     const font = 'bold 26px system-ui, Arial', ruler = document.createElement('canvas').getContext('2d');
     ruler.font = font;
     const length = Math.min(w, Math.ceil((ruler.measureText(title).width + 30) / PX / ROW) * ROW); // whole squares
     const name = strip(length, TILE - ROW, (ctx, cw, ch) => { ctx.font = font; ctx.fillText(title, 24, ch - 24, cw - 30); });
-    name.position.x = (length - w) / 2;
-    name.position.z = d / 2 - ROW / 2;
+    name.position.x = left + length / 2;
+    name.position.z = front - ROW / 2;
     strips = [numbers, name];
     group.add(...strips);
   }
-  resize(MAT.size);
-  return { group, resize };
+  resize(MAT_LIMITS.sides);
+  return { group, resize, frame };
 }
