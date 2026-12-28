@@ -554,8 +554,9 @@ export function installAgent(ctx) {
         for (const p of pts) {
           if (p.distanceTo(A) < 5 || p.distanceTo(B) < 5) continue;
           for (const { c, boxes } of parts) for (const b of boxes) {
+            // the cheap test first: this runs for every point of every cable against every mesh
+            if (!b.aabb.containsPoint(p) || !inBox(b, p)) continue;
             if (mineA(b.mesh) || mineB(b.mesh) || b.mesh.userData.underside) continue;
-            if (!inBox(b, p)) continue;
             const k = c.id;
             if (!through.has(k)) through.set(k, { name: nameOf(c), box: new THREE.Box3() });
             through.get(k).box.expandByPoint(p);
