@@ -25,7 +25,7 @@
       "role": "power"
     },
     "-": {
-      "role": "ground"
+      "role": "return"
     }
   },
   "through": "its lens",

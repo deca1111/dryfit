@@ -586,7 +586,7 @@ export function checks(nl) {
     if (alone.includes(b)) continue;
     // GND, GND_2, GND_3 are one ground inside the module: one of them is enough
     const twin = (p) => b.pins.some((q) => q.role === 'ground' && on(q) && bare(q) === bare(p));
-    const need = b.pins.filter((p) => !on(p) && ((p.role === 'ground' && !twin(p)) || (p.role === 'power' && b.category !== 'boards')
+    const need = b.pins.filter((p) => !on(p) && ((p.role === 'ground' && !twin(p)) || (p.role === 'power' && b.category !== 'boards') || p.role === 'return'
       || (b.kind === 'passives' && b.pins.length === 2) || b.symbol)); // a resistor needs both its legs, a transistor all three
     if (need.length) out.push({ ok: false, text: tr('{name}: {pins} not connected', { name: b.label, pins: need.map((p) => p.pin).join(', ') }) });
   }

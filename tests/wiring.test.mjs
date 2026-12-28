@@ -319,3 +319,17 @@ test('the cathode of an LED is not the ground: a GPIO or a transistor can pull i
   disconnect(pr, e, 'led.K');
   assert.match(checks(netlist(pr, e)).map((c) => c.text).join(), /Status: K not connected/);
 });
+
+test('the minus of a buzzer or a lamp is not the ground: a transistor can pull it down', () => {
+  const e = { meta, describe, boardId: null, layout: {} };
+  for (const [part, minus] of [['components/buzzer-12', '-'], ['displays/indicator-square-13', '-'], ['switches/square-push-button-33', 'L-']]) {
+    const pr = { parts: { load: { part }, q: { part: 'components/transistor-to92' }, esp: { part: 'boards/esp32-c3-supermini' } }, wires: [] };
+    connect(pr, e, `load.${minus}`, 'q.C');
+    connect(pr, e, 'q.E', 'esp.GND');
+    assert.equal(netlist(pr, e).nodeOf.get('q.C').kind, 'signal', part);
+    assert.equal(netlist(pr, e).nodeOf.get('q.E').kind, 'ground', part);
+    connect(pr, e, `load.${minus.replace('-', '+')}`, 'esp.5V');
+    disconnect(pr, e, 'q.C');
+    assert.ok(checks(netlist(pr, e)).some((c) => !c.ok && c.text.includes(`${minus} not connected`)), part);
+  }
+});

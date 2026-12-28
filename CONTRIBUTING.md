@@ -38,7 +38,8 @@ A part is a folder `parts/<category>/<part-name>/`:
 3. **Fill `part.json`.** `id` is the folder path (`sensors/my-sensor`). The
    keys of `pins` are the names printed on the board, with a `role` (`power`,
    `ground`, `gpio`, `i2c-sda`, `i2c-scl`, `spi-sck`, `spi-mosi`, `spi-cs`,
-   `switch`, `battery-`, …). Model the part **as sold**: what comes loose in
+   `switch`, `battery-`, `return` for the minus of a buzzer or a lamp, which a
+   transistor may pull down, …). Model the part **as sold**: what comes loose in
    the bag (a header, a cell) is an option or another part, not drawn on by
    default.
 4. **Write `model.js`.** Build it from the primitives of `parts/common.js`

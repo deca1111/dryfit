@@ -23,7 +23,7 @@
       "role": "power"
     },
     "L-": {
-      "role": "ground"
+      "role": "return"
     }
   },
   "through": "its button",

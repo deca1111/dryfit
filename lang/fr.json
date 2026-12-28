@@ -1185,5 +1185,6 @@
  "cathode": "cathode",
  "base": "base",
  "collector": "collecteur",
- "emitter": "émetteur"
+ "emitter": "émetteur",
+ "return": "retour"
 }
