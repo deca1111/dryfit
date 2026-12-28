@@ -325,6 +325,7 @@
     <button data-bench="flip" class="led" aria-pressed="false" title="Turn the board over: the wires, on the solder side (F)"><svg class="ico"><use href="#i-flip"/></svg><span>Solder side</span><kbd>F</kbd></button>
   </nav>
   <div id="bench-tip" class="label" hidden></div>
+  <div id="hint" role="tooltip" hidden></div>
 
   <!-- the section view: where it is cut -->
   <div id="section-bar" class="float-bar" role="group" aria-label="Section" hidden>
@@ -432,7 +433,7 @@
         <ul class="howto">
           <li><b>Run</b>, at the top: the clock starts, the parts power up and the firmware runs</li>
           <li><b>Click</b> a switch or a button to use it, <b>Space</b>: pause, <b>Stop</b>: back to building</li>
-          <li><b>N</b>, or a click on the dimmer beside the clock: the light of the room, off to see the LEDs glow. Drag its knob to dim it</li>
+          <li><b>N</b>: the light of the room, off to see the LEDs glow. A click on the dimmer beside the clock takes it down a notch, dragging turns its knob</li>
           <li>The left panel shows what each part does, and its controls</li>
         </ul>
         <h3>Several things, and groups</h3>
