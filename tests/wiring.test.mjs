@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { netlist, connect, connectAll, disconnect, disconnectPart, resolvePin, placeMissing, checks, removeItem, setPins, mountPart, unmountPart, setLabel, resolveEnd } from '../js/wiring.js';
+import { netlist, connect, connectAll, pairsAgain, disconnect, disconnectPart, resolvePin, placeMissing, checks, removeItem, setPins, mountPart, unmountPart, setLabel, resolveEnd } from '../js/wiring.js';
 import { arrange, route, freeze, turned, tidied, svg } from '../js/sheet-draw.js';
 import { describeItems } from '../parts/prototyping/perfboard/layout.js';
 
@@ -106,6 +106,18 @@ test('several connections: the pins an earlier one brought together are left alo
   await connectAll(ground.filter((k) => k !== 'tp.OUT-').map((k) => ['tp.OUT-', k]), plug);
   assert.deepEqual([...pinsWith(pr, e, 'tp.OUT-')].sort(), [...ground].sort());
   await assert.rejects(connectAll([['tp.OUT-', '@esp.3V3']], plug), /short/);
+});
+
+test('pins that change names are connected again, also to each other', () => {
+  const pr = noBoard(), e = { boardId: null, meta };
+  connect(pr, e, 'sensor.SDA', 'sensor.SCL');
+  connect(pr, e, 'sensor.SCL', 'esp.GPIO4');
+  const nl = netlist(pr, e), again = (names) => pairsAgain(nl, ['sensor.SDA', 'sensor.SCL'], (k) => names[k] ?? k).map((p) => p.sort().join(' ')).sort();
+  assert.deepEqual([...new Set(again({ 'sensor.SDA': 'sensor.D', 'sensor.SCL': 'sensor.C' }))], ['esp.GPIO4 sensor.C', 'esp.GPIO4 sensor.D', 'sensor.C sensor.D']);
+  // SDA takes the name SCL had
+  assert.deepEqual([...new Set(again({ 'sensor.SDA': 'sensor.SCL', 'sensor.SCL': 'sensor.C' }))], ['esp.GPIO4 sensor.C', 'esp.GPIO4 sensor.SCL', 'sensor.C sensor.SCL']);
+  // the two are one pin on the new part
+  assert.deepEqual([...new Set(again({ 'sensor.SDA': 'sensor.SCL' }))], ['esp.GPIO4 sensor.SCL']);
 });
 
 test('what makes no sense is refused', () => {
