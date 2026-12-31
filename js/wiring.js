@@ -396,6 +396,13 @@ export async function connectAll(pairs, connectPins) {
   for (const [a, b] of pairs) try { await connectPins(a, b); } catch (err) { if (err.code !== ALREADY) throw err; }
 }
 
+// What to connect again once these pins (keys) have other names: pairs for
+// connectAll, read from the netlist of before. Both ends are renamed: two of the
+// pins may be connected to each other, or even become the same one.
+export const pairsAgain = (nl, keys, rename) => keys
+  .flatMap((key) => (nl.nodeOf.get(key)?.pins ?? []).filter((k) => k !== key).map((k) => [rename(key), rename(k)]))
+  .filter(([a, b]) => a !== b);
+
 // Take a pin out of what it is connected to; the others stay together. A
 // connection between two pins is gone altogether.
 export function disconnect(pr, env, key) {

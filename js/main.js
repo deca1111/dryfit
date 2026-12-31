@@ -37,7 +37,7 @@ import { standinDialog, swapDialog } from './standin-dialog.js';
 import { checkStandin, ownId, isOwn } from './standin-plan.js';
 import { STARTERS, partsOf } from './starters.js';
 import * as G from './groups.js';
-import { placeMissing, freeHoles, connect, connectAll, setLabel, carryLabels, disconnect, disconnectPart, removeItem, setPins, mountPart as mountOnBoard, unmountPart, resolvePin, resolveEnd, netlist, checks as wiringChecks } from './wiring.js';
+import { placeMissing, freeHoles, connect, connectAll, pairsAgain, setLabel, carryLabels, disconnect, disconnectPart, removeItem, setPins, mountPart as mountOnBoard, unmountPart, resolvePin, resolveEnd, netlist, checks as wiringChecks } from './wiring.js';
 import { tr, trn, mark, inText, locale } from './i18n.js';
 
 const lib = await loadLibrary();
@@ -3318,14 +3318,14 @@ async function swapPart(id, part, pins = {}) {
   const lost = used.filter((p) => !meta.pins?.[pins[p] ?? p]);
   if (lost.length) throw new Error(`${meta.name} has no pin ${lost.join(', ')} (its pins: ${Object.keys(meta.pins || {}).join(', ')}); say which is which with { pins: { ${lost[0]}: '…' } }`);
   if (onBoard && !meta.footprint) throw new Error(tr('{name} does not go in the holes of a perfboard: take {id} off first', { name: meta.name, id }));
-  const links = used.map((p) => [p, nl.nodeOf.get(key(p)).pins.filter((k) => k !== key(p))]);
+  const rename = (k) => { const p = used.find((x) => key(x) === k); return p ? key(pins[p] ?? p) : k; }, pairs = pairsAgain(nl, used.map(key), rename);
   const place = onBoard ? { ...layout.items[id] } : layoutData()[id], labels = project.sheet?.labels;
   return oneStep(async () => {
     for (const p of used) if (netlist(project, wiringEnv()).nodeOf.get(key(p))?.pins.length > 1) await disconnectPin(key(p));
     await editProject((pr) => { const d = onBoard ? pr.parts[BOARD_ID].items[id] : pr.parts[id]; d.part = part; delete d.options; delete d.params; });
     if (!onBoard && place) window.ink.set(id, { p: place.p, r: toDeg(place.r) });
-    await connectAll(links.flatMap(([p, others]) => others.map((k) => [key(pins[p] ?? p), k])), connectPins);
-    if (labels) await editProject((pr) => carryLabels(pr, wiringEnv(), labels, (k) => { const p = used.find((x) => key(x) === k); return p ? key(pins[p] ?? p) : k; }));
+    await connectAll(pairs, connectPins);
+    if (labels) await editProject((pr) => carryLabels(pr, wiringEnv(), labels, rename));
     return usesOf(project, def.part).length || !isOwn(def.part) ? null : setStandin(def.part, null); // the stand-in has done its time
   });
 }
