@@ -76,7 +76,7 @@ simulated hardware (in the spirit of Wokwi).
   places are tabs in the top bar (`goPlace`: Blueprint, Bench, Build; the perfboard
   is opened from its row, the blueprint or `B`); the overview lists the steps of a
   build and its one red button is the next one (`js/steps.js`, `nextStep`).
-  `oneStep(fn)` makes several edits one step of undo. A variant loads through
+  `oneStep(fn)` makes several edits one step of undo, all taken back if one fails. A variant loads through
   `mayReplace`, which asks when the scene is not saved. Opens
   `workspace.html?project=<folder>` (default: the folder dryfit.py was
   started on, else back to the home screen) through `js/storage.js`,
@@ -129,7 +129,8 @@ simulated hardware (in the spirit of Wokwi).
   no-break space before `: ; ? !`). Not translated: ids, the groups of Check, what a
   project holds, errors meant for an agent. Language of the browser, or the one
   chosen on the home screen or in the help. `node --test tests/i18n.test.mjs` lists
-  what is missing or left over.
+  what is missing or left over. Never recognise an error by its text, it is translated:
+  give it a `code` (`tests/french.test.mjs` runs the logic in French).
 - `js/project.js`: project / variant formats, `patchBoard` (new + legacy
   board keys), migration of old `inkstation-sim` configs (`migrateConfig`), the
   circuit a variant carries (`circuitOf`, `withCircuit`, `sameCircuit`): `getConfig` is
