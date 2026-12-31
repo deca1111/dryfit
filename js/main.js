@@ -37,7 +37,7 @@ import { standinDialog, swapDialog } from './standin-dialog.js';
 import { checkStandin, ownId, isOwn } from './standin-plan.js';
 import { STARTERS, partsOf } from './starters.js';
 import * as G from './groups.js';
-import { placeMissing, freeHoles, connect, setLabel, carryLabels, disconnect, disconnectPart, removeItem, setPins, mountPart as mountOnBoard, unmountPart, resolvePin, resolveEnd, netlist, checks as wiringChecks } from './wiring.js';
+import { placeMissing, freeHoles, connect, connectAll, setLabel, carryLabels, disconnect, disconnectPart, removeItem, setPins, mountPart as mountOnBoard, unmountPart, resolvePin, resolveEnd, netlist, checks as wiringChecks } from './wiring.js';
 import { tr, trn, mark, inText, locale } from './i18n.js';
 
 const lib = await loadLibrary();
@@ -2976,11 +2976,18 @@ function recordHistory(now = false) {
   };
   if (now) push(); else hist.timer = setTimeout(push, 300);
 }
-// several edits that are one step to undo
+// several edits that are one step to undo; when one fails, those before it are taken back
 async function oneStep(fn) {
   flushHistory();
+  const before = project, scene = getConfig('');
   hist.hold = true;
-  try { return await fn(); } finally { hist.hold = false; recordHistory(true); }
+  try { return await fn(); } catch (err) {
+    select(null);
+    if (project !== before) syncProject(before, scene.board);
+    applyConfig(scene, { fromHistory: true });
+    await writeProject();
+    throw err;
+  } finally { hist.hold = false; recordHistory(true); }
 }
 function flushHistory() { if (hist.timer) recordHistory(true); }
 function undo() {
@@ -3317,7 +3324,7 @@ async function swapPart(id, part, pins = {}) {
     for (const p of used) if (netlist(project, wiringEnv()).nodeOf.get(key(p))?.pins.length > 1) await disconnectPin(key(p));
     await editProject((pr) => { const d = onBoard ? pr.parts[BOARD_ID].items[id] : pr.parts[id]; d.part = part; delete d.options; delete d.params; });
     if (!onBoard && place) window.ink.set(id, { p: place.p, r: toDeg(place.r) });
-    for (const [p, others] of links) for (const k of others) try { await connectPins(key(pins[p] ?? p), k); } catch (err) { if (!/already connected/.test(err.message)) throw err; }
+    await connectAll(links.flatMap(([p, others]) => others.map((k) => [key(pins[p] ?? p), k])), connectPins);
     if (labels) await editProject((pr) => carryLabels(pr, wiringEnv(), labels, (k) => { const p = used.find((x) => key(x) === k); return p ? key(pins[p] ?? p) : k; }));
     return usesOf(project, def.part).length || !isOwn(def.part) ? null : setStandin(def.part, null); // the stand-in has done its time
   });

@@ -10,6 +10,7 @@ import { patchBoard } from './project.js';
 import { tr } from './i18n.js';
 import { help } from './help.js';
 import { findPath } from './cable-router.js';
+import { connectAll } from './wiring.js';
 
 const D2R = Math.PI / 180;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -918,9 +919,7 @@ export function installAgent(ctx) {
     async unmount(id) { await ctx.takeOffBoard(id); return describe(root(id)); },
     // connect several pins together under one name: net('3.3 V', ['esp.3V3', 'r1.A', '@header1.2'])
     async net(name, pins) {
-      for (const k of pins.slice(1)) {
-        try { await ctx.connectPins(pins[0], k); } catch (err) { if (!/already connected/.test(err.message)) throw err; }
-      }
+      await connectAll(pins.slice(1).map((k) => [pins[0], k]), ctx.connectPins);
       const i = ctx.boardId ? netIndex(pins.map((k) => k.replace(/^@/, '')).find((k) => netIndex(k) >= 0) ?? '') : -1;
       if (i >= 0) await ctx.editProject((pr) => { pr.parts[ctx.boardId].nets[i].name = name; });
       return i >= 0 ? { name, underBoard: [...ctx.getBoardDef().nets[i].pins] } : { name, pins };

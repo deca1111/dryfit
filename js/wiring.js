@@ -362,6 +362,7 @@ function addWire(pr, env, a, b, { kind, soldered, like }) {
 }
 const soldering = (pr, env, key) => key[0] !== '@' && SOLDERED.has(env.meta(pr.parts[split(key)[0]].part).category);
 
+const ALREADY = 'already-connected'; // the code of that error: its text is translated
 // Connect two pins (keys). Changes `pr`; throws, with a reason to show, when it
 // makes no sense.
 export function connect(pr, env, a, b) {
@@ -369,7 +370,7 @@ export function connect(pr, env, a, b) {
   if (a === b) throw new Error(tr('a pin cannot be connected to itself'));
   for (const k of [a, b]) if (!nl.pins.has(k) && !linkPins(pr, env).includes(k)) throw new Error(tr('there is no pin {pin}', { pin: k.replace(/^@/, '') }));
   for (const k of [a, b]) if (nl.pins.get(k)?.role === 'usb-c') throw new Error(tr('the USB socket takes its own cable, there is nothing to wire'));
-  if (nl.nodeOf.get(a) && nl.nodeOf.get(a) === nl.nodeOf.get(b)) throw new Error(tr('{a} and {b} are already connected', { a: pinName(nl, a), b: pinName(nl, b) }));
+  if (nl.nodeOf.get(a) && nl.nodeOf.get(a) === nl.nodeOf.get(b)) throw Object.assign(new Error(tr('{a} and {b} are already connected', { a: pinName(nl, a), b: pinName(nl, b) })), { code: ALREADY });
   const roles = [...rolesOf(nl, a), ...rolesOf(nl, b)];
   if (roles.some((r) => GROUND.has(r)) && roles.some((r) => SUPPLY.has(r))) {
     throw new Error(tr('that would short {a} to {b}: a supply straight to the ground', { a: pinName(nl, a), b: pinName(nl, b) }));
@@ -387,6 +388,12 @@ export function connect(pr, env, a, b) {
   }
   relabel(before, pr, env);
   return { kind, text: tr('{a} connected to {b}', { a: pinName(nl, a), b: pinName(nl, b) }) };
+}
+
+// Make several connections, one after the other: pairs [[a, b], …], each through
+// connectPins(a, b). Two pins that an earlier pair brought together are left alone.
+export async function connectAll(pairs, connectPins) {
+  for (const [a, b] of pairs) try { await connectPins(a, b); } catch (err) { if (err.code !== ALREADY) throw err; }
 }
 
 // Take a pin out of what it is connected to; the others stay together. A

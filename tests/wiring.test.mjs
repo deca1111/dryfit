@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { netlist, connect, disconnect, disconnectPart, resolvePin, placeMissing, checks, removeItem, setPins, mountPart, unmountPart, setLabel, resolveEnd } from '../js/wiring.js';
+import { netlist, connect, connectAll, disconnect, disconnectPart, resolvePin, placeMissing, checks, removeItem, setPins, mountPart, unmountPart, setLabel, resolveEnd } from '../js/wiring.js';
 import { arrange, route, freeze, turned, tidied, svg } from '../js/sheet-draw.js';
 import { describeItems } from '../parts/prototyping/perfboard/layout.js';
 
@@ -97,6 +97,15 @@ test('one ground pin of a module that has several is enough', () => {
   assert.match(checks(netlist(pr, e)).map((c) => c.text).join(), /GND, GND_2, GND_3 not connected/);
   connect(pr, e, 'sensor.GND', 'cam.GND_2');
   assert.deepEqual(checks(netlist(pr, e)).map((c) => c.ok), [true]);
+});
+
+test('several connections: the pins an earlier one brought together are left alone, any other error stops', async () => {
+  const pr = weather(), e = env(pr), plug = async (a, b) => connect(pr, e, a, b);
+  const ground = pinsWith(pr, e, 'tp.OUT-');
+  disconnect(pr, e, 'tp.OUT-');
+  await connectAll(ground.filter((k) => k !== 'tp.OUT-').map((k) => ['tp.OUT-', k]), plug);
+  assert.deepEqual([...pinsWith(pr, e, 'tp.OUT-')].sort(), [...ground].sort());
+  await assert.rejects(connectAll([['tp.OUT-', '@esp.3V3']], plug), /short/);
 });
 
 test('what makes no sense is refused', () => {
