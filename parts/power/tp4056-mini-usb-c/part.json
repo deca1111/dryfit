@@ -3,7 +3,7 @@
   "name": "TP4056 mini USB-C charger (with protection)",
   "category": "power",
   "tags": ["charger", "li-ion", "18650", "tp4056", "4056e", "usb-c", "mini"],
-  "description": "17.6 × 13.8 mm single-cell Li-ion charger with protection, 1 A, sold in strips of 5. Four holes at the end opposite the USB-C socket: two + (OUT+ and B+, joined on the module, one + printed for both), B-, OUT-; IN+ and IN- on either side of the socket.",
+  "description": "17.6 × 13.8 mm single-cell Li-ion charger with protection, 1 A, sold in strips of 5. Four holes at the end opposite the USB-C socket: two + (OUT+ outside and B+ inside, apparently joined on the module, read on a photo: check with a multimeter; one + printed for both), B-, OUT-; IN+ and IN- on either side of the socket.",
   "behavior": true,
   "pins": {
     "OUT+": { "role": "power-out" },
