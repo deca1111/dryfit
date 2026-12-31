@@ -1,10 +1,10 @@
 {
- "capturedAt": "2026-12-28",
+ "capturedAt": "2026-12-31",
  "configs": {
   "premier-essai.json": {
    "electronics": [
     111.9,
-    50.1,
+    49.7,
     113.6
    ],
    "board": {
@@ -133,9 +133,9 @@
       0
      ],
      "size": [
-      78.5,
-      21,
-      19.5
+      75.5,
+      20.3,
+      19.6
      ]
     },
     "switch": {
@@ -191,8 +191,8 @@
      "vol": 850.1
     },
     "battery": {
-     "meshes": 13,
-     "vol": 28159.9
+     "meshes": 18,
+     "vol": 41629.2
     },
     "switch": {
      "meshes": 7,
@@ -247,8 +247,8 @@
     },
     {
      "pair": "battery|shape1",
-     "depth": 9.5,
-     "contacts": 24
+     "depth": 9.1,
+     "contacts": 32
     },
     {
      "pair": "board|shape1",
@@ -296,7 +296,7 @@
        20
       ]
      ],
-     "problems": 5
+     "problems": 4
     },
     {
      "name": "cell + → TP4056 B+",
@@ -443,8 +443,8 @@
   "pupitre-essai-2.json": {
    "electronics": [
     101,
-    50.1,
-    41.4
+    49.7,
+    41.5
    ],
    "board": {
     "cols": 18,
@@ -572,9 +572,9 @@
       0
      ],
      "size": [
-      78.5,
-      21,
-      19.5
+      75.5,
+      20.3,
+      19.6
      ]
     },
     "switch": {
@@ -630,8 +630,8 @@
      "vol": 850.1
     },
     "battery": {
-     "meshes": 13,
-     "vol": 28159.9
+     "meshes": 18,
+     "vol": 41629.2
     },
     "switch": {
      "meshes": 7,
@@ -691,8 +691,8 @@
     },
     {
      "pair": "battery|shape1",
-     "depth": 9.5,
-     "contacts": 24
+     "depth": 9.1,
+     "contacts": 32
     },
     {
      "pair": "board|screen",
@@ -897,8 +897,8 @@
   "pupitre-coque-claude.json": {
    "electronics": [
     101,
-    50.1,
-    41.4
+    49.7,
+    41.5
    ],
    "board": {
     "cols": 18,
@@ -1026,9 +1026,9 @@
       0
      ],
      "size": [
-      78.5,
-      21,
-      19.5
+      75.5,
+      20.3,
+      19.6
      ]
     },
     "switch": {
@@ -1084,8 +1084,8 @@
      "vol": 850.1
     },
     "battery": {
-     "meshes": 13,
-     "vol": 28159.9
+     "meshes": 18,
+     "vol": 41629.2
     },
     "switch": {
      "meshes": 7,
@@ -1168,13 +1168,13 @@
     },
     {
      "pair": "battery|shape1",
-     "depth": 9.5,
-     "contacts": 24
+     "depth": 9.1,
+     "contacts": 32
     },
     {
      "pair": "battery|shape2",
-     "depth": 21.5,
-     "contacts": 26
+     "depth": 21,
+     "contacts": 36
     },
     {
      "pair": "board|screen",
@@ -1543,9 +1543,9 @@
       0
      ],
      "size": [
-      78.5,
-      21,
-      19.5
+      75.5,
+      20.3,
+      19.6
      ]
     },
     "switch": {
@@ -1601,8 +1601,8 @@
      "vol": 850.1
     },
     "battery": {
-     "meshes": 13,
-     "vol": 28159.9
+     "meshes": 18,
+     "vol": 41629.2
     },
     "switch": {
      "meshes": 7,
@@ -1645,30 +1645,30 @@
    "collisions": [
     {
      "pair": "battery|board",
-     "depth": 1,
-     "contacts": 2
+     "depth": 2,
+     "contacts": 4
     },
     {
      "pair": "battery|screen",
-     "depth": 3.6,
-     "contacts": 6
+     "depth": 3.3,
+     "contacts": 4
     }
    ],
    "collisionsWithShapes": [
     {
      "pair": "battery|board",
-     "depth": 1,
-     "contacts": 2
+     "depth": 2,
+     "contacts": 4
     },
     {
      "pair": "battery|screen",
-     "depth": 3.6,
-     "contacts": 6
+     "depth": 3.3,
+     "contacts": 4
     },
     {
      "pair": "battery|shape18",
      "depth": 22.5,
-     "contacts": 39
+     "contacts": 54
     },
     {
      "pair": "board|shape18",
@@ -1777,14 +1777,14 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.9,
+     "length": 9.2,
      "buy": [
-      10,
+      11,
       1
      ],
      "room": [
       [
-       9.5,
+       10,
        3
       ],
       [
@@ -1797,14 +1797,14 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 4.9,
+     "length": 5,
      "buy": [
       6,
       1
      ],
      "room": [
       [
-       9.5,
+       10,
        3
       ],
       [
@@ -1824,7 +1824,7 @@
      ],
      "room": [
       [
-       27.1,
+       27.4,
        3
       ],
       [
@@ -1877,7 +1877,7 @@
     {
      "name": "button → GPIO5",
      "ok": true,
-     "length": 9.5,
+     "length": 9.8,
      "buy": [
       11,
       1
@@ -1897,9 +1897,9 @@
     {
      "name": "button → ground",
      "ok": true,
-     "length": 9.6,
+     "length": 10,
      "buy": [
-      11,
+      12,
       1
      ],
      "room": [
@@ -2048,9 +2048,9 @@
       0
      ],
      "size": [
-      78.5,
-      21,
-      19.5
+      75.5,
+      20.3,
+      19.6
      ]
     },
     "switch": {
@@ -2106,8 +2106,8 @@
      "vol": 850.1
     },
     "battery": {
-     "meshes": 13,
-     "vol": 28159.9
+     "meshes": 18,
+     "vol": 41629.2
     },
     "switch": {
      "meshes": 7,
@@ -2150,30 +2150,30 @@
    "collisions": [
     {
      "pair": "battery|board",
-     "depth": 1,
-     "contacts": 2
+     "depth": 2,
+     "contacts": 4
     },
     {
      "pair": "battery|screen",
-     "depth": 3.6,
-     "contacts": 6
+     "depth": 3.3,
+     "contacts": 4
     }
    ],
    "collisionsWithShapes": [
     {
      "pair": "battery|board",
-     "depth": 1,
-     "contacts": 2
+     "depth": 2,
+     "contacts": 4
     },
     {
      "pair": "battery|screen",
-     "depth": 3.6,
-     "contacts": 6
+     "depth": 3.3,
+     "contacts": 4
     },
     {
      "pair": "battery|shape18",
      "depth": 22.5,
-     "contacts": 39
+     "contacts": 54
     },
     {
      "pair": "board|shape18",
@@ -2282,14 +2282,14 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.9,
+     "length": 9.2,
      "buy": [
-      10,
+      11,
       1
      ],
      "room": [
       [
-       9.5,
+       10,
        3
       ],
       [
@@ -2302,14 +2302,14 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 4.9,
+     "length": 5,
      "buy": [
       6,
       1
      ],
      "room": [
       [
-       9.5,
+       10,
        3
       ],
       [
@@ -2329,7 +2329,7 @@
      ],
      "room": [
       [
-       27.1,
+       27.4,
        3
       ],
       [
@@ -2382,7 +2382,7 @@
     {
      "name": "button → GPIO5",
      "ok": true,
-     "length": 9.5,
+     "length": 9.8,
      "buy": [
       11,
       1
@@ -2402,9 +2402,9 @@
     {
      "name": "button → ground",
      "ok": true,
-     "length": 9.6,
+     "length": 10,
      "buy": [
-      11,
+      12,
       1
      ],
      "room": [
@@ -2425,7 +2425,7 @@
    "electronics": [
     100.5,
     61,
-    54
+    54.1
    ],
    "board": {
     "cols": 18,
@@ -2557,9 +2557,9 @@
       0
      ],
      "size": [
-      78.5,
-      21,
-      19.5
+      75.5,
+      20.3,
+      19.6
      ]
     },
     "switch": {
@@ -2615,8 +2615,8 @@
      "vol": 850.1
     },
     "battery": {
-     "meshes": 13,
-     "vol": 28159.9
+     "meshes": 18,
+     "vol": 41629.2
     },
     "switch": {
      "meshes": 7,
@@ -2661,7 +2661,7 @@
     {
      "pair": "battery|shape22",
      "depth": 22.5,
-     "contacts": 39
+     "contacts": 54
     },
     {
      "pair": "board|shape22",
@@ -2770,14 +2770,14 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.6,
+     "length": 8.5,
      "buy": [
       10,
       1
      ],
      "room": [
       [
-       4,
+       5,
        3
       ],
       [
@@ -2790,14 +2790,14 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 4.1,
+     "length": 3.8,
      "buy": [
-      6,
+      5,
       1
      ],
      "room": [
       [
-       14.5,
+       15,
        3
       ],
       [
@@ -3049,9 +3049,9 @@
       0
      ],
      "size": [
-      78.5,
-      19.5,
-      21
+      75.5,
+      19.6,
+      20.3
      ]
     },
     "switch": {
@@ -3107,8 +3107,8 @@
      "vol": 850.1
     },
     "battery": {
-     "meshes": 13,
-     "vol": 28159.9
+     "meshes": 18,
+     "vol": 41629.2
     },
     "switch": {
      "meshes": 7,
@@ -3612,8 +3612,8 @@
    "collisionsWithShapes": [
     {
      "pair": "battery|shape303",
-     "depth": 22.5,
-     "contacts": 39
+     "depth": 23,
+     "contacts": 54
     },
     {
      "pair": "board|shape303",
@@ -3797,10 +3797,10 @@
     {
      "name": "E-paper screen · 8 wires",
      "ok": true,
-     "length": 4.7,
+     "length": 4.9,
      "buy": [
       10,
-      5.3
+      5.1
      ],
      "room": [
       [
@@ -3808,7 +3808,7 @@
        3
       ],
       [
-       26.9,
+       39,
        20
       ]
      ],
@@ -3837,18 +3837,18 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.1,
+     "length": 8.3,
      "buy": [
       10,
       1
      ],
      "room": [
       [
-       13.5,
+       14,
        3
       ],
       [
-       37,
+       37.1,
        3
       ]
      ],
@@ -3864,11 +3864,11 @@
      ],
      "room": [
       [
-       3,
+       4,
        3
       ],
       [
-       34,
+       34.1,
        3
       ]
      ],
@@ -3884,7 +3884,7 @@
      ],
      "room": [
       [
-       49.5,
+       38.5,
        3
       ],
       [
@@ -3924,7 +3924,7 @@
      ],
      "room": [
       [
-       35.9,
+       36,
        3
       ],
       [
@@ -3944,7 +3944,7 @@
      ],
      "room": [
       [
-       5.7,
+       6.4,
        3
       ],
       [
@@ -4108,9 +4108,9 @@
       0
      ],
      "size": [
-      78.5,
-      21,
-      19.5
+      75.5,
+      20.3,
+      19.6
      ]
     },
     "switch": {
@@ -4166,8 +4166,8 @@
      "vol": 850.1
     },
     "battery": {
-     "meshes": 13,
-     "vol": 28159.9
+     "meshes": 18,
+     "vol": 41629.2
     },
     "switch": {
      "meshes": 7,
@@ -4210,8 +4210,8 @@
    "collisions": [
     {
      "pair": "battery|screen",
-     "depth": 3.6,
-     "contacts": 6
+     "depth": 3.3,
+     "contacts": 4
     },
     {
      "pair": "board|sensor",
@@ -4227,13 +4227,13 @@
    "collisionsWithShapes": [
     {
      "pair": "battery|screen",
-     "depth": 3.6,
-     "contacts": 6
+     "depth": 3.3,
+     "contacts": 4
     },
     {
      "pair": "battery|shape18",
      "depth": 22.5,
-     "contacts": 39
+     "contacts": 54
     },
     {
      "pair": "board|sensor",
@@ -4352,14 +4352,14 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 10.1,
+     "length": 10.2,
      "buy": [
       12,
       1
      ],
      "room": [
       [
-       9.5,
+       10,
        3
       ],
       [
@@ -4372,14 +4372,14 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 5.1,
+     "length": 5.2,
      "buy": [
       7,
       1
      ],
      "room": [
       [
-       9.5,
+       10,
        3
       ],
       [
@@ -4452,7 +4452,7 @@
     {
      "name": "button → GPIO5",
      "ok": true,
-     "length": 11.6,
+     "length": 11.7,
      "buy": [
       13,
       1
@@ -4472,7 +4472,7 @@
     {
      "name": "button → ground",
      "ok": false,
-     "length": 11.6,
+     "length": 12,
      "buy": [
       13,
       1
@@ -4623,9 +4623,9 @@
       0
      ],
      "size": [
-      78.5,
-      21,
-      19.5
+      75.5,
+      20.3,
+      19.6
      ]
     },
     "switch": {
@@ -4681,8 +4681,8 @@
      "vol": 850.1
     },
     "battery": {
-     "meshes": 13,
-     "vol": 28159.9
+     "meshes": 18,
+     "vol": 41629.2
     },
     "switch": {
      "meshes": 7,
@@ -4725,30 +4725,30 @@
    "collisions": [
     {
      "pair": "battery|board",
-     "depth": 1,
-     "contacts": 2
+     "depth": 2,
+     "contacts": 4
     },
     {
      "pair": "battery|screen",
-     "depth": 3.6,
-     "contacts": 6
+     "depth": 3.3,
+     "contacts": 4
     }
    ],
    "collisionsWithShapes": [
     {
      "pair": "battery|board",
-     "depth": 1,
-     "contacts": 2
+     "depth": 2,
+     "contacts": 4
     },
     {
      "pair": "battery|screen",
-     "depth": 3.6,
-     "contacts": 6
+     "depth": 3.3,
+     "contacts": 4
     },
     {
      "pair": "battery|shape18",
      "depth": 22.5,
-     "contacts": 39
+     "contacts": 54
     },
     {
      "pair": "board|shape18",
@@ -4832,7 +4832,7 @@
        20
       ]
      ],
-     "problems": 3
+     "problems": 2
     },
     {
      "name": "AHT20 + BMP280 sensor · 4 wires",
@@ -4857,14 +4857,14 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.9,
+     "length": 9.2,
      "buy": [
-      10,
+      11,
       1
      ],
      "room": [
       [
-       9.5,
+       10,
        3
       ],
       [
@@ -4877,14 +4877,14 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 4.9,
+     "length": 5,
      "buy": [
       6,
       1
      ],
      "room": [
       [
-       9.5,
+       10,
        3
       ],
       [
@@ -4904,7 +4904,7 @@
      ],
      "room": [
       [
-       27.1,
+       27.4,
        3
       ],
       [
@@ -4957,7 +4957,7 @@
     {
      "name": "button → GPIO5",
      "ok": true,
-     "length": 9.5,
+     "length": 9.8,
      "buy": [
       11,
       1
@@ -4977,9 +4977,9 @@
     {
      "name": "button → ground",
      "ok": true,
-     "length": 9.6,
+     "length": 10,
      "buy": [
-      11,
+      12,
       1
      ],
      "room": [
@@ -5128,9 +5128,9 @@
       0
      ],
      "size": [
-      78.5,
-      21,
-      19.5
+      75.5,
+      20.3,
+      19.6
      ]
     },
     "switch": {
@@ -5186,8 +5186,8 @@
      "vol": 850.1
     },
     "battery": {
-     "meshes": 13,
-     "vol": 28159.9
+     "meshes": 18,
+     "vol": 41629.2
     },
     "switch": {
      "meshes": 7,
@@ -5230,30 +5230,30 @@
    "collisions": [
     {
      "pair": "battery|board",
-     "depth": 1,
-     "contacts": 2
+     "depth": 2,
+     "contacts": 4
     },
     {
      "pair": "battery|screen",
-     "depth": 3.6,
-     "contacts": 6
+     "depth": 3.3,
+     "contacts": 4
     }
    ],
    "collisionsWithShapes": [
     {
      "pair": "battery|board",
-     "depth": 1,
-     "contacts": 2
+     "depth": 2,
+     "contacts": 4
     },
     {
      "pair": "battery|screen",
-     "depth": 3.6,
-     "contacts": 6
+     "depth": 3.3,
+     "contacts": 4
     },
     {
      "pair": "battery|shape18",
      "depth": 22.5,
-     "contacts": 39
+     "contacts": 54
     },
     {
      "pair": "board|shape18",
@@ -5321,7 +5321,7 @@
    "cables": [
     {
      "name": "E-paper screen · 8 wires",
-     "ok": false,
+     "ok": true,
      "length": 11,
      "buy": [
       13,
@@ -5337,7 +5337,7 @@
        3
       ]
      ],
-     "problems": 1
+     "problems": 0
     },
     {
      "name": "AHT20 + BMP280 sensor · 4 wires",
@@ -5362,14 +5362,14 @@
     {
      "name": "cell + → TP4056 B+",
      "ok": true,
-     "length": 8.9,
+     "length": 9.2,
      "buy": [
-      10,
+      11,
       1
      ],
      "room": [
       [
-       9.5,
+       10,
        3
       ],
       [
@@ -5382,14 +5382,14 @@
     {
      "name": "cell − → TP4056 B−",
      "ok": true,
-     "length": 4.9,
+     "length": 5,
      "buy": [
       6,
       1
      ],
      "room": [
       [
-       9.5,
+       10,
        3
       ],
       [
@@ -5409,7 +5409,7 @@
      ],
      "room": [
       [
-       27.1,
+       27.4,
        3
       ],
       [
@@ -5462,7 +5462,7 @@
     {
      "name": "button → GPIO5",
      "ok": true,
-     "length": 9.6,
+     "length": 9.8,
      "buy": [
       11,
       1
@@ -5482,9 +5482,9 @@
     {
      "name": "button → ground",
      "ok": true,
-     "length": 9.6,
+     "length": 10,
      "buy": [
-      11,
+      12,
       1
      ],
      "room": [

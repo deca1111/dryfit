@@ -3,7 +3,7 @@
   "name": "18650 holder (single cell)",
   "category": "power",
   "tags": ["battery", "holder", "18650", "li-ion"],
-  "description": "Black plastic holder for one 18650 cell, 77 × 21 × 16 mm: a spring (−) at one end, a flat contact (+) at the other, a solder tab out of each end. Sold empty; the cell is an option.",
+  "description": "Black plastic holder for one 18650 cell, 75.5 × 20.3 × 19.6 mm: a spring (−) at one end, a domed contact (+) at the other, a wire out of each end. Sold empty; the cell is an option.",
   "options": {
     "cell": {
       "values": ["none", "liitokala-34b", "generic-2600", "protected-3400"],
