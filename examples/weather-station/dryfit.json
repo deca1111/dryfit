@@ -289,7 +289,7 @@
           ["Cable", "8-wire ribbon: locking JST on the screen side, female Dupont on the board side, on a 1×8 male header."],
           ["Order", "BUSY · RES · D/C · CS · SCL · SDA · GND · VCC"]
         ],
-        "tip": "A 3-colour refresh lasts ~15 s and flashes: that is normal, the red particles are slower. Watch it at ×1."
+        "tip": "A 3-colour refresh lasts ~19 s and flashes: that is normal, the red particles are slower. Watch it at ×1."
       }
     },
     "sensor": {

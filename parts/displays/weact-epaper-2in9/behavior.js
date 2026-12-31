@@ -1,5 +1,5 @@
 // The e-paper panel: 296 × 128 px, three inks (white, black, red). It keeps
-// its image without power; a full 3-colour refresh takes ~15 s and flashes.
+// its image without power; a full 3-colour refresh takes ~19 s and flashes.
 // The firmware draws a frame with show(draw), draw(ctx, panel) on a canvas;
 // every pixel is then snapped to one of the inks.
 import * as THREE from 'three';
@@ -7,7 +7,7 @@ import * as THREE from 'three';
 const W = 296, H = 128;
 const INK = { white: [236, 233, 224], black: [24, 24, 26], red: [190, 36, 30] };
 const CSS = { white: 'rgb(236,233,224)', black: 'rgb(24,24,26)', red: 'rgb(190,36,30)' };
-const REFRESH_S = 15, REFRESH_MA = 8; // the panel's own current while refreshing
+const REFRESH_S = 19, REFRESH_MA = 8; // 18.9 s measured on the real one; the panel's own current while refreshing
 const FLASHES = ['invert', 'black', 'white', 'red', 'white', 'invertNext', 'final'];
 
 function makeCanvas() {
